@@ -1,6 +1,10 @@
 # TerraMineCore 0.5.5-R8 — Paper 1.20.1 / Java 21
 language: ru
 map-world: world
+
+# Mob spawning remains disabled for the current gameplay phase.
+mobs:
+  enabled: false
 resource-pack:
   enabled: false
   url: ""
