@@ -865,12 +865,12 @@ public final class TerraMineGameService implements Listener {
         fillFrame(inv);
         inv.setItem(4,menuItem(Material.GOLD_NUGGET,"§6Баланс TM",List.of("§e"+fmt(core.getTMBalance(p.getUniqueId()))+" TM","§7Единая валюта TerraMine")));
         inv.setItem(10,menuItem(Material.CHEST,"§6Склад",List.of("§7Уровень: "+warehouseLevel(p)+"/10","§7Ячейки: "+usedSlots(p)+"/"+capacitySlots(p),"§eОткрыть и продать ресурсы")));
-        inv.setItem(12,menuItem(Material.END_PORTAL_FRAME,"§aШахты",List.of("§77 доступных направлений","§eДоступы и инструменты")));
+        inv.setItem(12,menuItem(Material.END_PORTAL_FRAME,"§aШахты",List.of("§7Текущая локация и следующая неизвестная","§eОткрыть доступы")));
         inv.setItem(19,menuItem(Material.EMERALD,"§dПрокачки",List.of("§78 направлений улучшений","§eОткрыть прокачки")));
         inv.setItem(21,menuItem(Material.WRITABLE_BOOK,"§bЗадания",List.of("§7Задания открытых шахт","§8Каталог заданий ещё настраивается")));
         inv.setItem(28,menuItem(Material.FIREWORK_STAR,"§eНаграды",List.of("§7Награды и достижения","§8Таблица наград ещё настраивается")));
         inv.setItem(30,menuItem(Material.IRON_INGOT,"§bСтатистика",List.of("§7Нажми, чтобы открыть личную статистику.")));
-        inv.setItem(37,menuItem(Material.DIAMOND_PICKAXE,"§aИнструменты",List.of("§7Текущий: "+players.getString(uid(p)+".current-tool","нет"),"§eОткрыть инструменты и пропуски")));
+        inv.setItem(37,menuItem(Material.IRON_PICKAXE,"§aИнструмент",List.of("§7Только инструмент текущей шахты","§eОткрыть")));
         inv.setItem(39,menuItem(Material.CLOCK,"§6История TM",List.of("§7Последние покупки и продажи","§eОткрыть историю")));
         inv.setItem(16,menuItem(Material.COMPARATOR,"§7Настройки",List.of("§7Настройки игрового интерфейса")));
         inv.setItem(13,menuItem(Material.EXPERIENCE_BOTTLE,"§bУровень "+level(p),List.of("§7EXP: "+fmt(xp(p))+"/"+fmt(nextXp(level(p))),"§7Всего EXP: "+fmt(totalXp(p)))));
@@ -1076,27 +1076,30 @@ public final class TerraMineGameService implements Listener {
         };
     }
 
+    private String currentMineId(Player p) {
+        String id=players.getString(uid(p)+".current-tool","earth");
+        return mines.containsKey(id) ? id : "earth";
+    }
+
     private void openTools(Player p) {
         MenuHolder holder=new MenuHolder("TOOLS");
-        Inventory inv=Bukkit.createInventory(holder,54,"§aTerraMine • Инструменты");
+        Inventory inv=Bukkit.createInventory(holder,54,"§aTerraMine • Инструмент текущей шахты");
         fillFrame(inv);
-        int[] slots={10,12,14,16,19,21,23};
-        for (int i=0;i<new ArrayList<>(mines.values()).size();i++) {
-            MineDef m=new ArrayList<>(mines.values()).get(i);
-            boolean owned=players.getBoolean(uid(p)+".tools."+m.id,false);
-            long cost=price("prices.tools."+m.id);
-            List<String> lore=new ArrayList<>();
-            lore.add("§7Инструмент: "+m.tool);
-            lore.add(owned?"§aУже куплен":"§cНе куплен");
-            long passCost=price("prices.passes."+m.id);
-            lore.add("§7Цена инструмента: "+(cost>0?"§e"+fmt(cost)+" TM":"§cне утверждена"));
-            if (!m.id.equals("earth") && !players.getBoolean(uid(p)+".passes."+m.id,false))
-                lore.add("§7Пропуск: "+(passCost>0?"§e"+fmt(passCost)+" TM":"§cне утверждён"));
-            if (m.id.equals("depths")) lore.add("§8В шахте пока утверждена только глубинная алмазная руда.");
-            if (m.id.equals("fishing")) lore.add("§7Команда режима: §e/tmfishroad");
-            inv.setItem(slots[i],menuItem(toolMaterial(m.id),"§b"+m.name,lore));
-            holder.stringSlots.put(slots[i],m.id);
-        }
+        String id=currentMineId(p);
+        MineDef mine=mines.get(id);
+        boolean owned=players.getBoolean(uid(p)+".tools."+id,false);
+        long toolCost=price("prices.tools."+id);
+        long passCost=price("prices.passes."+id);
+        List<String> lore=new ArrayList<>();
+        lore.add("§7Шахта: §f"+mine.name);
+        lore.add(owned?"§aИнструмент уже куплен":"§cИнструмент ещё не куплен");
+        lore.add("§7Стоимость инструмента: "+(toolCost>0?"§e"+fmt(toolCost)+" TM":"§cне утверждена"));
+        if(!id.equals("earth") && !players.getBoolean(uid(p)+".passes."+id,false))
+            lore.add("§7Стоимость пропуска: "+(passCost>0?"§e"+fmt(passCost)+" TM":"§cне утверждена"));
+        if(id.equals("fishing")) lore.add("§7Персональная удочка: §e/tmfishroad");
+        lore.add("§8Показывается только инструмент текущей шахты.");
+        inv.setItem(22,menuItem(toolMaterial(id),"§bИнструмент: "+mine.name,lore));
+        holder.stringSlots.put(22,id);
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         p.openInventory(inv);
@@ -1106,21 +1109,38 @@ public final class TerraMineGameService implements Listener {
         MenuHolder holder=new MenuHolder("MINES");
         Inventory inv=Bukkit.createInventory(holder,54,"§aTerraMine • Шахты");
         fillFrame(inv);
-        int[] slots={10,12,14,16,19,21,23};
-        int i=0;
-        for (MineDef m:mines.values()) {
-            boolean open=mineUnlocked(p,m.id);
-            inv.setItem(slots[i++],menuItem(open?Material.LIME_DYE:Material.GRAY_DYE,
-                (open?"§a":"§c")+m.name,List.of(open?"§aДоступ открыт":"§cНужен пропуск предыдущей шахты",
-                    "§7Инструмент: "+m.tool,"§7Координаты шахты: X "+m.minX+".."+m.maxX+", Z "+m.minZ+".."+m.maxZ,
-                    "§8Портал настроим отдельно.")));
+        List<MineDef> order=new ArrayList<>(mines.values());
+        String currentId=currentMineId(p);
+        int currentIndex=0;
+        for(int i=0;i<order.size();i++) if(order.get(i).id.equals(currentId)) { currentIndex=i; break; }
+        MineDef current=order.get(currentIndex);
+        boolean currentOpen=mineUnlocked(p,current.id);
+        List<String> currentLore=List.of(
+            currentOpen?"§aДоступ открыт":"§cДоступ закрыт",
+            "§7Инструмент: "+current.tool,
+            "§7Координаты: X "+current.minX+".."+current.maxX+", Z "+current.minZ+".."+current.maxZ
+        );
+        inv.setItem(20,menuItem(currentOpen?Material.LIME_DYE:Material.GRAY_DYE,
+            "§a"+current.name,currentLore));
+        if(currentIndex+1<order.size()) {
+            MineDef next=order.get(currentIndex+1);
+            List<String> nextLore=new ArrayList<>();
+            nextLore.add("§7Следующая локация");
+            nextLore.add("§8Блок и название скрыты");
+            if(currentOpen) {
+                long cost=price("prices.passes."+next.id);
+                int required=cfg.getInt("requirements.mines."+next.id,0);
+                nextLore.add("§7Стоимость: "+(cost>0?"§e"+fmt(cost)+" TM":"§cне утверждена"));
+                nextLore.add("§7Требуемый уровень: "+(required>0?"§e"+required:"§cне настроен"));
+            } else {
+                nextLore.add("§cСначала открой предыдущую локацию.");
+            }
+            inv.setItem(24,menuItem(Material.BARRIER,"§8???",nextLore));
         }
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         p.openInventory(inv);
-    }
-
-    private void openProfile(Player p) {
+    }    private void openProfile(Player p) {
         open(p,"PROFILE","§bTerraMine • Профиль");
         Inventory inv=p.getOpenInventory().getTopInventory();
         inv.setItem(4,menuItem(Material.PLAYER_HEAD,"§b"+p.getName(),List.of(
