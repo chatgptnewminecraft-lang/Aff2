@@ -232,3 +232,8 @@ Other limits:
 - Artifact IDs: plugin `17430858112`, resource pack `17431552547`, plugin-only package `17430883162`.
 - Exact JAR SHA-256 is recorded per package in BUILD_VERIFICATION_R8.txt and SHA256SUMS.txt.
 - Runtime Paper tests, true process-interruption durability tests and full anti-dupe QA have not been performed. No live server was modified.
+
+
+Checksum handling note:
+- Many earlier audit entries retain historical hashes for historical CI runs. They are not install instructions and must not be copied to the server.
+- For any current package, only trust the JAR checksum generated inside that exact ZIP in `docs/`? Use `BUILD_VERIFICATION_R8.txt` and `SHA256SUMS.txt` at package root. The latest package's exact run ID, commit and hash are self-reported there.
