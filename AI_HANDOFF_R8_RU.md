@@ -92,3 +92,9 @@ D.Mine source already has resource-pack upload/apply/status routes, HTTPS valida
 - `/ah` remains private owner-only buyback, not a public FunTime-style auction with other players' listings/bids/expiry. Purchase still debits TM and gives item; the existing cross-file purchase crash recovery is not fully journaled and needs dedicated tests before public economy activation.
 - Latest build after journal + Item import: Actions run 50774942274 success, commit 37c0331cdfb3e898294b8d8b603cd757d904048e.
 - Do not activate overflow buyback until positive sell prices are configured and runtime/crash tests are performed.
+
+## Latest R8 package hashes
+- Latest successful build run 50774942274 (commit 37c0331cdfb3e898294b8d8b603cd757d904048e).
+- JAR SHA-256: ae538ebd9f011b87b3cd56a74facde539ddd3a96f299fbebcf16a5e710c7f810.
+- Pack SHA-1: 3025740c3949354be5996a238fa2e71af5c818de; SHA-256: ff59e87d8184717b87425cf4e8d376d1de461205cdc04f548240fd4b2b3ad90a.
+- Artifacts: plugin 17426229007, pack 17426617379. Pack CRC clean, 128 entries, pack_format 15.
