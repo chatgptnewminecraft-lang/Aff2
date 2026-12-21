@@ -192,8 +192,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
 
     /**
-     * Base price is per one item. The buyback charge is 2x for every unit
-     * in the stored stack, not 2x once per stack.
+     * Base price is per one item. The first unit costs 2x; each following
+     * unit in the same stack receives a progressive percentage surcharge.
      * Returns -1 if the amount is invalid or the total overflows long.
      */
     private long calculateAhUnitPrice(long basePrice) {
@@ -1350,7 +1350,10 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         } else {
             inv.setItem(14, menuItem(Material.BARRIER, "§cПотерянных предметов нет", List.of("§7Редкие ресурсы появятся здесь, если склад и инвентарь заполнены.")));
             inv.setItem(23, menuItem(Material.BOOK, "§6Личный список", List.of("§7Здесь только твои потерянные предметы.")));
-            inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена", List.of("§7Базовая цена × 2 за каждый предмет.")));
+            inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена", List.of(
+                "§7Первый предмет: базовая цена × 2.",
+                "§7Следующие предметы дороже.",
+                "§7Наценка за объём: "+String.format(Locale.US,"%.2f",Math.max(0.0,ahBulkPremiumPercent()))+"% за шаг.")));
         }
         inv.setItem(45, menuItem(Material.ARROW, "§eНазад", List.of("§7Предыдущая страница")));
         inv.setItem(47, menuItem(Material.PAPER, "§7Баланс", List.of("§e" + String.format(Locale.US, "%,d", balances.getLong(p.getUniqueId().toString(), 0)) + " TM")));
