@@ -197,24 +197,17 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 String base=playerId+".items."+entry;
                 if(!lost.getBoolean(base+".pending",false)) continue;
                 String entityText=lost.getString(base+".entity-id","");
-                try {
-                    UUID entityId=UUID.fromString(entityText);
-                    String worldName=lost.getString(base+".world","");
-                    World sourceWorld=Bukkit.getWorld(worldName);
-                    if(sourceWorld!=null) {
-                        int chunkX=lost.getInt(base+".chunk-x");
-                        int chunkZ=lost.getInt(base+".chunk-z");
-                        for(Entity entity:sourceWorld.getChunkAt(chunkX,chunkZ).getEntities()) {
-                            if(entity.getUniqueId().equals(entityId)) { entity.remove(); break; }
-                        }
-                    } else {
-                        for(World world:Bukkit.getWorlds()) {
-                            for(Entity entity:world.getEntities()) {
-                                if(entity.getUniqueId().equals(entityId)) { entity.remove(); break; }
-                            }
-                        }
-                    }
-                } catch(IllegalArgumentException ignored) {}
+                UUID entityId;
+                try { entityId=UUID.fromString(entityText); }
+                catch(IllegalArgumentException invalidJournal) { continue; }
+                String worldName=lost.getString(base+".world","");
+                World sourceWorld=Bukkit.getWorld(worldName);
+                if(sourceWorld==null) continue; // Keep journal pending until its source world is loaded.
+                int chunkX=lost.getInt(base+".chunk-x");
+                int chunkZ=lost.getInt(base+".chunk-z");
+                for(Entity entity:sourceWorld.getChunkAt(chunkX,chunkZ).getEntities()) {
+                    if(entity.getUniqueId().equals(entityId)) { entity.remove(); break; }
+                }
                 lost.set(base+".pending",false);
                 lost.set(base+".entity-id",null);
                 changed=true;
