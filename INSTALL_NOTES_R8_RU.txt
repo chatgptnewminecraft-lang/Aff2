@@ -26,7 +26,7 @@ RESOURCE PACK SHA-256:
 1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7
 
 ПРОВЕРКА СБОРКИ
-GitHub Actions run: 50785822288 — SUCCESS
+GitHub Actions run: 50786409716 — SUCCESS (latest documentation/package verification rebuild)
 - 14 тестов AhPricing, включая слияние 64 единичных блоков в один стек.
 - 4 теста AhPurchaseRecovery для разбора PREPARED-покупки по сохранённому балансу.
 - 5 тестов BurGeometry.
