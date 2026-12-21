@@ -16,7 +16,7 @@ TERRAMINE V2 R8 — БЕЗОПАСНОЕ ОБНОВЛЕНИЕ ПЛАГИНА
 
 КОНТРОЛЬНЫЕ СУММЫ
 JAR SHA-256:
-fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4
+f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111
 Контрольная сумма также указана в SHA256SUMS.txt.
 
 RESOURCE PACK SHA-1 (для server.properties):
@@ -86,11 +86,15 @@ GitHub Actions run: 50786409716 — SUCCESS (latest documentation/package verifi
 ПОСЛЕДНЯЯ ПРОВЕРКА АНТИДЮПА
 - PREPARED-покупка сверяется с фактически сохранённым TM-балансом: NOT_DEBITED / DEBITED / CONFLICT.
 - При неоднозначной ошибке атомарной записи оба YAML-файла перечитываются с диска; нельзя просто вернуть исходный блок/предмет, основываясь лишь на IOException.
-- GitHub Actions run 50785822288: 29 unit tests passed, Paper API 1.20.1 compilation succeeded, resource-pack `cmp` succeeded, plugin-only install ZIP uploaded.
+- Source build CI run 50785822288: 29 unit tests passed, Paper API 1.20.1 compilation succeeded, resource-pack `cmp` succeeded, plugin-only install ZIP uploaded.
 
 
 ПОСЛЕДНЯЯ СБОРКА КОДА
-- GitHub Actions run 50785822288, commit 5364aa4898600de1b64585fb879c4999c6f986d1 — SUCCESS.
+- Source build CI run 50785822288, commit 5364aa4898600de1b64585fb879c4999c6f986d1 — SUCCESS.
 - 29 тестов, 0 failures/errors; компиляция Paper API 1.20.1 и двойная побайтная проверка ресурс-пака прошли.
 - После IOException во время выкупа /ah баланс и журнал перечитываются с диска; состояние PREPARED определяется как NOT_DEBITED / DEBITED / CONFLICT. Нельзя автоматически возвращать лот при неоднозначной записи.
-- SHA-256 JAR: fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4.
+- SHA-256 JAR: f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111.
+
+
+ПОСЛЕДНЯЯ УПАКОВКА
+Плагин-only ZIP пересобирается GitHub Actions при изменении исходников или документов. Точный run ID, commit SHA, тесты и контрольные суммы записываются в BUILD_VERIFICATION_R8.txt внутри ZIP. Контрольные суммы файлов пакета перечислены в SHA256SUMS.txt.
