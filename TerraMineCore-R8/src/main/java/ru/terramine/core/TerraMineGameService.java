@@ -1083,9 +1083,13 @@ public final class TerraMineGameService implements Listener {
             case "miner_luck" -> List.of("§7Дополнительный блок в склад, не TM.","§cВключится только после настройки шансов в game.yml.");
             case "finder" -> List.of("§7Показывает только редкость «Очень редкий» и выше.","§eПосле покупки используй /tmfinder.");
             case "speed" -> List.of("§7Скорость I–V на 30 минут.");
-            case "efficiency" -> "stone".equals(players.getString(uid(p)+".current-tool",""))
-                ? List.of("§7Кастомное улучшение текущей кирки Камня: Efficiency VII.")
-                : List.of("§8Откроется после перехода в шахту Камень.","§8На текущем инструменте Земли не действует.");
+            case "efficiency" -> {
+                List<String> info=new ArrayList<>("stone".equals(players.getString(uid(p)+".current-tool",""))
+                    ? List.of("§7Кастомное улучшение текущей кирки Камня: Efficiency VII.")
+                    : List.of("§8Откроется после перехода в шахту Камень.","§8На текущем инструменте Земли не действует."));
+                info.add("§cЭффективность сбрасывается после покупки нового инструмента!");
+                yield info;
+            }
             default -> List.of();
         };
     }
