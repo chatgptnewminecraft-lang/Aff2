@@ -200,9 +200,17 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         return AhPricing.unitPrice(basePrice);
     }
 
+    private double ahBulkPremiumPercent() {
+        double premium=getConfig().getDouble("ah.bulk-premium-percent-per-extra-item",1.0);
+        if(!Double.isFinite(premium) || premium<0.0 || premium>1000.0) return -1.0;
+        return premium;
+    }
+
     private long calculateAhTotalPrice(long basePrice,ItemStack stack) {
         if(stack==null || stack.getType().isAir()) return -1L;
-        return AhPricing.totalPrice(basePrice,stack.getAmount());
+        double premium=ahBulkPremiumPercent();
+        if(premium<0.0) return -1L;
+        return AhPricing.totalPrice(basePrice,stack.getAmount(),premium);
     }
 
     private int emptyPlayerStorageSlots(Player p) {
@@ -1290,8 +1298,9 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         ItemStack info = menuItem(Material.COMPASS, "§6Твой личный список потерь", List.of(
             "§7Здесь отображаются только твои предметы.",
             "§7Другие игроки не видят эти лоты.",
-            "§eЦена каждого предмета: базовая цена × 2.",
-            "§7Для стопки цена считается за каждую единицу.",
+            "§eПервый предмет: базовая цена × 2.",
+            "§7Каждый следующий предмет дороже на "+String.format(Locale.US,"%.2f",Math.max(0.0,ahBulkPremiumPercent()))+"% базовой цены.",
+            "§7Большие стопки имеют прогрессивную наценку.",
             "§8Страница " + (page + 1) + "/" + Math.max(1, (ids.size() + 15) / 16)));
         inv.setItem(4, info);
         for (int i = 0; i < 16; i++) {
@@ -1304,7 +1313,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
             meta.setDisplayName("§f"+niceMaterial(stack.getType()));
             lore.add("§7Количество: §e"+stack.getAmount()+" шт.");
-            lore.add("§7Выкуп за 1 шт.: "+(calculateAhUnitPrice(unitPrice)>0?"§e"+String.format(Locale.US,"%,d",calculateAhUnitPrice(unitPrice))+" TM":"§cне рассчитано"));
+            lore.add("§7Стартовая цена за 1 шт.: "+(calculateAhUnitPrice(unitPrice)>0?"§e"+String.format(Locale.US,"%,d",calculateAhUnitPrice(unitPrice))+" TM":"§cне рассчитано"));
+            lore.add("§7Наценка за объём: §e"+String.format(Locale.US,"%.2f",Math.max(0.0,ahBulkPremiumPercent()))+"% / следующий предмет");
             lore.add("§7Цена всего лота: "+(totalPrice>0?"§e"+String.format(Locale.US,"%,d",totalPrice)+" TM":"§cслишком большая сумма"));
             lore.add("§7Нажми, чтобы выбрать лот.");
             meta.setLore(lore); shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
@@ -1321,15 +1331,17 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 meta.setDisplayName("§e" + niceMaterial(item.getType()));
                 meta.setLore(List.of("§7Количество: §e"+item.getAmount()+" шт.",
                     "§7Базовая цена за 1 шт.: §e"+String.format(Locale.US,"%,d",Math.max(0L,unitPrice))+" TM",
-                    "§7Выкуп за 1 шт.: "+(calculateAhUnitPrice(unitPrice)>0?"§e"+String.format(Locale.US,"%,d",calculateAhUnitPrice(unitPrice))+" TM":"§cне рассчитано"),
-                    "§7Выкуп за весь стек: "+(totalPrice>0?"§e"+String.format(Locale.US,"%,d",totalPrice)+" TM":"§cсумма превышает лимит")));
+                    "§7Стартовая цена за 1 шт.: "+(calculateAhUnitPrice(unitPrice)>0?"§e"+String.format(Locale.US,"%,d",calculateAhUnitPrice(unitPrice))+" TM":"§cне рассчитано"),
+                    "§7Наценка: §e"+String.format(Locale.US,"%.2f",Math.max(0.0,ahBulkPremiumPercent()))+"% базовой цены за каждый следующий предмет",
+                    "§7Итог за весь стек: "+(totalPrice>0?"§e"+String.format(Locale.US,"%,d",totalPrice)+" TM":"§cсумма превышает лимит")));
                 detail.setItemMeta(meta); inv.setItem(14, detail);
                 inv.setItem(23, menuItem(Material.BOOK, "§6Личный лот", List.of(
                     "§7Это предмет, который не поместился",
                     "§7на склад или в инвентарь.",
                     "§7Выкуп доступен только владельцу.")));
                 inv.setItem(32, menuItem(Material.PAPER, "§fПодтверждение покупки", List.of(
-                    "§7Цена считается по всему количеству.",
+                    "§7Цена учитывает прогрессивную наценку.",
+                    "§7Каждый следующий предмет дороже.",
                     "§7Нужно минимум 2 свободных слота",
                     "§7в инвентаре или на складе.")));
                 inv.setItem(41, menuItem(Material.LIME_STAINED_GLASS_PANE, "§aВыкупить за "+(totalPrice>0?String.format(Locale.US,"%,d",totalPrice)+" TM":"недоступно"),
