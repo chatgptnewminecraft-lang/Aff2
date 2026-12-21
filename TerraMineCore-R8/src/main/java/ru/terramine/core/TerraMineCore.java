@@ -128,6 +128,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         reports = YamlConfiguration.loadConfiguration(reportsFile);
         balances = YamlConfiguration.loadConfiguration(balancesFile);
         lost = YamlConfiguration.loadConfiguration(lostFile);
+        reconcilePendingAhItems();
         muted = YamlConfiguration.loadConfiguration(mutedFile);
         ConfigurationSection muteSection = muted.getConfigurationSection("players");
         if (muteSection != null) for (String id : muteSection.getKeys(false)) {
@@ -176,28 +177,74 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     private boolean logged(Player p) { return authenticated.contains(p.getUniqueId()); }
 
     public boolean isAuthenticated(Player player) { return logged(player); }
-    public synchronized boolean addOverflowToAh(Player player, ItemStack stack, long basePrice) {
-        if (player==null || !player.isOnline() || stack==null || stack.getType().isAir() || basePrice<=0) return false;
+    private void saveLostAtomic() throws IOException {
+        File temp=new File(lostFile.getParentFile(),lostFile.getName()+".txn.tmp");
+        lost.save(temp);
+        try {
+            Files.move(temp.toPath(),lostFile.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
+        } catch(java.nio.file.AtomicMoveNotSupportedException ignored) {
+            Files.move(temp.toPath(),lostFile.toPath(),StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private void reconcilePendingAhItems() {
+        ConfigurationSection root=lost.getConfigurationSection("");
+        if(root==null) return;
+        boolean changed=false;
+        for(String playerId:root.getKeys(false)) {
+            ConfigurationSection items=lost.getConfigurationSection(playerId+".items");
+            if(items==null) continue;
+            for(String entry:items.getKeys(false)) {
+                String base=playerId+".items."+entry;
+                if(!lost.getBoolean(base+".pending",false)) continue;
+                String entityText=lost.getString(base+".entity-id","");
+                try {
+                    UUID entityId=UUID.fromString(entityText);
+                    for(World world:Bukkit.getWorlds()) {
+                        for(Entity entity:world.getEntities()) {
+                            if(entity.getUniqueId().equals(entityId)) { entity.remove(); break; }
+                        }
+                    }
+                } catch(IllegalArgumentException ignored) {}
+                lost.set(base+".pending",false);
+                lost.set(base+".entity-id",null);
+                changed=true;
+            }
+        }
+        if(changed) {
+            try { saveLostAtomic(); }
+            catch(IOException ex) { getLogger().severe("Could not reconcile pending /ah items: "+ex.getMessage()); }
+        }
+    }
+
+    public synchronized boolean addOverflowToAh(Player player, Item entity, long basePrice) {
+        if (player==null || !player.isOnline() || entity==null || entity.isDead()
+            || entity.getItemStack()==null || entity.getItemStack().getType().isAir() || basePrice<=0) return false;
         String id=player.getUniqueId().toString();
         String entry=UUID.randomUUID().toString().replace("-","");
         String path=id+".items."+entry;
-        lost.set(path+".stack",stack.clone());
+        lost.set(path+".stack",entity.getItemStack().clone());
         lost.set(path+".base-price",basePrice);
         lost.set(path+".created",System.currentTimeMillis());
+        lost.set(path+".pending",true);
+        lost.set(path+".entity-id",entity.getUniqueId().toString());
         try {
-            File temp=new File(lostFile.getParentFile(),lostFile.getName()+".txn.tmp");
-            lost.save(temp);
-            try {
-                Files.move(temp.toPath(),lostFile.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
-            } catch(java.nio.file.AtomicMoveNotSupportedException ignored) {
-                Files.move(temp.toPath(),lostFile.toPath(),StandardCopyOption.REPLACE_EXISTING);
-            }
-            return true;
+            saveLostAtomic();
         } catch(IOException ex) {
             lost.set(path,null);
-            getLogger().severe("Could not save /ah overflow item for "+id+": "+ex.getMessage());
+            getLogger().severe("Could not save /ah overflow journal for "+id+": "+ex.getMessage());
             return false;
         }
+        entity.remove();
+        lost.set(path+".pending",false);
+        lost.set(path+".entity-id",null);
+        try { saveLostAtomic(); }
+        catch(IOException ex) {
+            // The durable pending journal is retained. Startup reconciliation removes
+            // the source entity if it survived and then finalizes the listing.
+            getLogger().severe("Could not finalize /ah overflow journal for "+id+": "+ex.getMessage());
+        }
+        return true;
     }
 
     public synchronized long getTMBalance(UUID playerId) {
