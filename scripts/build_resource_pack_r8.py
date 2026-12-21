@@ -85,7 +85,7 @@ def main() -> None:
 
 Minecraft Java 1.20.1, pack_format 15. Стиль: тёмное дерево, старинное золото, синие кристаллы и фэнтези.
 
-R8: добавлена иконка неизвестной следующей шахты (barrier CMD 20261268) и варианты моделей для деревянной лопаты, деревянного топора и незеритовой мотыги. Кнопки закрытия остаются обычными барьерами без CMD.
+R8: добавлена иконка неизвестной следующей шахты (bedrock CMD 20261268) и варианты моделей для деревянной лопаты, деревянного топора и незеритовой мотыги. Кнопки закрытия остаются обычными барьерами без CMD.
 
 CustomModelData:
 - gold_nugget 20261208 — монета TM; chest 20261213 — склад.
@@ -97,7 +97,7 @@ CustomModelData:
 - nether_star 20261243 — мифическая награда; diamond 20261244 — голубой самоцвет; redstone 20261245 — красный самоцвет; echo_shard 20261246 — фиолетовый самоцвет.
 - white_dye 20261250 — обычная редкость; lime_dye 20261251 — необычная; lapis_lazuli 20261252 — редкая; light_blue_dye 20261253 — очень редкая; gold_ingot 20261254 — легендарная; red_dye 20261255 — мифическая; black_dye 20261256 — секретная.
 - book 20261260 — задания; iron_ingot 20261261 — статистика; firework_star 20261262 — награды; clock 20261263 — история; comparator 20261264 — настройки; end_portal_frame 20261265 — шахты.
-- barrier 20261268 — неизвестная следующая шахта.
+- bedrock 20261268 — неизвестная следующая шахта.
 
 Ресурспак отвечает за внешний вид. Все клики, меню, склад, цены, транзакции, эффекты прокачек и авторизация реализуются серверным плагином.
 """.encode("utf-8")
@@ -110,10 +110,10 @@ CustomModelData:
             "minecraft:item/wooden_axe", 20261223, "terramine:item/tool_axe_forest"),
         "assets/minecraft/models/item/netherite_hoe.json": item_model(
             "minecraft:item/netherite_hoe", 20261225, "terramine:item/tool_hoe_farm"),
-        "assets/minecraft/models/item/barrier.json": (
+        "assets/minecraft/models/item/bedrock.json": (
             json.dumps({
                 "parent": "minecraft:item/generated",
-                "textures": {"layer0": "minecraft:item/barrier"},
+                "textures": {"layer0": "minecraft:item/bedrock"},
                 "overrides": [{
                     "predicate": {"custom_model_data": 20261268},
                     "model": "terramine:item/mine_unknown",
