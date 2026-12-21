@@ -13,15 +13,12 @@ final class MenuItemModels {
         return switch(material) {
             case GOLD_NUGGET -> 20261208;
             case CHEST -> 20261213;
-            case WOODEN_SHOVEL, IRON_SHOVEL -> 20261220;
-            case IRON_PICKAXE -> title.contains("инструменты")?20261266:20261221;
-            case NETHERITE_PICKAXE -> 20261222;
-            case WOODEN_AXE, IRON_AXE -> 20261223;
-            case SHEARS -> 20261224;
-            case NETHERITE_HOE, DIAMOND_HOE -> 20261225;
-            case FISHING_ROD -> 20261226;
-            case COMPASS -> title.contains("искатель")?20261235:20261230;
-            case IRON_BLOCK -> 20261231;
+            // Player tools and the /menu Tools button use vanilla models.
+            // Custom artwork is reserved for non-tool GUI icons.
+            case WOODEN_SHOVEL, IRON_SHOVEL, IRON_PICKAXE, NETHERITE_PICKAXE,
+                 WOODEN_AXE, IRON_AXE, SHEARS, NETHERITE_HOE, DIAMOND_HOE, FISHING_ROD -> 0;
+            case COMPASS -> title.contains("искатель")?20261235:0;
+            case IRON_BLOCK -> 0;
             case BLAZE_POWDER -> 20261232;
             case EXPERIENCE_BOTTLE -> 20261233;
             case EMERALD -> 20261234;
