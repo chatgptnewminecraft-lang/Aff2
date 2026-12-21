@@ -8,7 +8,7 @@ mobs:
 resource-pack:
   enabled: false
   url: ""
-  sha1: "d7b24c8c5034b67ecae17570ca3b45ca63bea5cc"
+  sha1: "9cc659e1ee160402b58d8683e24aabfd0ce7d775"
   required: true
   prompt: "Для игры на TerraMine необходимо принять ресурспак."
   site-url: ""
