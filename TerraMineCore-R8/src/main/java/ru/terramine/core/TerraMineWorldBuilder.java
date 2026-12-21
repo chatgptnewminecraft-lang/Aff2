@@ -466,7 +466,10 @@ public final class TerraMineWorldBuilder implements CommandExecutor, Listener {
         if(player.hasMetadata("terramine:void_mode")) return;
         int returnBelowY=plugin.getConfig().getInt("void.return-below-y",35);
         if(e.getTo().getY()<returnBelowY) {
-            Location spawn=player.getWorld().getSpawnLocation();
+            String spawnWorldName=plugin.getConfig().getString("spawn-protection.world",WORLD_NAME);
+            World spawnWorld=Bukkit.getWorld(spawnWorldName);
+            if(spawnWorld==null) spawnWorld=player.getWorld();
+            Location spawn=spawnWorld.getSpawnLocation();
             player.teleport(spawn);
             player.sendMessage("§eТы возвращён на сохранённый спавн TerraMine.");
         }
