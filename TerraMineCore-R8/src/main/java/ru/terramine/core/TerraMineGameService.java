@@ -1262,8 +1262,8 @@ public final class TerraMineGameService implements Listener {
     private List<String> upgradeDescription(Player p,String key,int lv) {
         return switch(key) {
             case "magnet" -> List.of("§7Собирает выпавшие ресурсы рядом с игроком.",
-                "§7I–III: радиус 2 / 4 / 6 блоков.",
-                "§7IV: отправляет подобранное сразу на склад.");
+                "§7I–IV: радиус 2 / 4 / 6 / 8 блоков.",
+                "§7IV дополнительно собирает ресурсы автоматически.");
             case "bur" -> List.of("§7Кастомное зачарование на инструменте.",
                 "§7I — 2×2  •  II — 3×3  •  III — 5×5.",
                 "§7Ломает плоскость перед игроком.",
