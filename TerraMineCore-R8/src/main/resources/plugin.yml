@@ -73,6 +73,10 @@ commands:
     description: "Сброс локаций, монет или уровня игрока"
     usage: "/tmreset <игрок> <locations|coins|levels>"
     permission: terramine.admin
+  leaderboard:
+    description: "Управление отображением игроков в трёх рейтингах"
+    usage: "/leaderboard <reset|restore> <ник>"
+    permission: terramine.admin
   setspawn:
     description: "Сохранить текущую точку спавна мира"
     usage: "/setspawn"
