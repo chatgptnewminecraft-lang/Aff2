@@ -20,6 +20,12 @@ jobs:
           cache: maven
       - name: Build and verify R8 resource pack
         run: python scripts/build_resource_pack_r8.py
+      - name: Verify resource pack reproducibility
+        run: |
+          cp dist/TerraMine-ResourcePack-R8.zip /tmp/terramine-r8-first.zip
+          python scripts/build_resource_pack_r8.py
+          cmp /tmp/terramine-r8-first.zip dist/TerraMine-ResourcePack-R8.zip
+          sha1sum dist/TerraMine-ResourcePack-R8.zip
       - name: Upload resource pack
         uses: actions/upload-artifact@v4
         with:
