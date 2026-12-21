@@ -137,7 +137,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             } else muted.set("players." + id, null);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "tmgrant", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "ah", "ahadmin", "tmbalance", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
+        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "tmgrant", "donate", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "ah", "ahadmin", "tmbalance", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
             PluginCommand pc = Objects.requireNonNull(getCommand(cmd), "Missing command " + cmd);
             pc.setExecutor(this);
             pc.setTabCompleter(this);
@@ -394,6 +394,11 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if (cmd.equals("tmwater")) { handleWaterCommand(s, a); return true; }
         if (cmd.equals("tmcmd")) { handleCommandBlockGive(s, a); return true; }
         if (cmd.equals("tmdoor")) { handleDoorCommand(s, a); return true; }
+        if (cmd.equals("donate")) {
+            if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; }
+            if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; }
+            openDonateMenu(p); return true;
+        }
         if (cmd.equals("adminpanel")) {
             if (!(s instanceof Player p) || !p.isOp()) { s.sendMessage(msg("Админ-панель доступна только OP.")); return true; }
             if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; }
@@ -903,6 +908,69 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
 
 
+    private static class DonateMenuHolder implements InventoryHolder {
+        @Override public Inventory getInventory() { return null; }
+    }
+    private static class DonateConfirmHolder implements InventoryHolder {
+        final String rank;
+        final String url;
+        DonateConfirmHolder(String rank,String url) { this.rank=rank; this.url=url; }
+        @Override public Inventory getInventory() { return null; }
+    }
+
+    private void openDonateMenu(Player player) {
+        Inventory inv=Bukkit.createInventory(new DonateMenuHolder(),54,"§6TerraMine • Привилегии");
+        Material[] icons={Material.COPPER_INGOT,Material.IRON_INGOT,Material.GOLD_INGOT,Material.DIAMOND,
+            Material.OBSIDIAN,Material.AMETHYST_SHARD,Material.NETHERITE_INGOT,Material.NETHER_STAR};
+        String[] ranks={"Медный","Железный","Золотой","Алмазный","Обсидиан","Кристалл","Титан","Терра"};
+        int[] slots={10,12,14,16,19,21,23,25};
+        boolean configured=getConfig().getString("donate.url","").matches("^https?://.+");
+        for(int i=0;i<ranks.length;i++) {
+            inv.setItem(slots[i],menuItem(icons[i],"§6"+ranks[i],List.of(
+                "§7Привилегия TerraMine",
+                "§eНажми для подтверждения перехода",
+                configured?"§aСайт настроен":"§cСайт ещё не подключён"
+            )));
+        }
+        inv.setItem(49,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        player.openInventory(inv);
+    }
+
+    private void openDonateConfirm(Player player,String rank) {
+        String url=getConfig().getString("donate.url","").trim();
+        Inventory inv=Bukkit.createInventory(new DonateConfirmHolder(rank,url),27,"§6Подтверждение перехода");
+        inv.setItem(11,menuItem(Material.LIME_WOOL,"§aДа, перейти на сайт",List.of("§7Привилегия: §f"+rank,"§7Браузер спросит подтверждение открытия ссылки.")));
+        inv.setItem(13,menuItem(Material.GOLD_INGOT,"§6"+rank,List.of("§7Покупка не происходит в Minecraft.","§7Проверь условия на сайте перед оплатой.")));
+        inv.setItem(15,menuItem(Material.RED_WOOL,"§cНет, вернуться",List.of()));
+        player.openInventory(inv);
+    }
+
+    @EventHandler public void onDonateMenuClick(InventoryClickEvent event) {
+        InventoryHolder holder=event.getView().getTopInventory().getHolder();
+        if (!(holder instanceof DonateMenuHolder) && !(holder instanceof DonateConfirmHolder)) return;
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player) || !logged(player)) return;
+        int slot=event.getRawSlot();
+        if(holder instanceof DonateMenuHolder) {
+            if(slot==49) { player.closeInventory(); return; }
+            String[] ranks={"Медный","Железный","Золотой","Алмазный","Обсидиан","Кристалл","Титан","Терра"};
+            int[] slots={10,12,14,16,19,21,23,25};
+            for(int i=0;i<slots.length;i++) if(slot==slots[i]) { openDonateConfirm(player,ranks[i]); return; }
+        } else if(holder instanceof DonateConfirmHolder confirm) {
+            if(slot==15) { openDonateMenu(player); return; }
+            if(slot==11) {
+                if(confirm.url==null || !(confirm.url.startsWith("https://") || confirm.url.startsWith("http://"))) {
+                    player.sendMessage(msg("Сайт доната ещё не настроен. Оплата отключена."));
+                    return;
+                }
+                player.closeInventory();
+                player.sendMessage(Component.text("TerraMine Support: открыть страницу привилегий — ")
+                    .append(Component.text("перейти на сайт").color(NamedTextColor.GOLD)
+                    .clickEvent(ClickEvent.openUrl(confirm.url))));
+            }
+        }
+    }
+
     private static class AdminPanelHolder implements InventoryHolder {
         @Override public Inventory getInventory() { return null; }
     }
@@ -1304,14 +1372,17 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
     @EventHandler public void onInventoryClick(InventoryClickEvent e) {
         if (e.getView().getTopInventory().getHolder() instanceof LostMenuHolder
-            || e.getView().getTopInventory().getHolder() instanceof AdminPanelHolder) return;
+            || e.getView().getTopInventory().getHolder() instanceof AdminPanelHolder
+            || e.getView().getTopInventory().getHolder() instanceof DonateMenuHolder
+            || e.getView().getTopInventory().getHolder() instanceof DonateConfirmHolder) return;
         if (e.getWhoClicked() instanceof Player p && !logged(p)) e.setCancelled(true);
         // Ordinary inventory clicks, item movement, shift-click and drag are allowed.
     }
 
     @EventHandler public void onInventoryDrag(InventoryDragEvent e) {
         InventoryHolder holder = e.getView().getTopInventory().getHolder();
-        if (holder instanceof LostMenuHolder || holder instanceof AdminPanelHolder) {
+        if (holder instanceof LostMenuHolder || holder instanceof AdminPanelHolder
+            || holder instanceof DonateMenuHolder || holder instanceof DonateConfirmHolder) {
             e.setCancelled(true); return;
         }
         if (e.getWhoClicked() instanceof Player p && !logged(p)) e.setCancelled(true);
