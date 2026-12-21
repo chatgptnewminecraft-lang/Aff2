@@ -420,7 +420,9 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             } catch (NumberFormatException ex) { s.sendMessage(msg("TM и уровень должны быть целыми числами.")); }
             return true;
         }
-        if (cmd.equals("menu")) { if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; } if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; } openMainMenu(p); return true; }
+        if (cmd.equals("menu")) { if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; } if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; }
+            if (gameService==null) { p.sendMessage(msg("Меню пока загружается.")); return true; }
+            gameService.openMainMenu(p); return true; }
         if (cmd.equals("tmimport")) { handleImportCommand(s, a); return true; }
         if (cmd.equals("tmgen")) { handleGenerateCommand(s, a); return true; }
         if (cmd.equals("tmadmininteract")) {
@@ -434,6 +436,23 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if (cmd.equals("ah")) { if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; } if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; } openLostMenu(p, 0); return true; }
         if (cmd.equals("ahadmin")) { handleLostAdmin(s, a); return true; }
         return false;
+    }
+
+    private void handleImportCommand(CommandSender sender,String[] args) {
+        if(!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
+        sender.sendMessage(msg("Legacy /tmimport отключён в R8: основной мир теперь устанавливается готовой картой Network. Для правок постройки используется отдельная проверенная схема импорта."));
+        getLogger().warning("A user requested legacy /tmimport; no legacy implementation is included in R7 source.");
+    }
+
+    private void handleGenerateCommand(CommandSender sender,String[] args) {
+        if(!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
+        sender.sendMessage(msg("Legacy /tmgen отключён в R8: генерация чанков не должна менять готовую карту Network."));
+        getLogger().warning("A user requested legacy /tmgen; no legacy implementation is included in R7 source.");
+    }
+
+    private void handleLostAdmin(CommandSender sender,String[] args) {
+        if(!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
+        sender.sendMessage(msg("Старое администрирование восстановления вещей временно не используется. /ah будет заменён новой системой склада и аукциона."));
     }
 
     private boolean opOnly(CommandSender sender) {
@@ -880,17 +899,6 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
 
 
-    @EventHandler public void onMainMenuClick(InventoryClickEvent e) {
-        if (!(e.getView().getTopInventory().getHolder() instanceof MainMenuHolder)) return;
-        e.setCancelled(true); if (!(e.getWhoClicked() instanceof Player p)) return;
-        int raw = e.getRawSlot();
-        if (raw == 40) { p.closeInventory(); return; }
-        if (raw == 4) { p.sendMessage(msg("Твой баланс: §e" + String.format(Locale.US, "%,d", balances.getLong(p.getUniqueId().toString(), 0)) + " TM§f.")); return; }
-        if (raw == 13) { p.sendMessage(msg("Уровень: §b" + p.getLevel() + " §f| прогресс: §b" + Math.round(p.getExp()*100) + "%")); return; }
-        if (raw == 31 || raw == 33) { p.sendMessage(msg(raw == 31 ? "Личное хранилище будет подключено отдельной системой." : "Справка TerraMine: /menu, /tmfishroad.")); return; }
-        String section = switch (raw) { case 10 -> "Склад"; case 12 -> "Шахты"; case 19 -> "Прокачки"; case 21 -> "Задания"; case 28 -> "Награды"; case 30 -> "Статистика"; case 37 -> "Инструменты"; case 39 -> "История операций"; case 16 -> "Настройки"; default -> null; };
-        if (section != null) p.sendMessage(msg("Раздел «" + section + "» будет открываться в тематическом интерфейсе TerraMine. Сейчас его игровая система подключается отдельно."));
-    }
     private static class AdminPanelHolder implements InventoryHolder {
         @Override public Inventory getInventory() { return null; }
     }
@@ -1292,7 +1300,6 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
     @EventHandler public void onInventoryClick(InventoryClickEvent e) {
         if (e.getView().getTopInventory().getHolder() instanceof LostMenuHolder
-            || e.getView().getTopInventory().getHolder() instanceof MainMenuHolder
             || e.getView().getTopInventory().getHolder() instanceof AdminPanelHolder) return;
         if (e.getWhoClicked() instanceof Player p && !logged(p)) e.setCancelled(true);
         // Ordinary inventory clicks, item movement, shift-click and drag are allowed.
@@ -1300,7 +1307,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
 
     @EventHandler public void onInventoryDrag(InventoryDragEvent e) {
         InventoryHolder holder = e.getView().getTopInventory().getHolder();
-        if (holder instanceof LostMenuHolder || holder instanceof MainMenuHolder || holder instanceof AdminPanelHolder) {
+        if (holder instanceof LostMenuHolder || holder instanceof AdminPanelHolder) {
             e.setCancelled(true); return;
         }
         if (e.getWhoClicked() instanceof Player p && !logged(p)) e.setCancelled(true);
