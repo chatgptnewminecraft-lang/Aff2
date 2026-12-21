@@ -47,6 +47,9 @@ commands:
   tmportal:
     description: "Настройка порталов TerraMine"
     usage: "/tmportal wand|bind|set|delete|list"
+  donate:
+    description: "Меню привилегий TerraMine"
+    usage: "/donate"
   menu:
     description: "Главное меню TerraMine"
     usage: "/menu"
