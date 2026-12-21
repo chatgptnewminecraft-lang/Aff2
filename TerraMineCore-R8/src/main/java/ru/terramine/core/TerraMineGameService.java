@@ -516,17 +516,8 @@ public final class TerraMineGameService implements Listener {
             "§7Нельзя выбросить или передать","§8TerraMine tool id: "+mine));
         meta.getPersistentDataContainer().set(toolKey,PersistentDataType.STRING,mine);
         meta.setUnbreakable(true);
-        int model=switch(mine) {
-            case "earth" -> 20261220;
-            case "stone" -> 20261221;
-            case "depths" -> 20261222;
-            case "logging" -> 20261223;
-            case "wool" -> 20261224;
-            case "hoe" -> 20261225;
-            case "fishing" -> 20261226;
-            default -> 0;
-        };
-        if(model>0) meta.setCustomModelData(model);
+        // Tools intentionally keep their vanilla Minecraft item models.
+        // TerraMine GUI icons may use the resource pack; player tools do not.
         item.setItemMeta(meta);
         if (material.getMaxDurability()>0 && !mine.equals("earth")) item.addUnsafeEnchantment(Enchantment.DURABILITY,3);
         if (!mine.equals("earth") && Enchantment.SILK_TOUCH.canEnchantItem(item))
@@ -587,6 +578,79 @@ public final class TerraMineGameService implements Listener {
             }
         }
         return false;
+    }
+
+    /** Current TerraMine level for owner-only administration commands. */
+    public int adminLevel(Player player) {
+        return player==null?1:level(player);
+    }
+
+    /** Set the player's TerraMine level without changing coins or mine passes. */
+    public boolean adminSetLevel(Player player,int newLevel) {
+        if(player==null || !player.isOnline() || newLevel<1 || newLevel>10000
+            || hasPendingTransaction(player.getUniqueId())) return false;
+        String id=uid(player);
+        players.set(id+".level",newLevel);
+        players.set(id+".xp",0L);
+        try {
+            saveAtomic(players,playersFile);
+        } catch(IOException ex) {
+            players=YamlConfiguration.loadConfiguration(playersFile);
+            core.getLogger().severe("Admin level update failed for "+player.getUniqueId()+": "+ex.getMessage());
+            return false;
+        }
+        player.setLevel(newLevel);
+        player.setExp(0.0f);
+        return true;
+    }
+
+    /**
+     * Reset only mine access/progression. Economy and player level are preserved.
+     * All server-issued non-Earth tools are removed and the starter Earth shovel
+     * is retained or restored. Existing inventory contents are kept.
+     */
+    public boolean adminResetLocations(Player player) {
+        if(player==null || !player.isOnline() || hasPendingTransaction(player.getUniqueId())) return false;
+        ItemStack[] after=player.getInventory().getContents();
+        boolean earthPresent=false;
+        for(int i=0;i<after.length;i++) {
+            ItemStack item=after[i];
+            if(!isSpecialTool(item)) continue;
+            if("earth".equals(toolMine(item))) {
+                if(!earthPresent) earthPresent=true;
+                else after[i]=null;
+            } else {
+                after[i]=null;
+            }
+        }
+        ItemStack offhandAfter=player.getInventory().getItemInOffHand();
+        if(isSpecialTool(offhandAfter) && !"earth".equals(toolMine(offhandAfter))) offhandAfter=null;
+        if(!earthPresent) {
+            int empty=-1;
+            for(int i=0;i<after.length;i++) if(after[i]==null || after[i].getType().isAir()) { empty=i; break; }
+            if(empty<0) return false;
+            after[empty]=createTool("earth");
+        }
+        String id=uid(player);
+        players.set(id+".tools",null);
+        players.set(id+".passes",null);
+        players.set(id+".tools.earth",true);
+        players.set(id+".passes.earth",true);
+        players.set(id+".starter-tool-issued",true);
+        players.set(id+".current-tool","earth");
+        players.set(id+".current-tool-efficiency",0);
+        players.set(id+".upgrades.efficiency",0);
+        try {
+            saveAtomic(players,playersFile);
+        } catch(IOException ex) {
+            players=YamlConfiguration.loadConfiguration(playersFile);
+            core.getLogger().severe("Admin mine reset failed for "+player.getUniqueId()+": "+ex.getMessage());
+            return false;
+        }
+        player.getInventory().setContents(after);
+        player.getInventory().setItemInOffHand(offhandAfter);
+        refreshCustomUpgradeEnchantments(player);
+        return true;
     }
 
     public boolean adminGrant(Player player,String mineId,long balance,int targetLevel) {
@@ -864,6 +928,21 @@ public final class TerraMineGameService implements Listener {
         for (int row=1;row<5;row++) { inv.setItem(row*9,pane); inv.setItem(row*9+8,pane); }
     }
 
+    /** A stronger, separate frame around the 21-slot warehouse grid. */
+    private void fillWarehouseFrame(Inventory inv) {
+        fillFrame(inv);
+        ItemStack edge=new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
+        ItemMeta meta=edge.getItemMeta();
+        meta.setDisplayName("§8▌");
+        edge.setItemMeta(meta);
+        for(int slot:new int[]{9,17,18,26,27,35,36,37,38,39,40,41,42,43,44}) inv.setItem(slot,edge);
+        ItemStack accent=new ItemStack(Material.YELLOW_STAINED_GLASS_PANE);
+        ItemMeta accentMeta=accent.getItemMeta();
+        accentMeta.setDisplayName("§6Склад");
+        accent.setItemMeta(accentMeta);
+        inv.setItem(8,accent);
+    }
+
     private int customModelData(Material material,String name) {
         return MenuItemModels.customModelData(material,name);
     }
@@ -904,15 +983,15 @@ public final class TerraMineGameService implements Listener {
     private void openWarehouse(Player p,int requestedPage) {
         MenuHolder holder=new MenuHolder("WAREHOUSE",requestedPage);
         Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Склад");
-        fillFrame(inv);
+        fillWarehouseFrame(inv);
         inv.setItem(4,menuItem(Material.CHEST,"§6Личный склад",List.of("§7Уровень: "+warehouseLevel(p)+"/10",
             "§7Ячейки: "+usedSlots(p)+"/"+capacitySlots(p),"§7Сохраняется после выхода и рестарта")));
         List<Map.Entry<Material,Long>> entries=new ArrayList<>(warehouseItems(p).entrySet());
-        int pages=Math.max(1,(entries.size()+24)/25);
+        final int[] gridSlots={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34};
+        int pages=Math.max(1,(entries.size()+gridSlots.length-1)/gridSlots.length);
         holder.pageIndex=Math.max(0,Math.min(requestedPage,pages-1));
-        int start=holder.pageIndex*25;
-        int end=Math.min(entries.size(),start+25);
-        int slot=10;
+        int start=holder.pageIndex*gridSlots.length;
+        int end=Math.min(entries.size(),start+gridSlots.length);
         for (int i=start;i<end;i++) {
             Map.Entry<Material,Long> entry=entries.get(i);
             Material m=entry.getKey();
@@ -923,9 +1002,9 @@ public final class TerraMineGameService implements Listener {
                 "§7Цена за блок: "+(salePrice(m)>0?"§e"+fmt(salePrice(m))+" TM":"§cне настроена"),
                 "§eНажми для продажи этого ресурса"));
             item.setItemMeta(meta);
+            int slot=gridSlots[i-start];
             inv.setItem(slot,item);
             holder.materialSlots.put(slot,m);
-            slot++;
         }
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
         inv.setItem(46,menuItem(Material.PAPER,"§7Страница "+(holder.pageIndex+1)+"/"+pages,List.of("§7Ресурсов: "+entries.size())));
@@ -1062,8 +1141,8 @@ public final class TerraMineGameService implements Listener {
         Inventory inv=Bukkit.createInventory(holder,54,"§dTerraMine • Прокачки");
         fillFrame(inv);
         int[] slots={10,12,14,16,19,21,23,25};
-        Material[] icons={Material.COMPASS,Material.IRON_BLOCK,Material.BLAZE_POWDER,
-            Material.EXPERIENCE_BOTTLE,Material.EMERALD,Material.COMPASS,Material.SUGAR,Material.CLOCK};
+        Material[] icons={Material.HOPPER,Material.PISTON,Material.BLAZE_POWDER,
+            Material.EXPERIENCE_BOTTLE,Material.RABBIT_FOOT,Material.COMPASS,Material.FEATHER,Material.ENCHANTED_BOOK};
         for (int i=0;i<UPGRADE_KEYS.length;i++) {
             String key=UPGRADE_KEYS[i]; int lv=upgrade(p,key);
             long cost=price("prices.upgrades."+key+"."+(lv+1));
@@ -1098,22 +1177,32 @@ public final class TerraMineGameService implements Listener {
 
     private List<String> upgradeDescription(Player p,String key,int lv) {
         return switch(key) {
-            case "magnet" -> List.of("§7I–III: радиус 2 / 4 / 6","§7IV: автосбор сразу в склад",
-                "§8Требования уровней: 50 / 200 / 600 / 1200");
-            case "bur" -> List.of("§7I: 2×2; II: 3×3; III: 5×5",
-                "§7Выбор размера: /bur menu; включение/выключение: /bur",
-                "§7БУР ломает плоскость перед игроком, только блоки текущей шахты.",
-                "§8III — только после открытия 9-й шахты; рамка карьера защищена.");
+            case "magnet" -> List.of("§7Собирает выпавшие ресурсы рядом с игроком.",
+                "§7I–III: радиус 2 / 4 / 6 блоков.",
+                "§7IV: отправляет подобранное сразу на склад.");
+            case "bur" -> List.of("§7Расширяет добычу перед игроком.",
+                "§7I: 2×2  •  II: 3×3  •  III: 5×5.",
+                "§7Работает только с блоками текущей шахты.",
+                "§7Защитная рамка карьера не затрагивается.",
+                "§8Размер и режим настраиваются через /bur menu.");
             case "power" -> List.of("§cПокупка отключена: эффекты четырёх уровней не утверждены.");
             case "exp_flow" -> List.of("§7Множитель EXP: ×"+String.format(Locale.US,"%.2f",XP_FLOW[Math.min(7,lv)]));
-            case "miner_luck" -> List.of("§7Дополнительный блок в склад, не TM.","§cВключится только после настройки шансов в game.yml.");
-            case "finder" -> List.of("§7Показывает только редкость «Очень редкий» и выше.","§eПосле покупки используй /tmfinder.");
-            case "speed" -> List.of("§7Скорость I–V на 30 минут.");
+            case "miner_luck" -> List.of("§7Даёт шанс получить дополнительный блок.",
+                "§7Бонус отправляется на склад, а не в TM.",
+                "§8Точные шансы включатся после настройки game.yml.");
+            case "finder" -> List.of("§7Показывает только Очень редкие и более редкие блоки.",
+                "§7Обычные, Необычные и Редкие не отображаются.",
+                "§eПосле покупки используй /tmfinder.");
+            case "speed" -> List.of("§7Даёт эффект Скорость I–V.",
+                "§7Длительность эффекта: 30 минут.",
+                "§7Более высокий уровень — выше скорость.");
             case "efficiency" -> {
                 List<String> info=new ArrayList<>("stone".equals(players.getString(uid(p)+".current-tool",""))
-                    ? List.of("§7Кастомное улучшение текущей кирки Камня: Efficiency VII.")
-                    : List.of("§8Откроется после перехода в шахту Камень.","§8На текущем инструменте Земли не действует."));
-                info.add("§cЭффективность сбрасывается после покупки нового инструмента!");
+                    ? List.of("§7Ускоряет добычу текущей киркой Камня.",
+                        "§7Максимальный уровень улучшения: VII.")
+                    : List.of("§8Доступна только с инструментом шахты Камень.",
+                        "§8На лопату Земли и другие инструменты не действует."));
+                info.add("§7При покупке нового инструмента улучшение сбрасывается.");
                 yield info;
             }
             default -> List.of();
@@ -1436,7 +1525,7 @@ public final class TerraMineGameService implements Listener {
             inv.setItem(slots[i],menuItem(material,name,lore));
         }
         boolean enabled=players.getBoolean(uid(p)+".bur.enabled",false);
-        inv.setItem(4,menuItem(Material.IRON_BLOCK,"§6БУР • "+(enabled?"§aВКЛ":"§cВЫКЛ"),List.of(
+        inv.setItem(4,menuItem(Material.PISTON,"§6БУР • "+(enabled?"§aВКЛ":"§cВЫКЛ"),List.of(
             "§7Выбранный размер: §e"+selected+"×"+selected,
             "§7Добыча: только плоскость перед игроком.",
             "§7Только разрешённые блоки этой шахты.",
