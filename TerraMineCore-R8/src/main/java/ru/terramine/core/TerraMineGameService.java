@@ -1213,8 +1213,8 @@ public final class TerraMineGameService implements Listener {
         )));
         int[] slots={10,12,14,16,19,21,23,25};
         Material[] icons={Material.COMPASS,Material.PISTON,Material.NETHER_STAR,
-            Material.EXPERIENCE_BOTTLE,Material.RABBIT_FOOT,Material.SPYGLASS,
-            Material.FEATHER,Material.ENCHANTED_BOOK};
+            Material.EXPERIENCE_BOTTLE,Material.EMERALD,Material.SPYGLASS,
+            Material.SUGAR,Material.CLOCK};
         String[] roman={"0","I","II","III","IV","V","VI","VII"};
         for(int i=0;i<UPGRADE_KEYS.length;i++) {
             String key=UPGRADE_KEYS[i];
