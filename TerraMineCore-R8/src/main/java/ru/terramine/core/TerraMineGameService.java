@@ -125,6 +125,10 @@ public final class TerraMineGameService implements Listener {
         setDefault("requirements.upgrades.magnet.3",600);
         setDefault("requirements.upgrades.magnet.4",1200);
         for(int level=1;level<=3;level++) setDefault("requirements.upgrades.bur."+level,-1);
+        for(String key:UPGRADE_KEYS) {
+            for(int lv=1;lv<=UPGRADE_MAX[Arrays.asList(UPGRADE_KEYS).indexOf(key)];lv++)
+                setDefault("requirements.upgrades."+key+"."+lv,-1);
+        }
         setDefault("progression.base-xp",100);
         setDefault("progression.linear-xp",35);
         setDefault("progression.quadratic-xp",5);
@@ -1191,24 +1195,24 @@ public final class TerraMineGameService implements Listener {
 
     private void fillUpgradeFrame(Inventory inv) {
         ItemStack dark=menuItem(Material.BLACK_STAINED_GLASS_PANE,"§8 ",List.of());
-        ItemStack purple=menuItem(Material.PURPLE_STAINED_GLASS_PANE,"§5 ",List.of());
+        ItemStack gold=menuItem(Material.YELLOW_STAINED_GLASS_PANE,"§6 ",List.of());
         for(int slot=0;slot<9;slot++){inv.setItem(slot,dark);inv.setItem(45+slot,dark);}
         for(int row=1;row<5;row++){inv.setItem(row*9,dark);inv.setItem(row*9+8,dark);}
-        for(int slot:new int[]{1,7,9,17,36,44}) inv.setItem(slot,purple);
+        for(int slot:new int[]{1,7,9,17,36,44}) inv.setItem(slot,gold);
     }
 
     private void openUpgrades(Player p) {
         MenuHolder holder=new MenuHolder("UPGRADES");
-        Inventory inv=Bukkit.createInventory(holder,54,"§5TerraMine • Прокачки");
+        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Прокачки");
         fillUpgradeFrame(inv);
-        inv.setItem(4,menuItem(Material.ENCHANTED_BOOK,"§d§lПРОКАЧКИ",List.of(
+        inv.setItem(4,menuItem(Material.ENCHANTED_BOOK,"§6§lПРОКАЧКИ",List.of(
             "§7Улучшения накладываются на активный",
             "§7инструмент как кастомные зачарования.",
             "§7Текущий инструмент: §f"+mines.get(currentMineId(p)).name,
             "§8Стоимость не утверждена — покупка закрыта до настройки цен."
         )));
         int[] slots={10,12,14,16,19,21,23,25};
-        Material[] icons={Material.HOPPER,Material.PISTON,Material.BLAZE_POWDER,
+        Material[] icons={Material.COMPASS,Material.PISTON,Material.NETHER_STAR,
             Material.EXPERIENCE_BOTTLE,Material.RABBIT_FOOT,Material.SPYGLASS,
             Material.FEATHER,Material.ENCHANTED_BOOK};
         String[] roman={"0","I","II","III","IV","V","VI","VII"};
@@ -1235,7 +1239,7 @@ public final class TerraMineGameService implements Listener {
             else if(!configured) lore.add("§cЭффект ещё не утверждён");
             else if(cost<=0 || required<0) lore.add("§8Покупка ожидает утверждения цены/уровня");
             else lore.add("§eНажми, чтобы улучшить");
-            String title="§d"+UPGRADE_NAMES[i]+" §8["+roman[Math.min(7,lv)]+"]";
+            String title="§6"+UPGRADE_NAMES[i]+" §8["+roman[Math.min(7,lv)]+"]";
             inv.setItem(slots[i],menuItem(icons[i],title,lore));
             holder.materialSlots.put(slots[i],Material.matchMaterial(key.toUpperCase(Locale.ROOT))==null?Material.PAPER:Material.matchMaterial(key.toUpperCase(Locale.ROOT)));
         }
@@ -1582,7 +1586,7 @@ private String toolDisplayName(String mine) {
     private boolean hasUnlockedNinthMine(Player p) {
         List<MineDef> order=new ArrayList<>(mines.values());
         if(order.size()<9) return false;
-        return mineUnlocked(p,order.get(8).id);
+        return p.isOp() || players.getBoolean(uid(p)+".passes."+order.get(8).id,false);
     }
 
     private int burSizeForLevel(int level) {
