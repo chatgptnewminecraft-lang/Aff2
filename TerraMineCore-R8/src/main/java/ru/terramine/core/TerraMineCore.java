@@ -176,6 +176,30 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     private boolean logged(Player p) { return authenticated.contains(p.getUniqueId()); }
 
     public boolean isAuthenticated(Player player) { return logged(player); }
+    public synchronized boolean addOverflowToAh(Player player, ItemStack stack, long basePrice) {
+        if (player==null || !player.isOnline() || stack==null || stack.getType().isAir() || basePrice<=0) return false;
+        String id=player.getUniqueId().toString();
+        String entry=UUID.randomUUID().toString().replace("-","");
+        String path=id+".items."+entry;
+        lost.set(path+".stack",stack.clone());
+        lost.set(path+".base-price",basePrice);
+        lost.set(path+".created",System.currentTimeMillis());
+        try {
+            File temp=new File(lostFile.getParentFile(),lostFile.getName()+".txn.tmp");
+            lost.save(temp);
+            try {
+                Files.move(temp.toPath(),lostFile.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
+            } catch(java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(temp.toPath(),lostFile.toPath(),StandardCopyOption.REPLACE_EXISTING);
+            }
+            return true;
+        } catch(IOException ex) {
+            lost.set(path,null);
+            getLogger().severe("Could not save /ah overflow item for "+id+": "+ex.getMessage());
+            return false;
+        }
+    }
+
     public synchronized long getTMBalance(UUID playerId) {
         return Math.max(0L, balances.getLong(playerId.toString(), 0L));
     }
