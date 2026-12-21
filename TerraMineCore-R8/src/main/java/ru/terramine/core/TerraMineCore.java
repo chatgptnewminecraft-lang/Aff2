@@ -1074,14 +1074,14 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
     private void openLostMenu(Player p, int requestedPage) {
         List<String> ids = lostIds(p.getUniqueId()); int page = Math.max(0, Math.min(requestedPage, Math.max(0, (ids.size() - 1) / 16))); lostPage.put(p.getUniqueId(), page);
-        Inventory inv = Bukkit.createInventory(new LostMenuHolder(), 54, "Утерянные предметы");
-        ItemStack info = menuItem(Material.WRITABLE_BOOK, "§6Восстановление предметов", List.of("§7Здесь находятся твои потерянные предметы.", "§eЦена покупки — в 2 раза выше обычной.", "§8Страница " + (page + 1) + "/" + Math.max(1, (ids.size() + 15) / 16)));
+        Inventory inv = Bukkit.createInventory(new LostMenuHolder(), 54, "§6TerraMine • Аукцион");
+        ItemStack info = menuItem(Material.COMPASS, "§6Правила площадки", List.of("§7Лоты из редких ресурсов и защищённых предметов.", "§eЦена выкупа: базовая цена × 2.", "§8Страница " + (page + 1) + "/" + Math.max(1, (ids.size() + 15) / 16)));
         inv.setItem(4, info);
         for (int i = 0; i < 16; i++) {
             int idx = page * 16 + i; if (idx >= ids.size()) break;
             String id = ids.get(idx); ItemStack stack = lost.getItemStack(p.getUniqueId() + ".items." + id + ".stack"); if (stack == null) continue;
             ItemStack shown = stack.clone(); ItemMeta meta = shown.getItemMeta(); long price = lost.getLong(p.getUniqueId() + ".items." + id + ".base-price") * 2L;
-            List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>(); lore.add("§7Цена восстановления: §e" + String.format(Locale.US, "%,d", price) + " TM"); lore.add("§aНажми, чтобы посмотреть подробнее."); meta.setLore(lore); shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
+            List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>(); meta.setDisplayName("§f"+niceMaterial(stack.getType())); lore.add("§7Нажми, чтобы посмотреть лот."); meta.setLore(lore); shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
         }
         String selected = selectedLost.get(p.getUniqueId());
         if (selected == null || !lost.contains(p.getUniqueId() + ".items." + selected)) selected = ids.isEmpty() ? null : ids.get(Math.min(page * 16, ids.size() - 1));
@@ -1089,14 +1089,14 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             selectedLost.put(p.getUniqueId(), selected); ItemStack item = lost.getItemStack(p.getUniqueId() + ".items." + selected + ".stack");
             if (item != null) {
                 ItemStack detail = item.clone(); ItemMeta meta = detail.getItemMeta(); long price = lost.getLong(p.getUniqueId() + ".items." + selected + ".base-price") * 2L;
-                meta.setDisplayName("§e" + niceMaterial(item.getType())); meta.setLore(List.of("§7Оригинальный предмет, который ты потерял.", "", "§6Цена покупки:", "§e" + String.format(Locale.US, "%,d", price) + " TM")); detail.setItemMeta(meta); inv.setItem(14, detail);
-                inv.setItem(23, menuItem(Material.WRITABLE_BOOK, "§6Описание", List.of("§7Оригинальный предмет, который ты потерял.", "§7Он доступен только тебе.")));
-                inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена восстановления", List.of("§e" + String.format(Locale.US, "%,d", price) + " TM", "§7Обычная стоимость × 2")));
-                inv.setItem(41, menuItem(Material.LIME_STAINED_GLASS_PANE, "§aКупить", List.of("§7Нажми, чтобы восстановить предмет.", "§e" + String.format(Locale.US, "%,d", price) + " TM")));
+                meta.setDisplayName("§e" + niceMaterial(item.getType())); meta.setLore(List.of("§7Редкий предмет, ожидающий выкупа.")); detail.setItemMeta(meta); inv.setItem(14, detail);
+                inv.setItem(23, menuItem(Material.BOOK, "§6Описание лота", List.of("§7Лот закреплён за твоим аккаунтом.", "§7Предмет нельзя передать другому игроку.")));
+                inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена выкупа", List.of("§e" + String.format(Locale.US, "%,d", price) + " TM", "§7Базовая цена × 2")));
+                inv.setItem(41, menuItem(Material.LIME_STAINED_GLASS_PANE, "§aВыкупить лот", List.of("§7Нажми, чтобы купить предмет.")));
             }
-        } else { inv.setItem(14, menuItem(Material.BARRIER, "§cПредметов пока нет", List.of("§7Когда предметы будут потеряны, они появятся здесь.")));
-            inv.setItem(23, menuItem(Material.WRITABLE_BOOK, "§6Восстановление", List.of("§7Выбирай потерянный предмет слева.")));
-            inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена", List.of("§7Стоимость восстановления — x2."))); }
+        } else { inv.setItem(14, menuItem(Material.BARRIER, "§cЛотов пока нет", List.of("§7Редкие предметы появятся здесь, если склад и инвентарь заполнены.")));
+            inv.setItem(23, menuItem(Material.BOOK, "§6Аукцион", List.of("§7Выбирай лот в списке слева.")));
+            inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена", List.of("§7Базовая цена × 2."))); }
         inv.setItem(45, menuItem(Material.ARROW, "§eНазад", List.of("§7Предыдущая страница")));
         inv.setItem(47, menuItem(Material.PAPER, "§7Баланс", List.of("§e" + String.format(Locale.US, "%,d", balances.getLong(p.getUniqueId().toString(), 0)) + " TM")));
         inv.setItem(51, menuItem(Material.ARROW, "§eВперёд", List.of("§7Следующая страница")));
@@ -1132,7 +1132,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             balances.set(uid, balance); lost.set(base + ".stack", stack); lost.set(base + ".base-price", price / 2L); lost.set(base + ".created", System.currentTimeMillis()); save(balances, balancesFile); save(lost, lostFile);
             p.sendMessage(msg("Инвентарь заполнен. Покупка отменена.")); return;
         }
-        p.sendMessage(msg("Предмет восстановлен за " + String.format(Locale.US, "%,d", price) + " TM.")); openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0));
+        p.sendMessage(msg("Лот выкуплен за " + String.format(Locale.US, "%,d", price) + " TM.")); openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
