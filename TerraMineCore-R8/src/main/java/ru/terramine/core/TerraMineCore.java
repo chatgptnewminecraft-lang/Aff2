@@ -170,17 +170,17 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                     spawnWorld.save();
                     getLogger().info("Initial TerraMine spawn created at "+spawnWorldName+" 162 77 132.");
                 } else {
-                    getLogger().info("Preserving existing world spawn during R9 migration: "+existing);
+                    getLogger().info("Preserving existing world spawn during migration: "+existing);
                 }
                 getConfig().set("spawn-protection.spawn-initialized",true);
                 saveConfig();
             } else {
-                getLogger().info("Using saved spawn for world "+spawnWorldName+": "+spawnWorld.getSpawnLocation());
+                getLogger().info("Using configured spawn for world "+spawnWorldName+": "+spawnWorld.getSpawnLocation());
             }
         });
         Bukkit.getScheduler().runTaskTimer(this, this::publishOnlineList, 20L, 20L);
         publishOnlineList();
-        getLogger().info("TerraMineCore 0.5.6-R9 включён. Авторизация, модерация, карта и игровые команды подключены.");
+        getLogger().info("TerraMineCore 0.5.7-R10 включён. Авторизация, модерация, карта и игровые команды подключены.");
     }
 
     @Override public void onDisable() {
@@ -853,6 +853,12 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         World world=location.getWorld();
         if(world==null) { player.sendMessage(msg("Не удалось определить мир.")); return; }
         int x=location.getBlockX(), y=location.getBlockY(), z=location.getBlockZ();
+        if(y<=world.getMinHeight() || !world.getBlockAt(x,y,z).isPassable()
+            || !world.getBlockAt(x,y+1,z).isPassable()
+            || world.getBlockAt(x,y-1,z).isPassable()) {
+            player.sendMessage(msg("Спавн не сохранён: встань на твёрдый блок так, чтобы два блока над ним были свободны."));
+            return;
+        }
         world.setSpawnLocation(x,y,z);
         world.save();
         getConfig().set("spawn-protection.world",world.getName());
@@ -1775,7 +1781,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         World spawnWorld = Bukkit.getWorld(spawnName);
         if (spawnWorld != null) {
             Location saved = getConfig().getLocation("spawn-protection.location");
-            event.setRespawnLocation(saved != null && saved.getWorld() != null && saved.getWorld().equals(spawnWorld) ? saved : spawnWorld.getSpawnLocation());
+            Location fallback=spawnWorld.getSpawnLocation().clone().add(0.5,1.0,0.5);
+            event.setRespawnLocation(saved != null && saved.getWorld() != null && saved.getWorld().equals(spawnWorld) ? saved : fallback);
         }
     }
 
