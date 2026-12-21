@@ -23,12 +23,15 @@ A successful GitHub Actions build checks compilation only. Portal regions, menu 
 
 
 ## Current final build (2026-12-21)
-- Actions run `50784685807`: success; 25 JUnit tests; Paper API 1.20.1 compile and resource-pack `cmp` reproducibility pass.
-- JAR SHA-256 `ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4`.
-- Pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
-- Personal AH merges matching overflow blocks up to 64 items; first item = 2× base, later items carry progressive surcharge.
-- New mob spawning disabled by default (`mobs.enabled: false`).
-- Test on a backed-up Paper copy; do not use the older R7 world-replacement installer as a plugin-only update.
+- GitHub Actions run `50785822288`: SUCCESS; 29 unit tests (14 AhPricing, 4 AhPurchaseRecovery, 5 BurGeometry, 6 ProgressionMath); 0 failures/errors.
+- Paper API 1.20.1 plugin compilation succeeded; resource-pack rebuilt twice and byte-for-byte comparison (`cmp`) succeeded.
+- Plugin JAR SHA-256: `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`.
+- Resource-pack SHA-1: `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256: `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Personal /ah buyback is private to each player. First item is 2× base; each subsequent item adds the configured progressive premium (default +1% of base per quantity step). Base 50,000 TM: 64 items cost 7,408,000 TM.
+- BÜR menu/control is implemented (2×2 / 3×3 / 5×5); 5×5 remains gated until mine 9 exists, and BÜR purchases remain gated until owner-set costs and required player levels are configured.
+- Magnet IV uses Warehouse → inventory → personal /ah (Very Rare+ only); EXP counters saturate safely; ambiguous AH/warehouse I/O writes are reconciled from persisted YAML before retry/rollback.
+- New mob spawning disabled by default (`mobs.enabled: false`); existing mobs are preserved.
+- CI tests do not replace runtime Paper QA. Test on a copied, backed-up Paper server; do not use the older R7 world-replacement installer as a plugin-only update.
 
 
 ## Latest verified package — run 50785822288
