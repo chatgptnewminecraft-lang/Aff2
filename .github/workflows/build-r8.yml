@@ -1,7 +1,7 @@
-name: Build TerraMineCore R9
+name: Build TerraMineCore R10
 on:
   push:
-    branches: [terramine-v2-r9-visual-admin-fixes]
+    branches: [terramine-v2-r10-menu-enchantments]
     paths:
       - "TerraMineCore-R8/**"
       - "scripts/**"
@@ -22,7 +22,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Build and verify R9 resource pack
+      - name: Build and verify R10 resource pack
         run: python scripts/build_resource_pack_r8.py
       - name: Verify resource pack reproducibility
         run: |
@@ -40,7 +40,7 @@ jobs:
         run: mvn -B -f TerraMineCore-R8/pom.xml clean package
       - uses: actions/upload-artifact@v4
         with:
-          name: TerraMineCore-0.5.6-R9
+          name: TerraMineCore-0.5.7-R10
           path: TerraMineCore-R8/target/TerraMineCore-0.5.6-R9.jar
           if-no-files-found: error
       - name: Assemble plugin-only test package with current docs and checksums
