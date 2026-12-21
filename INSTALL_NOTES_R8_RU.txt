@@ -116,7 +116,7 @@ R9 code changes are not a substitute for Paper runtime QA. Verify the console, w
 R10 — ДОПОЛНЕНИЯ К УСТАНОВКЕ
 Версия плагина: TerraMineCore-0.5.7-R10.jar
 Новый ресурспак: TerraMine-ResourcePack-R10.zip
-SHA-1 для server.properties / D.Mine: 9cc659e1ee160402b58d8683e24aabfd0ce7d775
+SHA-1 для server.properties / D.Mine: 7ee1ecd1950179b4ebf6727b5b2887f21d38a095
 Таблица цен: TERRAMINE_R10_PRICE_AND_LEVEL_APPROVAL_RU.txt
 Ветка: terramine-v2-r10-menu-enchantments
 
