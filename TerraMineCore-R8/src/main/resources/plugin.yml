@@ -3,7 +3,7 @@ version: 0.5.5-R8
 main: ru.terramine.core.TerraMineCore
 api-version: '1.20'
 author: TerraMine
-description: "Авторизация, валюта TM, восстановление предметов, порталы, модерация и мир TerraMine"
+description: "Авторизация, валюта TM, личный выкуп потерянных предметов, порталы и модерация TerraMine"
 depend:
   - WorldEdit
 commands:
@@ -55,11 +55,11 @@ commands:
     usage: "/menu"
     aliases: [меню]
   ah:
-    description: "Восстановление потерянных предметов"
+    description: "Личный список потерянных предметов и их выкуп"
     usage: "/ah"
   ahadmin:
-    description: "Администрирование восстановления предметов"
-    usage: "/ahadmin add <игрок> <MATERIAL> <количество> <обычная_цена>"
+    description: "Информация о личных списках /ah"
+    usage: "/ahadmin"
   tmbalance:
     description: "Управление балансом TM"
     usage: "/tmbalance <set|add> <игрок> <TM>"
