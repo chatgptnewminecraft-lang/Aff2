@@ -411,6 +411,19 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         return true;
     }
 
+    /**
+     * A paid /ah item remains locked in the player's inventory until the
+     * delivery journal reaches DELIVERED. This closes the crash window where
+     * the player could move/place the item before the recovery record is saved.
+     */
+    public synchronized boolean isPendingAhClaimItem(ItemStack stack) {
+        if(stack==null || stack.getType().isAir() || !stack.hasItemMeta() || ahClaimKey==null) return false;
+        String transactionId=stack.getItemMeta().getPersistentDataContainer().get(ahClaimKey,PersistentDataType.STRING);
+        if(transactionId==null || !transactionId.matches("[a-f0-9]{32}")) return false;
+        String status=lost.getString("purchases."+transactionId+".status","");
+        return "PREPARED".equalsIgnoreCase(status) || "PAID".equalsIgnoreCase(status);
+    }
+
     public synchronized long getTMBalance(UUID playerId) {
         return Math.max(0L, balances.getLong(playerId.toString(), 0L));
     }
