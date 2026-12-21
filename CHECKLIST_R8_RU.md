@@ -177,7 +177,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 34. [~] В D.Mine есть локальная кнопка включения/выключения website route. Она не отключает уже опубликованный Netlify-сайт и не включает платёжный сайт публично; публичный туннель/платёжная интеграция не подключены.
 
 Обозначения: [x] сделано в исходниках/документации; [~] частично/ожидает runtime или данных владельца; [ ] не сделано.
-Последняя сборка плагина/ресурспака: Actions run `50785822288` — success, HEAD `5364aa4898600de1b64585fb879c4999c6f986d1`; источник включает безопасное восстановление PREPARED `/ah` по фактически сохранённому балансу и тестируемое решение NOT_DEBITED/DEBITED/CONFLICT. Артефакты: JAR `17431585704`, ресурс-пак `17431696227`, полный plugin-only ZIP `17429714931`. JUnit: 29 tests (14 AhPricing + 4 AhPurchaseRecovery + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; `cmp` ресурспака и компиляция Paper API 1.20.1 успешны. JAR SHA-256 `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI не заменяет тест на живом Paper 1.20.1.nit 25 tests (14 AhPricing + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; компиляция Paper API 1.20.1 успешна. JAR SHA-256 `ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI не заменяет тест на живом Paper 1.20.1.
+- Последняя сборка плагина/ресурспака: Actions run `50785822288` — success, source commit `5364aa4898600de1b64585fb879c4999c6f986d1`; JAR artifact `17431585704`, pack artifact `17431696227`, install-package artifact `17429714931`. 29 JUnit tests (14 AhPricing + 4 AhPurchaseRecovery + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; `cmp` reproducibility и компиляция Paper API 1.20.1 успешны. JAR SHA-256 `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI не заменяет тест на живом Paper 1.20.1.
 
 
 
@@ -270,3 +270,13 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] GitHub Actions собрал отдельный plugin-only `TerraMine-R8-Install-Package.zip` с JAR, ресурс-паком, инструкцией, handoff, чек-листом, SHA256SUMS и BUILD_VERIFICATION_R8.txt. Старые R7 world-replacement скрипты в пакет не включаются.
 - [x] JAR SHA-256 `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`; ресурс-пак SHA-1/256 прежние и подтверждены.
 - [ ] Paper runtime/restart tests остаются обязательными; GitHub unit tests не моделируют реальную файловую систему при обрыве питания и не заменяют тест в отдельной копии Paper.
+
+
+## Последний антидюп-аудит: неоднозначная запись YAML — 21.12.2026
+- [x] `addWarehouse` при IOException перечитывает players.yml и проверяет, попало ли новое количество на диск; если да, возвращает success, чтобы шахтный блок не восстанавливался повторно.
+- [x] `/ah` direct stack overflow сначала надёжно пишет самостоятельную запись, затем объединяет её с похожими лотами. Если слияние не сохранилось, самостоятельный лот остаётся доступен.
+- [x] Entity overflow после ошибки записи перечитывает lost.yml и проверяет pending запись по UUID исходной entity; если запись существует, entity удаляется и лот доводится до финализации.
+- [x] Warehouse AH purchase delivery перечитывает players.yml и возвращает success только если transaction marker присутствует.
+- [x] AH debit/PAID write recovery перечитывает balances.yml и lost.yml; нет слепого возврата TM или удаления журнала при IOException.
+- [x] `AhPurchaseRecovery` определяет NOT_DEBITED / DEBITED / CONFLICT по тройке balance-before / balance-after / persisted balance; добавлены 4 unit tests.
+- [ ] I/O fault injection и forced process-kill tests ещё не запускались на копии Paper; unit tests не подтверждают поведение файловой системы под аварийным выключением.
