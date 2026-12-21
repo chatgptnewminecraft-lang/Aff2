@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "TerraMine-ResourcePack.zip"
-OUTPUT = ROOT / "dist" / "TerraMine-ResourcePack-R8.zip"
+OUTPUT = ROOT / "dist" / "TerraMine-ResourcePack-R9.zip"
 
 def chunk(kind: bytes, payload: bytes) -> bytes:
     body = kind + payload
@@ -71,6 +71,14 @@ def generated_model(texture: str) -> bytes:
         "textures": {"layer0": texture},
     }, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
+
+def vanilla_handheld_model(item: str) -> bytes:
+    """Explicitly restore the standard Minecraft handheld model, with no CMD overrides."""
+    return (json.dumps({
+        "parent": "minecraft:item/handheld",
+        "textures": {"layer0": f"minecraft:item/{item}"},
+    }, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
 def main() -> None:
     if not SOURCE.is_file():
         raise SystemExit(f"Base ZIP not found: {SOURCE}")
@@ -78,14 +86,14 @@ def main() -> None:
     pack_meta = (json.dumps({
         "pack": {
             "pack_format": 15,
-            "description": "§6TerraMine V2 R8 — Medieval Gold GUI",
+            "description": "§6TerraMine V2 R9 — Medieval Gold GUI",
         },
     }, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    readme = """TERRAMINE V2 R8 — RESOURCE PACK 1.20.1
+    readme = """TERRAMINE V2 R9 — RESOURCE PACK 1.20.1
 
 Minecraft Java 1.20.1, pack_format 15. Стиль: тёмное дерево, старинное золото, синие кристаллы и фэнтези.
 
-R8: добавлена иконка неизвестной следующей шахты (bedrock CMD 20261268) и варианты моделей для деревянной лопаты, деревянного топора и незеритовой мотыги. Кнопки закрытия остаются обычными барьерами без CMD.
+R9: инструменты игрока возвращены к обычным моделям Minecraft без CustomModelData-перерисовки. Кнопки закрытия остаются обычными барьерами без CMD.
 
 CustomModelData:
 - gold_nugget 20261208 — монета TM; chest 20261213 — склад.
@@ -104,12 +112,16 @@ CustomModelData:
     additions = {
         "pack.mcmeta": pack_meta,
         "README_RU.txt": readme,
-        "assets/minecraft/models/item/wooden_shovel.json": item_model(
-            "minecraft:item/wooden_shovel", 20261220, "terramine:item/tool_shovel_earth"),
-        "assets/minecraft/models/item/wooden_axe.json": item_model(
-            "minecraft:item/wooden_axe", 20261223, "terramine:item/tool_axe_forest"),
-        "assets/minecraft/models/item/netherite_hoe.json": item_model(
-            "minecraft:item/netherite_hoe", 20261225, "terramine:item/tool_hoe_farm"),
+        "assets/minecraft/models/item/wooden_shovel.json": vanilla_handheld_model("wooden_shovel"),
+        "assets/minecraft/models/item/iron_shovel.json": vanilla_handheld_model("iron_shovel"),
+        "assets/minecraft/models/item/wooden_axe.json": vanilla_handheld_model("wooden_axe"),
+        "assets/minecraft/models/item/iron_axe.json": vanilla_handheld_model("iron_axe"),
+        "assets/minecraft/models/item/iron_pickaxe.json": vanilla_handheld_model("iron_pickaxe"),
+        "assets/minecraft/models/item/netherite_pickaxe.json": vanilla_handheld_model("netherite_pickaxe"),
+        "assets/minecraft/models/item/netherite_hoe.json": vanilla_handheld_model("netherite_hoe"),
+        "assets/minecraft/models/item/diamond_hoe.json": vanilla_handheld_model("diamond_hoe"),
+        "assets/minecraft/models/item/shears.json": generated_model("minecraft:item/shears"),
+        "assets/minecraft/models/item/fishing_rod.json": generated_model("minecraft:item/fishing_rod"),
         "assets/minecraft/models/item/bedrock.json": (
             json.dumps({
                 "parent": "minecraft:item/generated",
