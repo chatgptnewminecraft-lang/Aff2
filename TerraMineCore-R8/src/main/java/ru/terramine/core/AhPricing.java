@@ -29,6 +29,20 @@ final class AhPricing {
      * each successive unit: 1 item=2.00x, 2nd=2.01x, 3rd=2.02x, etc.
      * Total is rounded up to a whole TM coin.
      */
+    /**
+     * Returns the largest amount that can be merged into an existing stack
+     * without exceeding its stack limit or producing an unbuyable /ah total.
+     */
+    static int maxMergeAmount(long basePrice,int existingAmount,int incomingAmount,int maxStack,
+                              double premiumPercentPerExtraItem) {
+        if(existingAmount<0 || incomingAmount<=0 || maxStack<=existingAmount) return 0;
+        int maximum=Math.min(incomingAmount,maxStack-existingAmount);
+        for(int merge=maximum;merge>0;merge--) {
+            if(totalPrice(basePrice,existingAmount+merge,premiumPercentPerExtraItem)>0) return merge;
+        }
+        return 0;
+    }
+
     static long totalPrice(long basePrice, int amount, double premiumPercentPerExtraItem) {
         if (basePrice <= 0L || amount <= 0 || !Double.isFinite(premiumPercentPerExtraItem)
             || premiumPercentPerExtraItem < 0.0 || premiumPercentPerExtraItem > 1000.0) return -1L;
