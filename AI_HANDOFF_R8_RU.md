@@ -119,7 +119,7 @@ Other limits:
 - Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
 - The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
 - No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
-- Latest code build: GitHub Actions run `50784272773` success, source commit `2345661e19c7e4ccfea89a730ba23f48d01b2c1d`, plugin artifact `17428764834`, resource pack artifact `17430526291`. The run passed 21 JUnit tests (10 AH pricing + 5 BÜR geometry + 6 progression; 0 failures/errors), reproducibility `cmp`, and Paper API 1.20.1 compilation. Added `mobs.enabled: false` to cancel new creature spawns globally. JAR SHA-256 `fd5e27034aa9212ba056cd427d519221475b547f3ce24a668273807356ff4596`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
+- Latest code build: GitHub Actions run `50784685807` success, source/test commits `2345661e19c7e4ccfea89a730ba23f48d01b2c1d`, `48bbcb3e8c8a77cc2e9d83dac27b78d74130e9fa`, `02973be7d885b8bdfe6910b4d11c2297a66fb849`; plugin artifact `17430396954`, resource pack artifact `17429493912`. It passed 25 JUnit tests (14 AH pricing/merge + 5 BÜR geometry + 6 progression; 0 failures/errors), reproducibility `cmp`, and Paper API 1.20.1 compilation. JAR SHA-256 `ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
 
 
 ## /ah follow-up — owner clarification and R8 implementation update (21.12.2026)
@@ -192,3 +192,14 @@ Other limits:
 - 21 JUnit tests pass; Paper API 1.20.1 compilation and resource-pack reproducibility comparison pass.
 - `mobs.enabled: false` is the default and cancels all new creature spawns globally; existing mobs are preserved.
 - No Paper runtime or crash-recovery tests have yet been run. Never install on live without full backups. R8 one-time migration resets passes; test data retention on a copied world/data folder first.
+
+
+## Same-material /ah merge and mob-spawn state — 21.12.2026
+- Overflow records for the same player/material/base unit price are now consolidated into an existing stack up to 64. This applies to one-block-at-a-time mine-break overflow and to entity-pickup overflow. Distinct materials/prices stay separate.
+- `AhPricing.maxMergeAmount` chooses the largest safe merge that remains inside the stack limit and whose progressive bulk price fits `long`. If no safe merge exists, incoming amount remains a separate lot.
+- For base 50,000 TM and 1% surcharge per extra quantity step, 64 one-by-one identical blocks consolidate to one stack and cost 7,408,000 TM (more than 64 × 100,000 TM).
+- Entity overflow remains journal-first. If the source entity is removed but the second save fails, the durable pending journal remains; startup reconciliation checks the source UUID and consolidates only once.
+- Default `mobs.enabled: false` cancels new `CreatureSpawnEvent` entities in all worlds. It does not remove existing mobs already present in the world.
+- Latest CI `50784685807` SUCCESS: 25 JUnit tests, Paper API 1.20.1 compile and reproducible resource pack check passed. Artifacts plugin `17430396954`, pack `17429493912`.
+- JAR SHA-256 `ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Runtime tests still required: 64-block merging from mining and pickup, pending-journal restart, no duplicate AH items, BÜR boundaries, storage fallbacks, and fishing. Do not install on live until an independent backup-based Paper test passes.
