@@ -5,11 +5,11 @@
   <meta name="theme-color" content="{{ settings.get('bg','#10151d') }}">
   <meta name="csrf-token" content="{{ csrf }}">
   <title>D.Mine — Панель управления</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=2.3-r8-preview">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=2.4-r8-sites">
   <style>
     :root{--accent:{{ settings.get('accent','#35c98b') }};--accent2:{{ settings.get('accent2','#1d8d72') }};--bg:{{ settings.get('bg','#10151d') }};--panel:{{ settings.get('panel','#171f2a') }};--radius:{{ settings.get('radius','18') }}px}
   </style>
-  <script defer src="{{ url_for('static', filename='js/app.js') }}?v=2.3-r8-preview"></script>
+  <script defer src="{{ url_for('static', filename='js/app.js') }}?v=2.4-r8-sites"></script>
 </head>
 <body class="app-body" data-email="{{ current_email }}">
 <div class="app-shell">
