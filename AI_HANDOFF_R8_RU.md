@@ -1,55 +1,54 @@
-# TerraMine V2 R8 — handoff
+# TerraMine V2 R8 — передача проекта
 
-Work only on branch `terramine-v2-r8-development`; do not push directly to `main`.
-Target: Paper 1.20.1; Java 21 runtime; Maven release 17.
+Работать только в ветке terramine-v2-r8-development. Не отправлять изменения в main.
+Целевая среда: Minecraft Java 1.20.1 / Paper 1.20.1 / Java 21.
+Версия плагина: 0.5.5-R8.
 
-Owner decisions:
-- Network hub + 7 mines in one world.
-- New spawn coordinates: 162 77 132 (not old R7 162 135 122).
-- TM economy, 10 warehouse levels, progression retained.
-- Earth shovel must not have Unbreaking III or Silk Touch.
-- Personal tools/resources protected from drop/transfer; exact message: `Невозможно выбросить/передать данный предмет.`
-- Mine blocks/tools only according to owner TXT lists. The TXT lists are not inside this R7 update ZIP.
-- `/tmfishroad` should issue the personalized fishing rod; fishing catches only approved TXT items; junk only gives TM compensation.
-- Custom enchantments purchased in upgrades, with server-side effects and PDC/lore; no vanilla enchanting table.
-- Unknown next mine: question-mark barrier, hide its price/level until previous mine opens.
-- `/ah` should be FunTime-like, not lost-item recovery.
-- D.Mine manages server and public donation site; keep panel localhost-only.
-- New resource pack must be uploaded/applied in D.Mine.
-- Do not invent prices or junk reward. Keep economy transactions disabled until owner approves numbers.
+## Решения владельца
+- Network hub и 7 тематических шахт в общем мире.
+- Spawn: 162 77 132; старое значение R7 162 135 122 не использовать.
+- Одна валюта TM; склад — 10 уровней; уровень игрока между шахтами не сбрасывается.
+- Игроки не крафтят; прогрессия через /menu.
+- Земной инструмент не должен иметь Unbreaking III или Silk Touch.
+- Персональные инструменты защищены от выбрасывания/передачи. Точный текст: «Невозможно выбросить/передать данный предмет.»
+- Блок-листы каждой шахты и улов должны строго совпадать с последними TXT владельца. Текущие TXT не включены в R7 update ZIP, поэтому точная сверка остаётся отдельной задачей.
+- Кастомные улучшения покупаются через /menu, не через стол зачарований.
+- Следующая закрытая шахта показывается как barrier-вопрос ???; её имя/цена/уровень не раскрываются до открытия предыдущей.
+- /ah должен стать полноценной FunTime-подобной площадкой и overflow, не recovery меню.
+- D.Mine управляет сервером и публикует сайты; панель остаётся на localhost.
+- Не придумывать цены или выплаты. Неутверждённые значения остаются выключенными/нулевыми.
 
-R7 errors to avoid:
-1. `/ah` opens lost-item recovery.
-2. `/tmfishroad` only toggled mode.
-3. Earth shovel got Unbreaking III + Silk Touch.
-4. OP bypassed personal-tool drop protection.
-5. Pickup event cancelled resource pickups, no warehouse transfer.
-6. `blocks-mined` double increment.
-7. Junk fish could grant random loot and TM.
-8. Stats visible in main menu lore.
-9. Admin spawn interact toggle did not allow break/place.
-10. Portal had no pass gate.
-11. GameService menu helper omitted CustomModelData.
-12. AdminPanel button commands are missing.
-13. R7 install uses old spawn coords.
-14. Donate site is a demo; payments/rank granting are not active.
-15. Price values in game.yml are all 0.
+## R8 уже собрано
+Успешная сборка: GitHub Actions run 50772089781.
+Ветка: terramine-v2-r8-development.
+Plugin JAR: TerraMineCore-0.5.5-R8.jar.
+SHA-256 JAR: 09d67a8937bbeda1ac61e86240ab66dca3c03d875e5979ef540fff6280ed388c.
+Resource pack: TerraMine-ResourcePack-R8.zip.
+SHA-1 для server.properties: bb1993f0d81fa2f87e664e75fc3d12be1202cd48.
+SHA-256 ресурспака: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048.
 
-R8 source project is under `TerraMineCore-R8/`. This first stage is a source copy + build pipeline only. No plugin modifications are claimed until the next R8 commit is compiled and tested.
+R8 code already contains:
+- One-time pass reset migration. XP, TM, tools and inventory are retained; test this migration only on a backed-up test server.
+- Earth tool enchantment fix, personal-tool transfer protection, warehouse pickup and single block counter.
+- /tmfishroad personalized rod issue flow; fishing is limited to the designated area and the fishing-material allowlist, but exact list parity with the owner's current TXT remains unverified.
+- Portal Wand area selection, destination binding, paired return region and pass check.
+- /tmgrant admin progression/balance grant.
+- Spawn coordinates 162 77 132.
+- Hidden-next-mine ??? menu and one-current-tool display.
+- Resource-pack CMD mapping and new unknown-mine barrier icon; actual tool materials now match wooden shovel, wooden axe and netherite hoe.
 
-## R8 work log — 2026-12-21
-- Updated startup log version to 0.5.5-R8.
-- Replaced AdminPanel actions that called missing commands (/tmedit, /tmzone, /paneladm, /tmmap) with existing TerraMine commands.
-- Registered /tmworld executor: plugin.yml declared the command and TerraMineWorldBuilder existed, but onEnable had not attached it.
-- First CI attempt caught a type error when attempting to register TerraMineWorldBuilder as TabCompleter; removed that invalid registration. The builder implements CommandExecutor only.
-- Follow-up CI run is pending; do not mark compile successful until the latest run for the final commit completes.
-- Checklist updated with verified source-level fixes. No live Paper runtime test has been performed.
+D.Mine source already has resource-pack upload/apply/status routes, HTTPS validation, SHA-1 checks and server.properties updates. The new pack has been built and validated, but it has NOT been uploaded/applied to the owner's local D.Mine.
 
-- Added /adminon shorthand (no argument now means on) and fixed spawn placement guard so OPs can place and break blocks inside protected spawn when admin interaction is enabled. Both changes are included in the successful build below.
-- Added R8 resource-pack build step to Actions. The first attempt failed because the Python builder appended escaped literal "\\n" to JSON and used escaped ASCII instead of PNG signature bytes; corrected the escapes in `scripts/build_resource_pack_r8.py`.
-- Successful full build: Actions run 50772089781, commit 4f5a4db4149947ffa681112b9bb69d5c1478be0b. It generated `TerraMineCore-0.5.5-R8.jar` and `TerraMine-ResourcePack-R8.zip`.
-- Verified extracted R8 pack locally: 128 entries, ZIP CRC clean, pack_format 15, valid model JSON, valid PNG signature, all 42 custom-model references resolved.
-- Plugin JAR SHA-256: `09d67a8937bbeda1ac61e86240ab66dca3c03d875e5979ef540fff6280ed388c`.
-- Pack SHA-1 for server.properties: `bb1993f0d81fa2f87e664e75fc3d12be1202cd48`; pack SHA-256: `8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048`.
-- Important: the pack is built and locally verified but has NOT yet been uploaded to the owner's D.Mine resource-pack host. Do not claim it is live.
-- The plugin JAR compiles but has NOT been tested on a running Paper 1.20.1 server. Keep R8 off the live server until a current backup and runtime tests are complete.
+## Mandatory next step
+1. Make a D.Mine backup and stop Paper through D.Mine.
+2. Upload TerraMine-ResourcePack-R8.zip in the D.Mine resource-pack section, create/check HTTPS link, Apply it with acceptance required, and verify exact SHA-1 bb1993f0d81fa2f87e664e75fc3d12be1202cd48.
+3. Install TerraMineCore-0.5.5-R8.jar only in a separate test copy of Paper 1.20.1. Do not copy it directly into the live server until startup and migration tests pass.
+4. Test login, pass reset, portal regions and return, personal-tool transfer protection, mine block breaking/regeneration, warehouse auto-pickup/full fallback, fishing and rollback.
+5. Get the missing latest TXT lists from the owner and compare every mine/fishing allowlist before activating final balancing.
+6. Only then plan /ah, overflow, quests, rewards, leaderboard, donations/payments and remaining upgrades.
+
+## Explicit limitations
+- CI success means compilation and pack build succeeded; it is not proof of Paper runtime stability.
+- Do not use the one-time pass migration on the live world before taking a recoverable backup.
+- The resource pack is not live until D.Mine upload/apply succeeds and the public URL/hash are verified.
+- Website payment pages in the R7 project are demos. Do not claim real payments or auto-rank delivery until a provider is configured and sandbox transactions are tested.
