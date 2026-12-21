@@ -325,12 +325,62 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         }
     }
 
+    /**
+     * Merge an already-journaled incoming stack into earlier lots for the same
+     * player/material/base price. Pending source entries are never merge targets.
+     * Returns the quantity still held by the incoming stack.
+     */
+    private int mergeAhStackIntoExisting(String playerId,ItemStack incoming,long basePrice,String excludedEntry) {
+        int remaining=incoming.getAmount();
+        ConfigurationSection items=lost.getConfigurationSection(playerId+".items");
+        if(items==null) return remaining;
+        double premium=ahBulkPremiumPercent();
+        if(premium<0.0) return remaining;
+        for(String candidate:new ArrayList<>(items.getKeys(false))) {
+            if(candidate.equals(excludedEntry)) continue;
+            String candidatePath=playerId+".items."+candidate;
+            if(lost.getBoolean(candidatePath+".pending",false)
+                || lost.getLong(candidatePath+".base-price",0L)!=basePrice) continue;
+            ItemStack existing=lost.getItemStack(candidatePath+".stack");
+            if(existing==null || existing.getType()!=incoming.getType()
+                || existing.getAmount()>=existing.getMaxStackSize()) continue;
+            int merge=AhPricing.maxMergeAmount(basePrice,existing.getAmount(),remaining,
+                existing.getMaxStackSize(),premium);
+            if(merge<=0) continue;
+            existing.setAmount(existing.getAmount()+merge);
+            lost.set(candidatePath+".stack",existing);
+            remaining-=merge;
+            if(remaining<=0) return 0;
+        }
+        return remaining;
+    }
+
+    /** Complete a durable pending entity journal and consolidate it into a same-material stack. */
+    private void consolidatePendingAhEntry(String playerId,String entry) {
+        String path=playerId+".items."+entry;
+        ItemStack stack=lost.getItemStack(path+".stack");
+        if(stack==null || stack.getType().isAir()) return;
+        long basePrice=lost.getLong(path+".base-price",0L);
+        int remaining=mergeAhStackIntoExisting(playerId,stack,basePrice,entry);
+        if(remaining<=0) {
+            lost.set(path,null);
+            return;
+        }
+        stack.setAmount(remaining);
+        lost.set(path+".stack",stack);
+        lost.set(path+".pending",false);
+        lost.set(path+".entity-id",null);
+        lost.set(path+".world",null);
+        lost.set(path+".chunk-x",null);
+        lost.set(path+".chunk-z",null);
+    }
+
     private void reconcilePendingAhItems() {
         boolean changed=false;
-        for(String playerId:lost.getKeys(false)) {
+        for(String playerId:new ArrayList<>(lost.getKeys(false))) {
             ConfigurationSection items=lost.getConfigurationSection(playerId+".items");
             if(items==null) continue;
-            for(String entry:items.getKeys(false)) {
+            for(String entry:new ArrayList<>(items.getKeys(false))) {
                 String base=playerId+".items."+entry;
                 if(!lost.getBoolean(base+".pending",false)) continue;
                 String entityText=lost.getString(base+".entity-id","");
@@ -345,29 +395,35 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 for(Entity entity:sourceWorld.getChunkAt(chunkX,chunkZ).getEntities()) {
                     if(entity.getUniqueId().equals(entityId)) { entity.remove(); break; }
                 }
-                lost.set(base+".pending",false);
-                lost.set(base+".entity-id",null);
+                consolidatePendingAhEntry(playerId,entry);
                 changed=true;
             }
         }
         if(changed) {
             try { saveLostAtomic(); }
-            catch(IOException ex) { getLogger().severe("Could not reconcile pending /ah items: "+ex.getMessage()); }
+            catch(IOException ex) {
+                lost=YamlConfiguration.loadConfiguration(lostFile);
+                getLogger().severe("Could not reconcile pending /ah items: "+ex.getMessage());
+            }
         }
     }
-
 
     public synchronized boolean addOverflowStackToAh(Player player,ItemStack stack,long basePrice) {
         if(player==null || !player.isOnline() || stack==null || stack.getType().isAir()
             || basePrice<=0 || calculateAhTotalPrice(basePrice,stack)<0) return false;
         String id=player.getUniqueId().toString();
-        String entry=UUID.randomUUID().toString().replace("-","");
-        String path=id+".items."+entry;
-        lost.set(path+".stack",stack.clone());
-        lost.set(path+".base-price",basePrice);
-        lost.set(path+".created",System.currentTimeMillis());
-        lost.set(path+".pending",false);
-        lost.set(path+".source","mine-break");
+        ItemStack incoming=stack.clone();
+        int remaining=mergeAhStackIntoExisting(id,incoming,basePrice,null);
+        if(remaining>0) {
+            incoming.setAmount(remaining);
+            String entry=UUID.randomUUID().toString().replace("-","");
+            String path=id+".items."+entry;
+            lost.set(path+".stack",incoming);
+            lost.set(path+".base-price",basePrice);
+            lost.set(path+".created",System.currentTimeMillis());
+            lost.set(path+".pending",false);
+            lost.set(path+".source","mine-break");
+        }
         try {
             saveLostAtomic();
             return true;
@@ -401,12 +457,11 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             return false;
         }
         entity.remove();
-        lost.set(path+".pending",false);
-        lost.set(path+".entity-id",null);
+        consolidatePendingAhEntry(id,entry);
         try { saveLostAtomic(); }
         catch(IOException ex) {
-            // The durable pending journal is retained. Startup reconciliation removes
-            // the source entity if it survived and then finalizes the listing.
+            // The durable pending journal remains on disk; startup reconciliation
+            // observes that the source entity is gone and safely merges the stored stack.
             getLogger().severe("Could not finalize /ah overflow journal for "+id+": "+ex.getMessage());
         }
         return true;
