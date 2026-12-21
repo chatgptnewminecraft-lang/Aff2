@@ -119,7 +119,7 @@ Other limits:
 - Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
 - The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
 - No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
-- Latest code build: GitHub Actions run `50784685807` success, source/test commits `2345661e19c7e4ccfea89a730ba23f48d01b2c1d`, `48bbcb3e8c8a77cc2e9d83dac27b78d74130e9fa`, `02973be7d885b8bdfe6910b4d11c2297a66fb849`; plugin artifact `17430396954`, resource pack artifact `17429493912`. It passed 25 JUnit tests (14 AH pricing/merge + 5 BÜR geometry + 6 progression; 0 failures/errors), reproducibility `cmp`, and Paper API 1.20.1 compilation. JAR SHA-256 `ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
+- Latest code build: GitHub Actions run `50785822288` success, branch head `5364aa4898600de1b64585fb879c4999c6f986d1`, plugin artifact `17431585704`, resource pack artifact `17431696227`, plugin-only package artifact `17429714931`. It passed 29 JUnit tests (14 AH pricing/merge + 4 PREPARED recovery + 5 BÜR geometry + 6 progression; 0 failures/errors), reproducibility `cmp`, Paper API 1.20.1 compilation and package assembly. JAR SHA-256 `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.n artifact `17430396954`, resource pack artifact `17429493912`. It passed 25 JUnit tests (14 AH pricing/merge + 5 BÜR geometry + 6 progression; 0 failures/errors), reproducibility `cmp`, and Paper API 1.20.1 compilation. JAR SHA-256 `ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
 
 
 ## /ah follow-up — owner clarification and R8 implementation update (21.12.2026)
@@ -203,3 +203,13 @@ Other limits:
 - Latest CI `50784685807` SUCCESS: 25 JUnit tests, Paper API 1.20.1 compile and reproducible resource pack check passed. Artifacts plugin `17430396954`, pack `17429493912`.
 - JAR SHA-256 `ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
 - Runtime tests still required: 64-block merging from mining and pickup, pending-journal restart, no duplicate AH items, BÜR boundaries, storage fallbacks, and fishing. Do not install on live until an independent backup-based Paper test passes.
+
+
+## PREPARED /ah transaction recovery and plugin-only test package — 21.12.2026
+- `AhPurchaseRecovery.inspect` is the pure decision core for PREPARED buyback journal recovery: NOT_DEBITED when persisted balance equals before, DEBITED when equals after, CONFLICT for any other or invalid/nondecreasing journal amounts.
+- `reconcileAhPurchases` uses this helper and refuses to retry or expose a conflicted transaction. This is safer than making a refund/restore decision from an IOException alone.
+- Four unit tests cover not debited, debit committed, unexpected balance and invalid journal values. Total R8 CI tests now 29 (14 price/merge + 4 recovery + 5 geometry + 6 progression).
+- Latest run `50785822288` on head `5364aa4898600de1b64585fb879c4999c6f986d1` passed build, tests, resource pack reproducibility and plugin-only package assembly.
+- Package artifact `17429714931` includes `plugin/TerraMineCore-0.5.5-R8.jar`, `resource-pack/TerraMine-ResourcePack-R8.zip`, Russian safe install notes, checklist, handoff, README, generated BUILD_VERIFICATION and SHA256SUMS. No R7 installer/world replacement scripts included.
+- Plugin artifact `17431585704` SHA-256 `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`. Resource pack artifact `17431696227` SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a` / SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Runtime validation, including true process interruption/file-system durability, must be performed on an isolated Paper 1.20.1 copy before live deployment. No live server was modified.
