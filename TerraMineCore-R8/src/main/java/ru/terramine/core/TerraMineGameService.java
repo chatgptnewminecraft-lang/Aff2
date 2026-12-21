@@ -114,6 +114,7 @@ public final class TerraMineGameService implements Listener {
         setDefault("warehouse.regen-ticks",6000);
         setDefault("mining.quarry-max-y",97);
         setDefault("mining.quarry-min-y",0);
+        setDefault("mining.bur-protected-border",1);
         for (int lv=2;lv<=10;lv++) setDefault("prices.warehouse."+lv,0L);
         setDefault("requirements.mines.stone",20);
         setDefault("requirements.upgrades.magnet.1",50);
@@ -311,8 +312,8 @@ public final class TerraMineGameService implements Listener {
             if (meta==null) continue;
             List<String> lore=meta.hasLore() && meta.getLore()!=null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
             lore.removeIf(line -> line.startsWith("§b✦ "));
-            String[] keys={"magnet","exp_flow","miner_luck","finder","speed","efficiency"};
-            String[] labels={"Магнит","Поток опыта","Удача шахтёра","Искатель","Скорость","Эффективность"};
+            String[] keys={"magnet","bur","exp_flow","miner_luck","finder","speed","efficiency"};
+            String[] labels={"Магнит","БУР","Поток опыта","Удача шахтёра","Искатель","Скорость","Эффективность"};
             String[] roman={"","I","II","III","IV","V","VI","VII"};
             var pdc=meta.getPersistentDataContainer();
             for(int i=0;i<keys.length;i++) {
@@ -1066,7 +1067,7 @@ public final class TerraMineGameService implements Listener {
                 lore.add("§aМаксимальный уровень");
             }
             lore.addAll(upgradeDescription(p,key,lv));
-            boolean effectConfigured=!(key.equals("bur") || key.equals("power") || key.equals("miner_luck"))
+            boolean effectConfigured=!(key.equals("power") || key.equals("miner_luck"))
                 || (key.equals("miner_luck") && cfg.getDouble("upgrades.miner-luck-chance."+(lv+1),0.0)>0.0);
             if (lv>=UPGRADE_MAX[i]) lore.add("§aМаксимальный уровень");
             else if (!effectConfigured) lore.add("§cПока отключено: эффект/шанс не утверждён");
@@ -1083,9 +1084,10 @@ public final class TerraMineGameService implements Listener {
         return switch(key) {
             case "magnet" -> List.of("§7I–III: радиус 2 / 4 / 6","§7IV: автосбор сразу в склад",
                 "§8Требования уровней: 50 / 200 / 600 / 1200");
-            case "bur" -> List.of("§7Проект: I 2×2; II 3×3; III 5×5",
-                "§cПокупка отключена до реализации /bur и проверки границ шахт.",
-                "§8III — только после открытия шахты 9.");
+            case "bur" -> List.of("§7I: 2×2; II: 3×3; III: 5×5",
+                "§7Выбор размера: /bur menu; включение/выключение: /bur",
+                "§7БУР ломает плоскость перед игроком, только блоки текущей шахты.",
+                "§8III — только после открытия 9-й шахты; рамка карьера защищена.");
             case "power" -> List.of("§cПокупка отключена: эффекты четырёх уровней не утверждены.");
             case "exp_flow" -> List.of("§7Множитель EXP: ×"+String.format(Locale.US,"%.2f",XP_FLOW[Math.min(7,lv)]));
             case "miner_luck" -> List.of("§7Дополнительный блок в склад, не TM.","§cВключится только после настройки шансов в game.yml.");
@@ -1327,8 +1329,18 @@ public final class TerraMineGameService implements Listener {
                 else if (slot==53) p.closeInventory();
                 else {
                     int[] slots={10,12,14,16,19,21,23,25};
-                    for (int i=0;i<slots.length;i++) if (slot==slots[i]) { buyUpgrade(p,UPGRADE_KEYS[i]); break; }
+                    for (int i=0;i<slots.length;i++) if (slot==slots[i]) {
+                        if ("bur".equals(UPGRADE_KEYS[i]) && upgrade(p,"bur")>0) openBurMenu(p);
+                        else buyUpgrade(p,UPGRADE_KEYS[i]);
+                        break;
+                    }
                 }
+            }
+            case "BUR" -> {
+                if (slot==18) openUpgrades(p);
+                else if (slot==22) toggleBur(p,"toggle");
+                else if (slot==26) p.closeInventory();
+                else if (holder.stringSlots.containsKey(slot)) selectBurSize(p,holder.stringSlots.get(slot));
             }
             case "TOOLS" -> {
                 if (slot==45) openMainMenu(p);
@@ -1353,14 +1365,211 @@ public final class TerraMineGameService implements Listener {
         }
     }
 
+    private boolean hasUnlockedNinthMine(Player p) {
+        List<MineDef> order=new ArrayList<>(mines.values());
+        if(order.size()<9) return false;
+        return mineUnlocked(p,order.get(8).id);
+    }
+
+    private int burSizeForLevel(int level) {
+        return switch(level) {
+            case 1 -> 2;
+            case 2 -> 3;
+            case 3 -> 5;
+            default -> 0;
+        };
+    }
+
+    private int ownedBurSize(Player p) {
+        return burSizeForLevel(upgrade(p,"bur"));
+    }
+
+    private int selectedBurSize(Player p) {
+        int owned=ownedBurSize(p);
+        if(owned<=0) return 0;
+        int selected=players.getInt(uid(p)+".bur.size",burSizeForLevel(1));
+        if(selected==5 && !hasUnlockedNinthMine(p)) selected=3;
+        if(selected!=2 && selected!=3 && selected!=5) selected=Math.min(owned,3);
+        if(selected>owned) selected=owned;
+        return selected;
+    }
+
+    private void openBurMenu(Player p) {
+        int level=upgrade(p,"bur");
+        if(level<=0) {
+            p.sendMessage("§cСначала купи первый уровень БУРа в /menu → Прокачки.");
+            return;
+        }
+        MenuHolder holder=new MenuHolder("BUR");
+        Inventory inv=Bukkit.createInventory(holder,27,"§6TerraMine • Настройка БУРа");
+        int selected=selectedBurSize(p);
+        int[] slots={10,13,16};
+        int[] sizes={2,3,5};
+        for(int i=0;i<sizes.length;i++) {
+            int size=sizes[i];
+            boolean owned=size<=ownedBurSize(p);
+            boolean mineNineRequired=size==5;
+            boolean available=owned && (!mineNineRequired || hasUnlockedNinthMine(p));
+            Material material=available?(selected==size?Material.LIME_STAINED_GLASS_PANE:Material.IRON_BLOCK):Material.BEDROCK;
+            String name=available?"§a"+size+"×"+size+(selected==size?" §l✓":""):"§8"+size+"×"+size+" §cНедоступно";
+            List<String> lore=new ArrayList<>();
+            lore.add(owned?"§7Уровень БУРа: §e"+(i+1):"§cНе куплен уровень "+(i+1));
+            if(mineNineRequired && !hasUnlockedNinthMine(p)) lore.add("§cТребуется открыть 9-ю шахту.");
+            if(available) lore.add(selected==size?"§aЭтот размер выбран":"§eНажми, чтобы выбрать размер");
+            holder.stringSlots.put(slots[i],String.valueOf(size));
+            inv.setItem(slots[i],menuItem(material,name,lore));
+        }
+        boolean enabled=players.getBoolean(uid(p)+".bur.enabled",false);
+        inv.setItem(4,menuItem(Material.IRON_BLOCK,"§6БУР • "+(enabled?"§aВКЛ":"§cВЫКЛ"),List.of(
+            "§7Выбранный размер: §e"+selected+"×"+selected,
+            "§7Добыча: только плоскость перед игроком.",
+            "§7Только разрешённые блоки этой шахты.",
+            "§7Защитная рамка карьера не ломается.",
+            "§eНажми слот 22, чтобы переключить БУР.")));
+        inv.setItem(22,menuItem(enabled?Material.LIME_DYE:Material.RED_DYE,
+            enabled?"§aВыключить БУР":"§aВключить БУР",
+            List.of("§7Команда переключения: /bur")));
+        inv.setItem(18,menuItem(Material.ARROW,"§eНазад к прокачкам",List.of()));
+        inv.setItem(26,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        p.openInventory(inv);
+    }
+
+    private void selectBurSize(Player p,String rawSize) {
+        int size;
+        try { size=Integer.parseInt(rawSize); } catch(NumberFormatException ex) { return; }
+        int level=upgrade(p,"bur");
+        boolean owned=size==2 && level>=1 || size==3 && level>=2 || size==5 && level>=3;
+        if(!owned || (size==5 && !hasUnlockedNinthMine(p))) {
+            p.sendMessage("§cЭтот размер БУРа ещё не открыт.");
+            return;
+        }
+        players.set(uid(p)+".bur.size",size);
+        save(players,playersFile);
+        p.sendMessage("§aВыбран БУР "+size+"×"+size+". Размер сохранён.");
+        openBurMenu(p);
+    }
+
+    private void toggleBur(Player p,String action) {
+        int level=upgrade(p,"bur");
+        if(level<=0) {
+            p.sendMessage("§cСначала купи первый уровень БУРа в /menu → Прокачки.");
+            return;
+        }
+        boolean current=players.getBoolean(uid(p)+".bur.enabled",false);
+        boolean next=switch(action.toLowerCase(Locale.ROOT)) {
+            case "on" -> true;
+            case "off" -> false;
+            default -> !current;
+        };
+        if(next && selectedBurSize(p)<=0) {
+            p.sendMessage("§cВыбери размер БУРа: /bur menu.");
+            return;
+        }
+        players.set(uid(p)+".bur.enabled",next);
+        save(players,playersFile);
+        p.sendMessage(next?"§aБУР включён. Размер "+selectedBurSize(p)+"×"+selectedBurSize(p)+".":"§eБУР выключен.");
+    }
+
+    private boolean protectBurBorder(MineDef mine,Location location) {
+        int margin=Math.max(0,cfg.getInt("mining.bur-protected-border",1));
+        if(margin==0) return false;
+        int x=location.getBlockX(),z=location.getBlockZ();
+        return x<=mine.minX+margin || x>=mine.maxX-margin
+            || z<=mine.minZ+margin || z>=mine.maxZ-margin;
+    }
+
+    private boolean mineBurAdditionalBlock(Player p,MineDef mine,Block block) {
+        if(block==null || block.getType().isAir()) return false;
+        Location location=block.getLocation();
+        MineDef actual=mineAt(location);
+        if(actual==null || !actual.id.equals(mine.id) || !mine.inQuarry(location) || protectBurBorder(mine,location)) return false;
+        Material type=block.getType();
+        if(!mine.blocks.containsKey(type)) return false;
+
+        BlockData restore=block.getBlockData().clone();
+        Location loc=location.clone();
+        block.setType(Material.AIR,false);
+        ItemStack mined=new ItemStack(type,1);
+        boolean stored=false;
+        if(hasWarehouseSpace(p,type,1)) {
+            stored=addWarehouse(p,type,1);
+            if(!stored) {
+                block.setBlockData(restore,false);
+                return false;
+            }
+        } else {
+            if(fitsInPlayerInventory(p,mined)) {
+                ItemStack[] before=p.getInventory().getStorageContents();
+                for(int i=0;i<before.length;i++) if(before[i]!=null) before[i]=before[i].clone();
+                Map<Integer,ItemStack> overflow=p.getInventory().addItem(mined);
+                stored=overflow.isEmpty();
+                if(stored) p.saveData();
+                else {
+                    p.getInventory().setStorageContents(before);
+                    p.saveData();
+                }
+            }
+            if(!stored && isAuctionableRareResource(type)) {
+                long basePrice=salePrice(type);
+                stored=basePrice>0 && core.addOverflowStackToAh(p,mined,basePrice);
+            }
+        }
+        if(!stored) {
+            block.setBlockData(restore,false);
+            return false;
+        }
+
+        long xpGain=cfg.getLong("xp.blocks."+type.name(),cfg.getLong("xp.mine."+mine.id,0L));
+        addXp(p,xpGain,"БУР: добыча "+type.name());
+        players.set(uid(p)+".stats.blocks-mined",players.getLong(uid(p)+".stats.blocks-mined",0L)+1L);
+        players.set(uid(p)+".stats.mine."+mine.id,players.getLong(uid(p)+".stats.mine."+mine.id,0L)+1L);
+        int luck=upgrade(p,"miner_luck");
+        double chance=luck>0?cfg.getDouble("upgrades.miner-luck-chance."+luck,0.0):0.0;
+        if(chance>0.0 && ThreadLocalRandom.current().nextDouble()<chance && hasWarehouseSpace(p,type,1)) addWarehouse(p,type,1);
+        save(players,playersFile);
+        long delay=Math.max(20L,cfg.getLong("warehouse.regen-ticks",6000L));
+        Bukkit.getScheduler().runTaskLater(core,()->{
+            if(loc.getWorld()!=null && loc.getBlock().getType().isAir()) loc.getBlock().setBlockData(restore,false);
+        },delay);
+        return true;
+    }
+
+    private void applyBurToFace(Player p,MineDef mine,Block origin) {
+        if(!players.getBoolean(uid(p)+".bur.enabled",false)) return;
+        int size=selectedBurSize(p);
+        if(size<=0) return;
+        if(size==5 && !hasUnlockedNinthMine(p)) return;
+        Vector direction=p.getLocation().getDirection();
+        int forwardX=Math.abs(direction.getX())>=Math.abs(direction.getZ())?(int)Math.signum(direction.getX()):0;
+        int forwardZ=forwardX==0?(int)Math.signum(direction.getZ()):0;
+        if(forwardX==0 && forwardZ==0) return;
+        int sideX=-forwardZ,sideZ=forwardX;
+        int start=-(size/2);
+        int failed=0;
+        for(int side=0;side<size;side++) {
+            int sideOffset=start+side;
+            for(int vertical=0;vertical<size;vertical++) {
+                int verticalOffset=start+vertical;
+                if(sideOffset==0 && verticalOffset==0) continue;
+                Block target=origin.getRelative(sideX*sideOffset,verticalOffset,sideZ*sideOffset);
+                if(target.getType().isAir()) continue;
+                if(!mineBurAdditionalBlock(p,mine,target)) failed++;
+            }
+        }
+        if(failed>0) p.sendMessage("§eБУР пропустил "+failed+" блок(ов): за пределами списка или защитной зоны, либо нет места для ресурса.");
+    }
+
     private void buyUpgrade(Player p,String key) {
         int idx=Arrays.asList(UPGRADE_KEYS).indexOf(key);
         if (idx<0) return;
         int lv=upgrade(p,key), max=UPGRADE_MAX[idx];
         if (lv>=max) { p.sendMessage("§aУлучшение уже максимального уровня."); return; }
-        if (key.equals("bur") && lv>=2) { p.sendMessage("§eБУР 5×5 откроется после появления шахты 9."); return; }
         int next=lv+1;
-        if (key.equals("bur") || key.equals("power") || key.equals("miner_luck")) {
+        if (key.equals("bur") && next==3 && !hasUnlockedNinthMine(p)) {
+            p.sendMessage("§eБУР 5×5 откроется после открытия 9-й шахты.");
+            return;
+        }
+        if (key.equals("power") || key.equals("miner_luck")) {
             if (key.equals("miner_luck") && cfg.getDouble("upgrades.miner-luck-chance."+next,0.0)>0) {
                 // Configured chance activates the upgrade.
             } else {
@@ -1527,6 +1736,7 @@ public final class TerraMineGameService implements Listener {
         Bukkit.getScheduler().runTaskLater(core,()->{
             if (loc.getWorld()!=null && loc.getBlock().getType().isAir()) loc.getBlock().setBlockData(restore,false);
         },delay);
+        applyBurToFace(p,mine,block);
     }
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
@@ -1779,6 +1989,14 @@ public final class TerraMineGameService implements Listener {
                 return true;
             }
             p.sendMessage("§eИспользование: /tmfishroad [give|on|off|status]");
+            return true;
+        }
+        if (command.equalsIgnoreCase("bur")) {
+            if (!core.isAuthenticated(p)) { p.sendMessage("§cСначала войди в аккаунт."); return true; }
+            String action=args.length==0?"toggle":args[0].toLowerCase(Locale.ROOT);
+            if(action.equals("menu") || action.equals("select")) { openBurMenu(p); return true; }
+            if(action.equals("on") || action.equals("off") || action.equals("toggle")) { toggleBur(p,action); return true; }
+            p.sendMessage("§eИспользование: /bur [on|off|menu]");
             return true;
         }
         if (command.equalsIgnoreCase("tmfinder")) {
