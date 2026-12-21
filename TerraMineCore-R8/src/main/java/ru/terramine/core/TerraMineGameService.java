@@ -838,12 +838,12 @@ public final class TerraMineGameService implements Listener {
             case GOLD_INGOT -> 20261254;
             case RED_DYE -> 20261255;
             case BLACK_DYE -> 20261256;
-            case BOOK, WRITABLE_BOOK -> 20261260;
+            case BOOK -> 20261260;
             case IRON_INGOT -> 20261261;
             case FIREWORK_STAR -> 20261262;
             case COMPARATOR -> 20261264;
             case END_PORTAL_FRAME -> 20261265;
-            case BARRIER -> 20261268;
+            case BARRIER -> title.contains("???") ? 20261268 : 0;
             default -> 0;
         };
     }
@@ -867,10 +867,10 @@ public final class TerraMineGameService implements Listener {
         inv.setItem(10,menuItem(Material.CHEST,"§6Склад",List.of("§7Уровень: "+warehouseLevel(p)+"/10","§7Ячейки: "+usedSlots(p)+"/"+capacitySlots(p),"§eОткрыть и продать ресурсы")));
         inv.setItem(12,menuItem(Material.END_PORTAL_FRAME,"§aШахты",List.of("§7Текущая локация и следующая неизвестная","§eОткрыть доступы")));
         inv.setItem(19,menuItem(Material.EMERALD,"§dПрокачки",List.of("§78 направлений улучшений","§eОткрыть прокачки")));
-        inv.setItem(21,menuItem(Material.WRITABLE_BOOK,"§bЗадания",List.of("§7Задания открытых шахт","§8Каталог заданий ещё настраивается")));
+        inv.setItem(21,menuItem(Material.BOOK,"§bЗадания",List.of("§7Задания открытых шахт","§8Каталог заданий ещё настраивается")));
         inv.setItem(28,menuItem(Material.FIREWORK_STAR,"§eНаграды",List.of("§7Награды и достижения","§8Таблица наград ещё настраивается")));
         inv.setItem(30,menuItem(Material.IRON_INGOT,"§bСтатистика",List.of("§7Нажми, чтобы открыть личную статистику.")));
-        inv.setItem(37,menuItem(Material.IRON_PICKAXE,"§aИнструмент",List.of("§7Только инструмент текущей шахты","§eОткрыть")));
+        inv.setItem(37,menuItem(Material.IRON_PICKAXE,"§aИнструменты",List.of("§7Только инструмент текущей шахты","§eОткрыть")));
         inv.setItem(39,menuItem(Material.CLOCK,"§6История TM",List.of("§7Последние покупки и продажи","§eОткрыть историю")));
         inv.setItem(16,menuItem(Material.COMPARATOR,"§7Настройки",List.of("§7Настройки игрового интерфейса")));
         inv.setItem(13,menuItem(Material.EXPERIENCE_BOTTLE,"§bУровень "+level(p),List.of("§7EXP: "+fmt(xp(p))+"/"+fmt(nextXp(level(p))),"§7Всего EXP: "+fmt(totalXp(p)))));

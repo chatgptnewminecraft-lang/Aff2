@@ -4,6 +4,8 @@ on:
     branches: [terramine-v2-r8-development]
     paths:
       - "TerraMineCore-R8/**"
+      - "scripts/**"
+      - "TerraMine-ResourcePack.zip"
       - ".github/workflows/build-r8.yml"
   workflow_dispatch:
 jobs:
@@ -16,6 +18,14 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Build and verify R8 resource pack
+        run: python scripts/build_resource_pack_r8.py
+      - name: Upload resource pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: TerraMine-ResourcePack-R8
+          path: dist/TerraMine-ResourcePack-R8.zip
+          if-no-files-found: error
       - name: Compile Paper 1.20.1 plugin
         run: mvn -B -f TerraMineCore-R8/pom.xml clean package
       - uses: actions/upload-artifact@v4
