@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "TerraMine-ResourcePack.zip"
-OUTPUT = ROOT / "dist" / "TerraMine-ResourcePack-R9.zip"
+OUTPUT = ROOT / "dist" / "TerraMine-ResourcePack-R10.zip"
 
 
 # User-provided drill reference, cleaned to transparency, plus a matching TerraMine crown icon.
@@ -96,14 +96,14 @@ def main() -> None:
     pack_meta = (json.dumps({
         "pack": {
             "pack_format": 15,
-            "description": "§6TerraMine V2 R9 — Medieval Gold GUI",
+            "description": "§6TerraMine V2 R10 — Medieval Gold GUI",
         },
     }, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    readme = """TERRAMINE V2 R9 — RESOURCE PACK 1.20.1
+    readme = """TERRAMINE V2 R10 — RESOURCE PACK 1.20.1
 
 Minecraft Java 1.20.1, pack_format 15. Стиль: тёмное дерево, старинное золото, синие кристаллы и фэнтези.
 
-R9: инструменты игрока возвращены к обычным моделям Minecraft без CustomModelData-перерисовки. Кнопки закрытия остаются обычными барьерами без CMD.
+R10: инструменты игрока возвращены к обычным моделям Minecraft без CustomModelData-перерисовки. Кнопки закрытия остаются обычными барьерами без CMD.
 
 CustomModelData:
 - gold_nugget 20261208 — монета TM; chest 20261213 — склад.
