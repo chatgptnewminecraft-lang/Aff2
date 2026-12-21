@@ -1607,7 +1607,7 @@ public final class TerraMineGameService implements Listener {
             long basePrice=salePrice(stack.getType());
             if(basePrice<=0) return; // Never create a free/zero-priced buyback lot.
             e.setCancelled(true);
-            if(core.addOverflowToAh(p,stack,basePrice)) {
+            if(core.addOverflowToAh(p,e.getItem(),basePrice)) {
                 e.getItem().remove();
                 p.sendMessage("§eСклад и инвентарь заполнены. Редкий предмет отправлен в /ah по цене ×2.");
             } else {
