@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a verified TerraMine V2 R9 resource pack from the checked-in base ZIP."""
+"""Build a verified TerraMine V2 R10 resource pack from the checked-in base ZIP."""
 from __future__ import annotations
 import json
 import base64
