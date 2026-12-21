@@ -25,11 +25,12 @@ RESOURCE PACK SHA-256:
 1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7
 
 ПРОВЕРКА СБОРКИ
-GitHub Actions run: 50784685807 — SUCCESS
+GitHub Actions run: 50785822288 — SUCCESS
 - 14 тестов AhPricing, включая слияние 64 единичных блоков в один стек.
+- 4 теста AhPurchaseRecovery для разбора PREPARED-покупки по сохранённому балансу.
 - 5 тестов BurGeometry.
 - 6 тестов ProgressionMath.
-Итого: 25 тестов, 0 failures, 0 errors.
+Итого: 29 тестов, 0 failures, 0 errors.
 - Повторная сборка ресурспака совпала побайтно (cmp).
 - Плагин скомпилирован под Paper API 1.20.1.
 
@@ -79,3 +80,9 @@ GitHub Actions run: 50784685807 — SUCCESS
 
 НЕ ЗАПУСКАТЬ ДЛЯ ЭТОГО ОБНОВЛЕНИЯ
 Корневой INSTALL.bat / INSTALL.ps1 из R7 пакета выполняет замену мира Network. Это не установщик плагина-only R8 и не должен применяться для обычной замены JAR.
+
+
+ПОСЛЕДНЯЯ ПРОВЕРКА АНТИДЮПА
+- PREPARED-покупка сверяется с фактически сохранённым TM-балансом: NOT_DEBITED / DEBITED / CONFLICT.
+- При неоднозначной ошибке атомарной записи оба YAML-файла перечитываются с диска; нельзя просто вернуть исходный блок/предмет, основываясь лишь на IOException.
+- GitHub Actions run 50785822288: 29 unit tests passed, Paper API 1.20.1 compilation succeeded, resource-pack `cmp` succeeded, plugin-only install ZIP uploaded.
