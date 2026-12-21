@@ -198,9 +198,19 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 String entityText=lost.getString(base+".entity-id","");
                 try {
                     UUID entityId=UUID.fromString(entityText);
-                    for(World world:Bukkit.getWorlds()) {
-                        for(Entity entity:world.getEntities()) {
+                    String worldName=lost.getString(base+".world","");
+                    World sourceWorld=Bukkit.getWorld(worldName);
+                    if(sourceWorld!=null) {
+                        int chunkX=lost.getInt(base+".chunk-x");
+                        int chunkZ=lost.getInt(base+".chunk-z");
+                        for(Entity entity:sourceWorld.getChunkAt(chunkX,chunkZ).getEntities()) {
                             if(entity.getUniqueId().equals(entityId)) { entity.remove(); break; }
+                        }
+                    } else {
+                        for(World world:Bukkit.getWorlds()) {
+                            for(Entity entity:world.getEntities()) {
+                                if(entity.getUniqueId().equals(entityId)) { entity.remove(); break; }
+                            }
                         }
                     }
                 } catch(IllegalArgumentException ignored) {}
@@ -226,6 +236,9 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         lost.set(path+".created",System.currentTimeMillis());
         lost.set(path+".pending",true);
         lost.set(path+".entity-id",entity.getUniqueId().toString());
+        lost.set(path+".world",entity.getWorld().getName());
+        lost.set(path+".chunk-x",entity.getLocation().getBlockX() >> 4);
+        lost.set(path+".chunk-z",entity.getLocation().getBlockZ() >> 4);
         try {
             saveLostAtomic();
         } catch(IOException ex) {
