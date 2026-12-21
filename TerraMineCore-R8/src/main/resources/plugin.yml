@@ -1,5 +1,5 @@
 name: TerraMineCore
-version: 0.5.6-R9
+version: 0.5.7-R10
 main: ru.terramine.core.TerraMineCore
 api-version: '1.20'
 author: TerraMine
@@ -55,7 +55,7 @@ commands:
     usage: "/menu"
     aliases: [меню]
   ah:
-    description: "Личный список потерянных предметов и их выкуп"
+    description: "Личные потерянные предметы и получение"
     usage: "/ah"
   ahadmin:
     description: "Информация о личных списках /ah"
