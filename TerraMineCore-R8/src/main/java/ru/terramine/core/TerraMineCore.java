@@ -89,6 +89,10 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     private NamespacedKey waterproofItemKey;
     private NamespacedKey commandBlockItemKey;
     private NamespacedKey doorWandKey;
+    private NamespacedKey portalWandKey;
+    private final Map<UUID, Location> portalPos1 = new ConcurrentHashMap<>();
+    private final Map<UUID, Location> portalPos2 = new ConcurrentHashMap<>();
+    private final Map<UUID, String> portalSelection = new ConcurrentHashMap<>();
     private File doorZonesFile;
     private YamlConfiguration doorZonesConfig;
     private final Map<UUID, Location> doorPos1 = new ConcurrentHashMap<>();
@@ -116,6 +120,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         waterproofItemKey = new NamespacedKey(this, "waterproof_item");
         commandBlockItemKey = new NamespacedKey(this, "command_block_item");
         doorWandKey = new NamespacedKey(this, "door_wand");
+        portalWandKey = new NamespacedKey(this, "portal_wand");
         doorZonesFile = new File(getDataFolder(), "door-zones.yml");
         doorZonesConfig = YamlConfiguration.loadConfiguration(doorZonesFile);
         loadDoorZones();
@@ -132,13 +137,22 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             } else muted.set("players." + id, null);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "ah", "ahadmin", "tmbalance", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
+        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "ah", "ahadmin", "tmbalance", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel", "tmgrant")) {
             PluginCommand pc = Objects.requireNonNull(getCommand(cmd), "Missing command " + cmd);
             pc.setExecutor(this);
             pc.setTabCompleter(this);
         }
         worldBuilder = new TerraMineWorldBuilder(this);
         gameService = new TerraMineGameService(this);
+        Bukkit.getScheduler().runTask(this, () -> {
+            String spawnWorldName=getConfig().getString("spawn-protection.world","world");
+            World spawnWorld=Bukkit.getWorld(spawnWorldName);
+            if(spawnWorld!=null) {
+                spawnWorld.setSpawnLocation(162,77,132);
+                spawnWorld.save();
+                getLogger().info("TerraMine Network spawn set to "+spawnWorldName+" 162 77 132.");
+            } else getLogger().warning("Spawn world is not loaded: "+spawnWorldName);
+        });
         Bukkit.getScheduler().runTaskTimer(this, this::publishOnlineList, 20L, 20L);
         publishOnlineList();
         getLogger().info("TerraMineCore 0.5.3-R6 включён. Автоблокировка дверей включена по умолчанию; авторизация, модерация, карта и игровые команды подключены.");
@@ -388,6 +402,24 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             return gameService.handleCommand(p, cmd, a);
         }
         if (cmd.equals("tmportal")) { handlePortalCommand(s, a); return true; }
+        if (cmd.equals("tmgrant")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            if (a.length!=4) { s.sendMessage(msg("Использование: /tmgrant <игрок> <шахта> <TM> <уровень>")); return true; }
+            Player target=Bukkit.getPlayerExact(a[0]);
+            if (target==null) { s.sendMessage(msg("Игрок должен быть онлайн.")); return true; }
+            try {
+                String mine=a[1].toLowerCase(Locale.ROOT);
+                long amount=Long.parseLong(a[2]);
+                int level=Integer.parseInt(a[3]);
+                if (gameService==null || !gameService.adminGrant(target,mine,amount,level)) {
+                    s.sendMessage(msg("Не удалось выдать прогресс. Проверь шахту, сумму, уровень и свободный слот."));
+                } else {
+                    s.sendMessage(msg("Игроку "+target.getName()+" выданы TM, уровень и доступ до шахты "+mine+"."));
+                    target.sendMessage(msg("Администратор обновил твой прогресс TerraMine."));
+                }
+            } catch(NumberFormatException ex) { s.sendMessage(msg("TM и уровень должны быть целыми числами.")); }
+            return true;
+        }
         if (cmd.equals("menu")) { if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; } if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; } openMainMenu(p); return true; }
         if (cmd.equals("tmimport")) { handleImportCommand(s, a); return true; }
         if (cmd.equals("tmgen")) { handleGenerateCommand(s, a); return true; }
