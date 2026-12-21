@@ -412,25 +412,29 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if(player==null || !player.isOnline() || stack==null || stack.getType().isAir()
             || basePrice<=0 || calculateAhTotalPrice(basePrice,stack)<0) return false;
         String id=player.getUniqueId().toString();
-        ItemStack incoming=stack.clone();
-        int remaining=mergeAhStackIntoExisting(id,incoming,basePrice,null);
-        if(remaining>0) {
-            incoming.setAmount(remaining);
-            String entry=UUID.randomUUID().toString().replace("-","");
-            String path=id+".items."+entry;
-            lost.set(path+".stack",incoming);
-            lost.set(path+".base-price",basePrice);
-            lost.set(path+".created",System.currentTimeMillis());
-            lost.set(path+".pending",false);
-            lost.set(path+".source","mine-break");
-        }
+        // Keep one stable journal entry for this exact mined stack. Do not merge it
+        // before commit: a failed/ambiguous save must be distinguishable from a
+        // missing entry so the caller knows whether the source block can be restored.
+        String entry=UUID.randomUUID().toString().replace("-","");
+        String path=id+".items."+entry;
+        lost.set(path+".stack",stack.clone());
+        lost.set(path+".base-price",basePrice);
+        lost.set(path+".created",System.currentTimeMillis());
+        lost.set(path+".pending",false);
+        lost.set(path+".source","mine-break");
         try {
             saveLostAtomic();
             return true;
         } catch(IOException ex) {
             lost=YamlConfiguration.loadConfiguration(lostFile);
-            getLogger().severe("Could not journal mined /ah overflow for "+id+": "+ex.getMessage());
-            return false;
+            ItemStack durable=lost.getItemStack(path+".stack");
+            boolean committed=durable!=null && !durable.getType().isAir()
+                && durable.getType()==stack.getType() && durable.getAmount()==stack.getAmount()
+                && lost.getLong(path+".base-price",0L)==basePrice
+                && "mine-break".equals(lost.getString(path+".source",""));
+            getLogger().log(committed?java.util.logging.Level.WARNING:java.util.logging.Level.SEVERE,
+                "Mined /ah journal reported an error for "+id+"; durableCommit="+committed+": "+ex.getMessage());
+            return committed;
         }
     }
 
@@ -452,9 +456,19 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         try {
             saveLostAtomic();
         } catch(IOException ex) {
-            lost.set(path,null);
-            getLogger().severe("Could not save /ah overflow journal for "+id+": "+ex.getMessage());
-            return false;
+            lost=YamlConfiguration.loadConfiguration(lostFile);
+            ItemStack durable=lost.getItemStack(path+".stack");
+            boolean committed=durable!=null && !durable.getType().isAir()
+                && durable.getType()==entity.getItemStack().getType()
+                && durable.getAmount()==entity.getItemStack().getAmount()
+                && entity.getUniqueId().toString().equals(lost.getString(path+".entity-id",""))
+                && lost.getBoolean(path+".pending",false);
+            if(!committed) {
+                lost.set(path,null);
+                getLogger().severe("Could not save /ah overflow journal for "+id+": "+ex.getMessage());
+                return false;
+            }
+            getLogger().warning("Pending /ah journal was durable despite a reported save error; removing source entity "+entity.getUniqueId());
         }
         entity.remove();
         consolidatePendingAhEntry(id,entry);
