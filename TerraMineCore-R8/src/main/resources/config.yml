@@ -1,4 +1,4 @@
-# TerraMineCore 0.5.6-R9 — Paper 1.20.1 / Java 21
+# TerraMineCore 0.5.7-R10 — Paper 1.20.1 / Java 21
 language: ru
 map-world: world
 
@@ -8,7 +8,7 @@ mobs:
 resource-pack:
   enabled: false
   url: ""
-  sha1: "599abb2b90b9141b344cb7276f8812c9898e5cb5"
+  sha1: "d7b24c8c5034b67ecae17570ca3b45ca63bea5cc"
   required: true
   prompt: "Для игры на TerraMine необходимо принять ресурспак."
   site-url: ""
@@ -21,6 +21,8 @@ spawn-protection:
   world: world
   # The legacy coordinates are applied only once; /setspawn controls it afterward.
   spawn-initialized: false
+  # Full exact x/y/z/yaw/pitch are written here by /setspawn.
+  # location: (generated automatically)
   radius: 48
   admin-interact-enabled: true
 
