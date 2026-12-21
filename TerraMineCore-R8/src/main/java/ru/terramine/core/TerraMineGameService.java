@@ -1818,9 +1818,22 @@ public final class TerraMineGameService implements Listener {
     }
 
     @EventHandler(priority=EventPriority.HIGHEST)
+    public void onPendingAhClaimUse(PlayerInteractEvent e) {
+        ItemStack stack=e.getItem();
+        if(!core.isPendingAhClaimItem(stack)) return;
+        e.setCancelled(true);
+        e.getPlayer().sendMessage("§eПокупка /ah ещё завершается. Предмет пока нельзя использовать.");
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
     public void onDrop(PlayerDropItemEvent e) {
         Player p=e.getPlayer();
         ItemStack stack=e.getItemDrop().getItemStack();
+        if(core.isPendingAhClaimItem(stack)) {
+            e.setCancelled(true);
+            p.sendMessage("§eПокупка /ah ещё завершается. Подожди сохранения предмета.");
+            return;
+        }
         if (isSpecialTool(stack)) {
             e.setCancelled(true);
             p.sendMessage("§cНевозможно выбросить/передать данный предмет.");
@@ -1883,8 +1896,13 @@ public final class TerraMineGameService implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onInventoryClick(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player p)) return;
-        if (e.getView().getTopInventory().getHolder() instanceof MenuHolder) return;
         ItemStack current=e.getCurrentItem(), cursor=e.getCursor();
+        if(core.isPendingAhClaimItem(current) || core.isPendingAhClaimItem(cursor)) {
+            e.setCancelled(true);
+            p.sendMessage("§eПокупка /ah ещё завершается. Предмет пока нельзя перемещать.");
+            return;
+        }
+        if (e.getView().getTopInventory().getHolder() instanceof MenuHolder) return;
         boolean specialTool=isSpecialTool(current)||isSpecialTool(cursor);
         if (p.isOp() && !specialTool) return;
         boolean protectedItem=specialTool
@@ -1902,8 +1920,13 @@ public final class TerraMineGameService implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onInventoryDrag(InventoryDragEvent e) {
         if (!(e.getWhoClicked() instanceof Player p)) return;
-        if (e.getView().getTopInventory().getHolder() instanceof MenuHolder) return;
         ItemStack cursor=e.getOldCursor();
+        if(core.isPendingAhClaimItem(cursor)) {
+            e.setCancelled(true);
+            p.sendMessage("§eПокупка /ah ещё завершается. Предмет пока нельзя перемещать.");
+            return;
+        }
+        if (e.getView().getTopInventory().getHolder() instanceof MenuHolder) return;
         if (p.isOp() && !isSpecialTool(cursor)) return;
         if (isSpecialTool(cursor) || isAllowedResource(cursor.getType()) || fishingMaterials.contains(cursor.getType())) {
             for (int raw:e.getRawSlots()) if (raw<e.getView().getTopInventory().getSize()) {
@@ -1917,6 +1940,7 @@ public final class TerraMineGameService implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onInventoryMove(InventoryMoveItemEvent e) {
         ItemStack item=e.getItem();
+        if(core.isPendingAhClaimItem(item)) { e.setCancelled(true); return; }
         boolean specialTool=isSpecialTool(item);
         if (!(specialTool || isAllowedResource(item.getType()) || fishingMaterials.contains(item.getType()))) return;
         if (!specialTool && e.getSource().getHolder() instanceof Player source && source.isOp()) return;
