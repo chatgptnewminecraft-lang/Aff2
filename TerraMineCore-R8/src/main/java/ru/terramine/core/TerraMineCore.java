@@ -161,6 +161,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
 
     @Override public void onDisable() {
+        if (gameService != null) gameService.shutdown();
         save(users, usersFile); save(reports, reportsFile); save(balances, balancesFile); save(lost, lostFile); save(muted, mutedFile);
         save(waterBlocks, waterBlocksFile); save(waterDisplays, waterDisplaysFile); save(doorZonesConfig, doorZonesFile);
         publishOnlineList();
