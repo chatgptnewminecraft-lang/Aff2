@@ -33,7 +33,7 @@
 - [x] Spawn: Core задаёт координаты 162 77 132 при загрузке указанного spawn-world.
 - [x] Исправлен стартовый лог версии: 0.5.5-R8 вместо устаревшего 0.5.3-R6.
 - [x] Исправлены пункты AdminPanel, которые вызывали отсутствующие команды; добавлена регистрация CommandExecutor для /tmworld.
-- [x] Maven compile: GitHub Actions run 50771809184 — success для кода R8 после исправления регистрации /tmworld; run 50771843868 — success для последнего изменения ресурсов конфигурации.
+- [x] Maven compile + resource-pack build: GitHub Actions run 50772089781 — success для commit 4f5a4db4149947ffa681112b9bb69d5c1478be0b; Java 21 / Paper API 1.20.1.
 - [ ] Проверить, что все команды AdminPanel реально отвечают в Paper 1.20.1.
 - [ ] Проверить runtime-поведение на отдельной тестовой копии мира; GitHub compile не заменяет игровой тест.
 
@@ -46,7 +46,8 @@
 - [ ] Скрытие следующих шахт/инструментов под неизвестной иконкой.
 - [ ] Portal wand + 2 точки + обратный портал + pass check.
 - [ ] Custom enchantments через upgrades; не через enchant table.
-- [ ] New RP (unknown barrier icon, admin panel, full item models) and D.Mine upload/apply.
+- [x] New RP R8 построен: 128 ZIP entries, CRC OK, pack_format 15, JSON-модели валидны, ссылки custom-model на модели присутствуют.
+- [ ] Загрузить новый RP в D.Mine, заменить обслуживаемый ZIP и проверить URL/SHA-1/server.properties.
 - [ ] Spawn metadata + installer set 162 77 132.
 - [ ] Working /adminpanel, /donate, D.Mine site preview/start-stop/publish.
 - [ ] Leaderboard, full quests/rewards, full economy values after owner approves prices.
@@ -56,3 +57,9 @@
 Цены и trash compensation остаются нулевыми до согласования владельцем. Не тестировать оплату на реальных деньгах без провайдера и sandbox.
 
 Артефакт компиляции: `TerraMineCore-0.5.5-R8` (Actions artifact ID 17425635877, SHA-256 `e7737c2e9db793d5cbbb079054e5e31a79db78d2139797909c5389dfea463905`). Он собран из commit `135d34ccfb5d68eeb431bdc3e70691b62e2f57eb`; следующий run `50771843868` также успешно собрал commit `a6e6cb2e40070dba30e876783f8ad81707a6243d`.
+
+R8 build outputs (Actions run 50772089781):
+- Plugin JAR SHA-256: `09d67a8937bbeda1ac61e86240ab66dca3c03d875e5979ef540fff6280ed388c`.
+- Resource pack SHA-1 for `server.properties`: `bb1993f0d81fa2f87e664e75fc3d12be1202cd48`.
+- Resource pack SHA-256: `8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048`.
+- Resource pack artifact was extracted and rechecked locally: CRC clean; `pack.mcmeta` pack_format 15; PNG signature valid; all referenced TerraMine item model files exist.
