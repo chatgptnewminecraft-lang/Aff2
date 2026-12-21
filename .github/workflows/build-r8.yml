@@ -6,6 +6,10 @@ on:
       - "TerraMineCore-R8/**"
       - "scripts/**"
       - "TerraMine-ResourcePack.zip"
+      - "INSTALL_NOTES_R8_RU.txt"
+      - "CHECKLIST_R8_RU.md"
+      - "AI_HANDOFF_R8_RU.md"
+      - "README_R8_BUILD.md"
       - ".github/workflows/build-r8.yml"
   workflow_dispatch:
 jobs:
@@ -86,7 +90,9 @@ jobs:
             sha256sum "$ROOT/resource-pack/TerraMine-ResourcePack-R8.zip"
           } >> "$ROOT/BUILD_VERIFICATION_R8.txt"
           (cd "$ROOT" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
+          (cd "$ROOT" && sha256sum -c SHA256SUMS.txt)
           (cd dist && zip -qr TerraMine-R8-Install-Package.zip TerraMine-R8-Install-Package)
+          unzip -t dist/TerraMine-R8-Install-Package.zip
       - name: Upload complete plugin-only test package
         uses: actions/upload-artifact@v4
         with:
