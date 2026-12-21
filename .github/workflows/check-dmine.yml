@@ -51,4 +51,5 @@ jobs:
                   if asset not in html:
                       raise SystemExit(f"{slug}: index.html does not reference {asset}")
               json.loads((root / "site.json").read_text(encoding="utf-8"))
-              print(f"{slug}: preview payload OK ({len(required)} files)")          PY
+              print(f"{slug}: preview payload OK ({len(required)} files)")
+          PY
