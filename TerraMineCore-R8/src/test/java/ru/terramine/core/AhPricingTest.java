@@ -6,18 +6,30 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AhPricingTest {
     @Test
-    void chargesDoubleBasePriceForOneItem() {
+    void chargesExactlyDoubleBasePriceForOneItem() {
         assertEquals(100_000L, AhPricing.totalPrice(50_000L, 1));
     }
 
     @Test
-    void chargesEveryUnitInAStackOfSixtyFour() {
-        assertEquals(6_400_000L, AhPricing.totalPrice(50_000L, 64));
+    void appliesProgressivePremiumToSixtyFourItemStack() {
+        // Base=50,000; first unit=100,000; next units rise by 500 TM each.
+        assertEquals(7_408_000L, AhPricing.totalPrice(50_000L, 64));
+        assertTrue(AhPricing.totalPrice(50_000L, 64)>64L*100_000L);
     }
 
     @Test
-    void chargesEveryUnitInAStackOfSixtyFive() {
-        assertEquals(6_500_000L, AhPricing.totalPrice(50_000L, 65));
+    void appliesProgressivePremiumToSixtyFiveItemStack() {
+        assertEquals(7_540_000L, AhPricing.totalPrice(50_000L, 65));
+    }
+
+    @Test
+    void configurableZeroPremiumKeepsTheLinearTwoTimesPrice() {
+        assertEquals(6_400_000L, AhPricing.totalPrice(50_000L, 64, 0.0));
+    }
+
+    @Test
+    void customPremiumChangesBulkTotal() {
+        assertEquals(8_416_000L, AhPricing.totalPrice(50_000L, 64, 2.0));
     }
 
     @Test
@@ -29,6 +41,13 @@ class AhPricingTest {
     }
 
     @Test
+    void rejectsInvalidPremium() {
+        assertEquals(-1L, AhPricing.totalPrice(50_000L, 64, -1.0));
+        assertEquals(-1L, AhPricing.totalPrice(50_000L, 64, 1001.0));
+        assertEquals(-1L, AhPricing.totalPrice(50_000L, 64, Double.NaN));
+    }
+
+    @Test
     void rejectsPerUnitPriceOverflow() {
         assertEquals(-1L, AhPricing.totalPrice(Long.MAX_VALUE, 1));
     }
@@ -36,6 +55,7 @@ class AhPricingTest {
     @Test
     void rejectsWholeStackPriceOverflow() {
         assertEquals(-1L, AhPricing.totalPrice(Long.MAX_VALUE / 4L, 3));
+        assertEquals(-1L, AhPricing.totalPrice(Long.MAX_VALUE / 4L, 2));
     }
 
     @Test
