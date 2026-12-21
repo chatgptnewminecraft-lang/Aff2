@@ -39,6 +39,19 @@ class AhPricingTest {
     }
 
     @Test
+    void sixtyFourSingleBlockOverflowItemsBecomeOneProgressiveStack() {
+        int stackAmount=1;
+        for(int i=0;i<63;i++) {
+            int merge=AhPricing.maxMergeAmount(50_000L,stackAmount,1,64,1.0);
+            assertEquals(1,merge);
+            stackAmount+=merge;
+        }
+        assertEquals(64,stackAmount);
+        assertEquals(7_408_000L,AhPricing.totalPrice(50_000L,stackAmount));
+        assertTrue(AhPricing.totalPrice(50_000L,stackAmount)>64L*100_000L);
+    }
+
+    @Test
     void doesNotMergePastTheMinecraftStackLimit() {
         assertEquals(0,AhPricing.maxMergeAmount(50_000L,64,1,64,1.0));
     }
