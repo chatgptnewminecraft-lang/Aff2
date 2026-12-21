@@ -120,6 +120,9 @@ commands:
   tmfinder:
     description: "Запуск улучшения Искатель"
     usage: "/tmfinder"
+  bur:
+    description: "Переключение БУРа и выбор размера"
+    usage: "/bur [on|off|menu]"
   tmtool:
     description: "Административная выдача персональных инструментов TerraMine"
     usage: "/tmtool give <игрок> <earth|stone|logging|wool|hoe|fishing>"
