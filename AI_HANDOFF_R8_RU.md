@@ -119,7 +119,7 @@ Other limits:
 - Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
 - The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
 - No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
-- Latest final build: GitHub Actions run `50782022619` success, commit `aa6a2da28ef2de52a3e8bae26dd64b4a071bfa25`, plugin artifact `17430065708`, resource pack artifact `17429346704`. The same run passed 12 JUnit tests (7 AH pricing + 5 BÜR geometry; 0 failures/errors) and reproducibility `cmp`. JAR SHA-256 `a7e2f46bfdc808450b2cf7eb59a69b0b975a409ece337cc0ef8f021405dfeaf5`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
+- Latest final build: GitHub Actions run `50783289306` success, commit `6bfdc0512896e019302ee84dabd72768595927ba`, plugin artifact `17428639140`, resource pack artifact `17428763936`. The same run passed 21 JUnit tests (10 AH pricing + 5 BÜR geometry + 6 progression; 0 failures/errors) and reproducibility `cmp`. JAR SHA-256 `0daea8c75fe93e1736062ef9750f4d7af91a7e769cb5463744abacdedca9a884`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
 
 
 ## /ah follow-up — owner clarification and R8 implementation update (21.12.2026)
@@ -163,3 +163,14 @@ Other limits:
 - Added `BurGeometry` pure helper and 5 JUnit tests verifying 2×2/3×3/5×5 coordinate counts, center presence, uniqueness, bounds, and unsupported sizes. Combined with 7 `AhPricingTest`, run `50782022619` passes 12 tests; plugin compile + reproducible pack check both succeed.
 - Final artifacts from run 50782022619: JAR artifact `17430065708`, pack artifact `17429346704`. JAR SHA-256 `a7e2f46bfdc808450b2cf7eb59a69b0b975a409ece337cc0ef8f021405dfeaf5`. Pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
 - Runtime QA still mandatory on a backed-up Paper 1.20.1 world: verify visual face orientation for all four cardinal directions, mine borders/spawn side, all three size levels when available, item/XP/stats consistency, full storage fallback, no duplicates, and tick lag. No live server was modified.
+
+
+## Progressive AH pricing, Magnet IV and EXP overflow fix — 21.12.2026
+- Owner clarification: a 64-stack should cost strictly more than `64 × (2 × base unit price)`. Current formula: first item = `2B`; each later item adds `p% × B` to its unit price; stack total = `2*B*n + ceil(B*n*(n-1)*p/200)`, where `p` is percent points (1.0 means 1%).
+- Default config is `ah.bulk-premium-percent-per-extra-item: 1.0`. Base=50,000 TM: quantity 1 → 100,000; 64 → 7,408,000; 65 → 7,540,000. Setting 0 restores the plain linear 2x-per-unit behavior. GUI and purchase use exactly the same `AhPricing.totalPrice` implementation; BigDecimal ceiling prevents fractional coins and rejects long overflow.
+- `AhPricingTest` covers one item, 64/65, premium 0 / 2%, invalid premium, invalid amounts/prices, per-unit and total overflow, maximum representable amount.
+- Magnet IV: collects allowed item entities to Warehouse; if full, inserts into inventory with snapshot rollback; only Very Rare+ with a positive base price may be sent to personal /ah; common resource entities remain on the ground if no space. It calls the same entity journal for AH.
+- `ProgressionMath.saturatedAdd` guards current XP, total XP, and earned-XP stats from long overflow. 6 unit tests added.
+- Final CI run `50783289306`, commit `6bfdc0512896e019302ee84dabd72768595927ba`: 21 JUnit tests pass (10+5+6), resource-pack reproducibility check and Paper 1.20.1 plugin compilation both passed.
+- Current artifact IDs: JAR `17428639140`; resource pack `17428763936`. JAR SHA-256 `0daea8c75fe93e1736062ef9750f4d7af91a7e769cb5463744abacdedca9a884`; resource pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Runtime tests still required: confirm actual fishing/mining drops, Magnet IV with each storage state, stack pricing in GUI and purchase, no duplicate pickup after restart, and lag with many entities. No live server data touched.
