@@ -148,7 +148,7 @@
     const link = document.getElementById('resourcePackDownload');
     if (!link) return;
     const url = String(config.resourcePackUrl || '').trim();
-    if (url && /^https?:\\/\\//i.test(url)) {
+    if (url.startsWith('https://') || url.startsWith('http://')) {
       link.href = url;
       link.removeAttribute('aria-disabled');
       link.textContent = 'Скачать ресурспак R8';
