@@ -1397,7 +1397,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             boolean warehouseReady=gameService!=null && gameService.canStoreAhPurchase(p,stack);
             boolean inventoryReady=emptyPlayerStorageSlots(p)>=2 && fitsInPlayerInventory(p,stack);
             if(!warehouseReady && !inventoryReady) {
-                p.sendMessage(msg("Инвентарь/склад забиты или заняты. Освободи 2 слота и попробуй снова."));
+                p.sendMessage(msg("Инвентарь/склад забиты или заняты! Освободи 2 слота и попробуй снова."));
                 return;
             }
 
