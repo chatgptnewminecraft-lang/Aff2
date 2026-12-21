@@ -1069,7 +1069,9 @@ public final class TerraMineGameService implements Listener {
             lore.addAll(upgradeDescription(p,key,lv));
             boolean effectConfigured=!(key.equals("power") || key.equals("miner_luck"))
                 || (key.equals("miner_luck") && cfg.getDouble("upgrades.miner-luck-chance."+(lv+1),0.0)>0.0);
+            boolean burMineLocked=key.equals("bur") && lv==2 && !hasUnlockedNinthMine(p);
             if (lv>=UPGRADE_MAX[i]) lore.add("§aМаксимальный уровень");
+            else if (burMineLocked) lore.add("§cУровень III (5×5) закрыт до открытия 9-й шахты");
             else if (!effectConfigured) lore.add("§cПока отключено: эффект/шанс не утверждён");
             else lore.add("§eНажми для покупки");
             inv.setItem(slots[i],menuItem(icons[i],"§d"+UPGRADE_NAMES[i],lore));
