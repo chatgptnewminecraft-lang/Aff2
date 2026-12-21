@@ -2139,24 +2139,46 @@ public final class TerraMineGameService implements Listener {
             return;
         }
         Material loot=randomFishLoot();
-        if (!hasWarehouseSpace(p,loot,1)) {
+        ItemStack lootStack=new ItemStack(loot,1);
+        String destination="";
+
+        if(hasWarehouseSpace(p,loot,1)) {
+            // Do not create a second copy if a warehouse write has an ambiguous result.
+            if(!addWarehouse(p,loot,1)) {
+                e.setCancelled(true);
+                p.sendMessage("§cНе удалось подтвердить сохранение улова. Предмет оставлен на месте; проверь склад.");
+                return;
+            }
+            destination="склад";
+        } else if(fitsInPlayerInventory(p,lootStack)) {
+            ItemStack[] before=p.getInventory().getStorageContents();
+            for(int i=0;i<before.length;i++) if(before[i]!=null) before[i]=before[i].clone();
+            Map<Integer,ItemStack> overflow=p.getInventory().addItem(lootStack.clone());
+            if(overflow.isEmpty()) {
+                p.saveData();
+                destination="инвентарь";
+            } else {
+                // Undo any partial insertion. Keep the vanilla catch entity intact below.
+                p.getInventory().setStorageContents(before);
+                p.saveData();
+            }
+        }
+
+        if(destination.isEmpty()) {
+            // Do not remove the vanilla caught entity when both destinations are full.
+            // It remains an allowed fishing item and can be collected once space is freed.
             e.setCancelled(true);
-            item.remove();
-            p.sendMessage("§cСклад заполнен — улов не потерян, но рыбалка временно остановлена. Расширь или очисти склад.");
+            p.sendMessage("§cСклад и инвентарь заполнены. Улов оставлен рядом с тобой — освободи место.");
             return;
         }
-        if (!addWarehouse(p,loot,1)) {
-            e.setCancelled(true);
-            item.remove();
-            p.sendMessage("§cНе удалось сохранить улов. Рыбалка временно остановлена.");
-            return;
-        }
+
         item.remove();
         e.setExpToDrop(0);
-        players.set(uid(p)+".stats.fish-caught",players.getLong(uid(p)+".stats.fish-caught",0)+1);
+        players.set(uid(p)+".stats.fish-caught",ProgressionMath.saturatedAdd(
+            players.getLong(uid(p)+".stats.fish-caught",0L),1L,Long.MAX_VALUE/2L));
         save(players,playersFile);
         addXp(p,Math.max(0,cfg.getLong("xp.fishing",0)),"Рыбалка");
-        p.sendMessage("§bУлов: §f"+pretty(loot)+" §7— отправлен на склад.");
+        p.sendMessage("§bУлов: §f"+pretty(loot)+" §7— отправлен в "+destination+".");
     }
 
     private void collectMagnetItem(Player p,Item item) {
