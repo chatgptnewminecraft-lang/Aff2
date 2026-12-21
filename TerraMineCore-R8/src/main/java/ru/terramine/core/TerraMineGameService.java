@@ -1477,8 +1477,9 @@ public final class TerraMineGameService implements Listener {
     private boolean protectBurBorder(MineDef mine,Location location) {
         int margin=Math.max(0,cfg.getInt("mining.bur-protected-border",1));
         if(margin==0) return false;
-        int x=location.getBlockX(),z=location.getBlockZ();
+        int x=location.getBlockX(),y=location.getBlockY(),z=location.getBlockZ();
         return x<=mine.minX+margin || x>=mine.maxX-margin
+            || y<=mine.minY+margin || y>=mine.maxY-margin
             || z<=mine.minZ+margin || z>=mine.maxZ-margin;
     }
 
@@ -1548,17 +1549,13 @@ public final class TerraMineGameService implements Listener {
         int forwardZ=forwardX==0?(int)Math.signum(direction.getZ()):0;
         if(forwardX==0 && forwardZ==0) return;
         int sideX=-forwardZ,sideZ=forwardX;
-        int start=-(size/2);
         int failed=0;
-        for(int side=0;side<size;side++) {
-            int sideOffset=start+side;
-            for(int vertical=0;vertical<size;vertical++) {
-                int verticalOffset=start+vertical;
-                if(sideOffset==0 && verticalOffset==0) continue;
-                Block target=origin.getRelative(sideX*sideOffset,verticalOffset,sideZ*sideOffset);
-                if(target.getType().isAir()) continue;
-                if(!mineBurAdditionalBlock(p,mine,target)) failed++;
-            }
+        for(BurGeometry.Offset offset:BurGeometry.offsets(size)) {
+            int sideOffset=offset.side(),verticalOffset=offset.vertical();
+            if(sideOffset==0 && verticalOffset==0) continue;
+            Block target=origin.getRelative(sideX*sideOffset,verticalOffset,sideZ*sideOffset);
+            if(target.getType().isAir()) continue;
+            if(!mineBurAdditionalBlock(p,mine,target)) failed++;
         }
         if(failed>0) p.sendMessage("§eБУР пропустил "+failed+" блок(ов): за пределами списка или защитной зоны, либо нет места для ресурса.");
     }
