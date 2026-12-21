@@ -29,3 +29,11 @@ A successful GitHub Actions build checks compilation only. Portal regions, menu 
 - Personal AH merges matching overflow blocks up to 64 items; first item = 2× base, later items carry progressive surcharge.
 - New mob spawning disabled by default (`mobs.enabled: false`).
 - Test on a backed-up Paper copy; do not use the older R7 world-replacement installer as a plugin-only update.
+
+
+## Latest verified package — run 50785822288
+- 29 unit tests passed (AhPricing 14, AhPurchaseRecovery 4, BurGeometry 5, ProgressionMath 6).
+- Paper API 1.20.1 compilation and byte-for-byte resource pack reproducibility passed.
+- Plugin-only package artifact includes JAR/resource pack/docs/checksums; it excludes R7 installers that replace the world.
+- JAR SHA-256: `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`.
+- Runtime Paper QA still required.
