@@ -157,6 +157,17 @@ public final class TerraMineGameService implements Listener {
         setDefault("xp.blocks.EMERALD_ORE",250); setDefault("xp.blocks.DEEPSLATE_DIAMOND_ORE",250);
         try { cfg.save(gameFile); } catch (IOException e) { core.getLogger().severe("Не удалось сохранить game.yml: "+e.getMessage()); }
         players=YamlConfiguration.loadConfiguration(playersFile);
+        if (!cfg.getBoolean("migrations.r8-passes-reset", false)) {
+            for (String playerId : players.getKeys(false)) {
+                try { UUID.fromString(playerId); players.set(playerId + ".passes", null); }
+                catch (IllegalArgumentException ignored) { }
+            }
+            try { saveAtomic(players, playersFile); }
+            catch (IOException ex) { throw new IllegalStateException("R8 pass reset was not saved; migration will retry next startup.", ex); }
+            cfg.set("migrations.r8-passes-reset", true);
+            try { cfg.save(gameFile); }
+            catch (IOException ex) { throw new IllegalStateException("R8 pass reset marker was not saved; inspect game.yml before restarting.", ex); }
+        }
         history=YamlConfiguration.loadConfiguration(historyFile);
     }
 
@@ -346,8 +357,6 @@ public final class TerraMineGameService implements Listener {
         players.set(path,next);
         if (fishingMaterials.contains(material)) {
             players.set(uid(p)+".stats.fish-items-collected",players.getLong(uid(p)+".stats.fish-items-collected",0)+amount);
-        } else {
-            players.set(uid(p)+".stats.blocks-mined",players.getLong(uid(p)+".stats.blocks-mined",0)+amount);
         }
         try {
             saveAtomic(players,playersFile);
@@ -411,8 +420,8 @@ public final class TerraMineGameService implements Listener {
         meta.getPersistentDataContainer().set(toolKey,PersistentDataType.STRING,mine);
         meta.setUnbreakable(true);
         item.setItemMeta(meta);
-        if (material.getMaxDurability()>0) item.addUnsafeEnchantment(Enchantment.DURABILITY,3);
-        if (Enchantment.SILK_TOUCH.canEnchantItem(item))
+        if (material.getMaxDurability()>0 && !mine.equals("earth")) item.addUnsafeEnchantment(Enchantment.DURABILITY,3);
+        if (!mine.equals("earth") && Enchantment.SILK_TOUCH.canEnchantItem(item))
             item.addUnsafeEnchantment(Enchantment.SILK_TOUCH,1);
         if (mine.equals("stone")) {
             int eff=Math.min(7,players.getInt("tool-default-efficiency.stone",0));
@@ -696,9 +705,57 @@ public final class TerraMineGameService implements Listener {
         for (int row=1;row<5;row++) { inv.setItem(row*9,pane); inv.setItem(row*9+8,pane); }
     }
 
+    private int customModelData(Material material,String name) {
+        String title=name==null?"":name.toLowerCase(Locale.ROOT);
+        return switch(material) {
+            case GOLD_NUGGET -> 20261208;
+            case CHEST -> 20261213;
+            case IRON_SHOVEL -> 20261220;
+            case IRON_PICKAXE -> title.contains("инструменты")?20261266:20261221;
+            case NETHERITE_PICKAXE -> 20261222;
+            case IRON_AXE -> 20261223;
+            case SHEARS -> 20261224;
+            case DIAMOND_HOE -> 20261225;
+            case FISHING_ROD -> 20261226;
+            case COMPASS -> title.contains("искатель")?20261235:20261230;
+            case IRON_BLOCK -> 20261231;
+            case BLAZE_POWDER -> 20261232;
+            case EXPERIENCE_BOTTLE -> 20261233;
+            case EMERALD -> 20261234;
+            case SUGAR -> 20261236;
+            case CLOCK -> title.contains("эффективность")?20261237:20261263;
+            case PAPER -> 20261240;
+            case AMETHYST_SHARD -> 20261241;
+            case PRISMARINE_SHARD -> 20261242;
+            case NETHER_STAR -> 20261243;
+            case DIAMOND -> 20261244;
+            case REDSTONE -> 20261245;
+            case ECHO_SHARD -> 20261246;
+            case WHITE_DYE -> 20261250;
+            case LIME_DYE -> 20261251;
+            case LAPIS_LAZULI -> 20261252;
+            case LIGHT_BLUE_DYE -> 20261253;
+            case GOLD_INGOT -> 20261254;
+            case RED_DYE -> 20261255;
+            case BLACK_DYE -> 20261256;
+            case BOOK, WRITABLE_BOOK -> 20261260;
+            case IRON_INGOT -> 20261261;
+            case FIREWORK_STAR -> 20261262;
+            case COMPARATOR -> 20261264;
+            case END_PORTAL_FRAME -> 20261265;
+            default -> 0;
+        };
+    }
+
     private ItemStack menuItem(Material material,String name,List<String> lore) {
         ItemStack item=new ItemStack(material);
-        ItemMeta meta=item.getItemMeta(); meta.setDisplayName(name); meta.setLore(lore); item.setItemMeta(meta); return item;
+        ItemMeta meta=item.getItemMeta();
+        meta.setDisplayName(name);
+        meta.setLore(lore);
+        int model=customModelData(material,name);
+        if(model>0) meta.setCustomModelData(model);
+        item.setItemMeta(meta);
+        return item;
     }
 
     public void openMainMenu(Player p) {
@@ -711,7 +768,7 @@ public final class TerraMineGameService implements Listener {
         inv.setItem(19,menuItem(Material.EMERALD,"§dПрокачки",List.of("§78 направлений улучшений","§eОткрыть прокачки")));
         inv.setItem(21,menuItem(Material.WRITABLE_BOOK,"§bЗадания",List.of("§7Задания открытых шахт","§8Каталог заданий ещё настраивается")));
         inv.setItem(28,menuItem(Material.FIREWORK_STAR,"§eНаграды",List.of("§7Награды и достижения","§8Таблица наград ещё настраивается")));
-        inv.setItem(30,menuItem(Material.IRON_INGOT,"§bСтатистика",List.of("§7Добыто блоков: "+players.getLong(uid(p)+".stats.blocks-mined",0),"§7Получено EXP: "+fmt(totalXp(p)))));
+        inv.setItem(30,menuItem(Material.IRON_INGOT,"§bСтатистика",List.of("§7Нажми, чтобы открыть личную статистику.")));
         inv.setItem(37,menuItem(Material.DIAMOND_PICKAXE,"§aИнструменты",List.of("§7Текущий: "+players.getString(uid(p)+".current-tool","нет"),"§eОткрыть инструменты и пропуски")));
         inv.setItem(39,menuItem(Material.CLOCK,"§6История TM",List.of("§7Последние покупки и продажи","§eОткрыть историю")));
         inv.setItem(16,menuItem(Material.COMPARATOR,"§7Настройки",List.of("§7Настройки игрового интерфейса")));
@@ -877,8 +934,8 @@ public final class TerraMineGameService implements Listener {
         Inventory inv=Bukkit.createInventory(holder,54,"§dTerraMine • Прокачки");
         fillFrame(inv);
         int[] slots={10,12,14,16,19,21,23,25};
-        Material[] icons={Material.COMPASS,Material.IRON_PICKAXE,Material.NETHER_STAR,
-            Material.EXPERIENCE_BOTTLE,Material.GOLDEN_APPLE,Material.COMPASS,Material.FEATHER,Material.DIAMOND_PICKAXE};
+        Material[] icons={Material.COMPASS,Material.IRON_BLOCK,Material.BLAZE_POWDER,
+            Material.EXPERIENCE_BOTTLE,Material.EMERALD,Material.COMPASS,Material.SUGAR,Material.CLOCK};
         for (int i=0;i<UPGRADE_KEYS.length;i++) {
             String key=UPGRADE_KEYS[i]; int lv=upgrade(p,key);
             long cost=price("prices.upgrades."+key+"."+(lv+1));
@@ -911,7 +968,9 @@ public final class TerraMineGameService implements Listener {
             case "miner_luck" -> List.of("§7Дополнительный блок в склад, не TM.","§cВключится только после настройки шансов в game.yml.");
             case "finder" -> List.of("§7Показывает только редкость «Очень редкий» и выше.","§eПосле покупки используй /tmfinder.");
             case "speed" -> List.of("§7Скорость I–V на 30 минут.");
-            case "efficiency" -> List.of("§7До Efficiency VII; только текущий инструмент Камня.");
+            case "efficiency" -> "stone".equals(players.getString(uid(p)+".current-tool",""))
+                ? List.of("§7Кастомное улучшение текущей кирки Камня: Efficiency VII.")
+                : List.of("§8Откроется после перехода в шахту Камень.","§8На текущем инструменте Земли не действует.");
             default -> List.of();
         };
     }
@@ -1304,27 +1363,43 @@ public final class TerraMineGameService implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onDrop(PlayerDropItemEvent e) {
         Player p=e.getPlayer();
-        if (p.isOp()) return;
         ItemStack stack=e.getItemDrop().getItemStack();
-        if (isSpecialTool(stack) || isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType())) {
+        if (isSpecialTool(stack)) {
             e.setCancelled(true);
-            p.sendMessage("§cРесурсы и инструменты TerraMine нельзя выбрасывать или передавать. Используй склад.");
+            p.sendMessage("§cНевозможно выбросить/передать данный предмет.");
+            return;
+        }
+        if (p.isOp()) return;
+        if (isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType())) {
+            e.setCancelled(true);
+            p.sendMessage("§cНевозможно выбросить/передать данный предмет.");
         }
     }
 
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onEntityPickup(EntityPickupItemEvent e) {
-        if (!(e.getEntity() instanceof Player p) || p.isOp()) return;
+        if (!(e.getEntity() instanceof Player p)) return;
         ItemStack stack=e.getItem().getItemStack();
-        if (isSpecialTool(stack) || isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType())) e.setCancelled(true);
+        if (isSpecialTool(stack)) { e.setCancelled(true); return; }
+        if (p.isOp()) return;
+        if (!(isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType()))) return;
+        if (hasPendingTransaction(p.getUniqueId())) { e.setCancelled(true); return; }
+        if (!hasWarehouseSpace(p,stack.getType(),stack.getAmount())) return;
+        if (addWarehouse(p,stack.getType(),stack.getAmount())) {
+            e.setCancelled(true);
+            e.getItem().remove();
+            p.sendMessage("§aПредмет автоматически отправлен на склад.");
+        }
     }
 
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onInventoryClick(InventoryClickEvent e) {
-        if (!(e.getWhoClicked() instanceof Player p) || p.isOp()) return;
+        if (!(e.getWhoClicked() instanceof Player p)) return;
         if (e.getView().getTopInventory().getHolder() instanceof MenuHolder) return;
         ItemStack current=e.getCurrentItem(), cursor=e.getCursor();
-        boolean protectedItem=isSpecialTool(current)||isSpecialTool(cursor)
+        boolean specialTool=isSpecialTool(current)||isSpecialTool(cursor);
+        if (p.isOp() && !specialTool) return;
+        boolean protectedItem=specialTool
             || (current!=null && (isAllowedResource(current.getType())||fishingMaterials.contains(current.getType())))
             || (cursor!=null && (isAllowedResource(cursor.getType())||fishingMaterials.contains(cursor.getType())));
         if (!protectedItem) return;
@@ -1332,15 +1407,16 @@ public final class TerraMineGameService implements Listener {
         if (clicked!=p.getInventory() || e.getAction()==InventoryAction.MOVE_TO_OTHER_INVENTORY
             || e.getClick()==ClickType.NUMBER_KEY || e.getClick()==ClickType.SWAP_OFFHAND) {
             e.setCancelled(true);
-            p.sendMessage("§cПередача ресурсов и инструментов запрещена.");
+            p.sendMessage(specialTool?"§cНевозможно выбросить/передать данный предмет.":"§cПередача ресурсов и инструментов запрещена.");
         }
     }
 
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onInventoryDrag(InventoryDragEvent e) {
-        if (!(e.getWhoClicked() instanceof Player p) || p.isOp()) return;
+        if (!(e.getWhoClicked() instanceof Player p)) return;
         if (e.getView().getTopInventory().getHolder() instanceof MenuHolder) return;
         ItemStack cursor=e.getOldCursor();
+        if (p.isOp() && !isSpecialTool(cursor)) return;
         if (isSpecialTool(cursor) || isAllowedResource(cursor.getType()) || fishingMaterials.contains(cursor.getType())) {
             for (int raw:e.getRawSlots()) if (raw<e.getView().getTopInventory().getSize()) { e.setCancelled(true); return; }
         }
@@ -1349,9 +1425,10 @@ public final class TerraMineGameService implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onInventoryMove(InventoryMoveItemEvent e) {
         ItemStack item=e.getItem();
-        if (!(isSpecialTool(item) || isAllowedResource(item.getType()) || fishingMaterials.contains(item.getType()))) return;
-        if (e.getSource().getHolder() instanceof Player source && source.isOp()) return;
-        if (e.getDestination().getHolder() instanceof Player destination && destination.isOp()) return;
+        boolean specialTool=isSpecialTool(item);
+        if (!(specialTool || isAllowedResource(item.getType()) || fishingMaterials.contains(item.getType()))) return;
+        if (!specialTool && e.getSource().getHolder() instanceof Player source && source.isOp()) return;
+        if (!specialTool && e.getDestination().getHolder() instanceof Player destination && destination.isOp()) return;
         e.setCancelled(true);
     }
 
@@ -1397,7 +1474,21 @@ public final class TerraMineGameService implements Listener {
     public boolean handleCommand(Player p,String command,String[] args) {
         if (command.equalsIgnoreCase("tmfishroad")) {
             if (!core.isAuthenticated(p)) { p.sendMessage("§cСначала войди в аккаунт."); return true; }
-            String action=args.length==0?"toggle":args[0].toLowerCase(Locale.ROOT);
+            String action=args.length==0?"give":args[0].toLowerCase(Locale.ROOT);
+            if (action.equals("give")) {
+                if (!p.isOp() && !mineUnlocked(p,"fishing")) {
+                    p.sendMessage("§cУдочка выдаётся после покупки пропуска и инструмента шахты «Рыбалка».");
+                    return true;
+                }
+                if (!hasTool(p,"fishing")) giveTool(p,"fishing");
+                if (!hasTool(p,"fishing")) {
+                    p.sendMessage("§cОсвободи слот: персональная удочка не помещается в инвентарь.");
+                    return true;
+                }
+                fishingMode.put(p.getUniqueId(),true);
+                p.sendMessage("§aПерсональная удочка TerraMine выдана или уже есть. Разрешённая рыбалка включена.");
+                return true;
+            }
             if (action.equals("status")) {
                 p.sendMessage("§bРежим рыбалки: "+(Boolean.TRUE.equals(fishingMode.get(p.getUniqueId()))?"§aВКЛ":"§cВЫКЛ"));
                 return true;
@@ -1414,7 +1505,7 @@ public final class TerraMineGameService implements Listener {
                 p.sendMessage(on?"§aРежим рыбалки включён. Лови только разрешённые предметы из списка TerraMine.":"§eРежим рыбалки выключен.");
                 return true;
             }
-            p.sendMessage("§eИспользование: /tmfishroad [on|off|status]");
+            p.sendMessage("§eИспользование: /tmfishroad [give|on|off|status]");
             return true;
         }
         if (command.equalsIgnoreCase("tmfinder")) {
@@ -1509,6 +1600,20 @@ public final class TerraMineGameService implements Listener {
         ItemStack originalStack=item.getItemStack().clone();
         Material original=originalStack.getType();
         boolean allowedVanillaCatch=isFishingCatchAllowed(originalStack);
+        if (!allowedVanillaCatch) {
+            e.setCancelled(true);
+            item.remove();
+            e.setExpToDrop(0);
+            players.set(uid(p)+".stats.fishing-trash",players.getLong(uid(p)+".stats.fishing-trash",0)+1);
+            save(players,playersFile);
+            long trash=Math.max(0,cfg.getLong("fishing.trash-tm",0));
+            if (trash>0 && txSucceeded(p,transact(p,"Компенсация за мусорную поклёвку ("+original+")",trash,Collections.emptyMap()))) {
+                p.sendMessage("§7Мусорный улов обменян на §e"+fmt(trash)+" TM§7.");
+            } else {
+                p.sendMessage("§7Мусорная поклёвка отклонена. Компенсация пока не настроена.");
+            }
+            return;
+        }
         Material loot=randomFishLoot();
         if (!hasWarehouseSpace(p,loot,1)) {
             e.setCancelled(true);
@@ -1528,16 +1633,6 @@ public final class TerraMineGameService implements Listener {
         save(players,playersFile);
         addXp(p,Math.max(0,cfg.getLong("xp.fishing",0)),"Рыбалка");
         p.sendMessage("§bУлов: §f"+pretty(loot)+" §7— отправлен на склад.");
-        // A forbidden vanilla catch never enters inventory. Optional trash compensation stays disabled until priced.
-        if (!allowedVanillaCatch) {
-            long trash=Math.max(0,cfg.getLong("fishing.trash-tm",0));
-            if (trash>0) {
-                txSucceeded(p,transact(p,"Компенсация за мусорную поклёвку ("+original+")",trash,Collections.emptyMap()));
-                p.sendMessage("§7Мусорный улов обменян на §e"+fmt(trash)+" TM§7.");
-            } else {
-                p.sendMessage("§7Мусорная поклёвка отклонена. Компенсация пока не настроена.");
-            }
-        }
     }
 
     private void tickMagnet() {
