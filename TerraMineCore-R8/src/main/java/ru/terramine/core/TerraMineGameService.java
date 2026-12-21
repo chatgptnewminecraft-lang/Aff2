@@ -1570,6 +1570,22 @@ public final class TerraMineGameService implements Listener {
         }
     }
 
+    private boolean fitsInPlayerInventory(Player player,ItemStack stack) {
+        ItemStack[] contents=player.getInventory().getStorageContents();
+        Inventory simulation=Bukkit.createInventory(null,contents.length);
+        simulation.setContents(contents);
+        return simulation.addItem(stack.clone()).isEmpty();
+    }
+
+    private boolean isAuctionableRareResource(Material material) {
+        if(fishingMaterials.contains(material)) return false;
+        for(MineDef mine:mines.values()) {
+            Rarity rarity=mine.blocks.get(material);
+            if(rarity!=null) return rarity.ordinal()>=Rarity.VERY_RARE.ordinal();
+        }
+        return false;
+    }
+
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onEntityPickup(EntityPickupItemEvent e) {
         if (e.isCancelled() || !(e.getEntity() instanceof Player p)) return;
@@ -1582,8 +1598,22 @@ public final class TerraMineGameService implements Listener {
             e.setCancelled(true);
             e.getItem().remove();
             p.sendMessage("§aПредмет автоматически отправлен на склад.");
+            return;
         }
-        // If warehouse capacity is exhausted, let vanilla pickup put the item into inventory.
+        // When the warehouse is full, use the normal inventory first. Only the
+        // approved very-rare+ mine resources can enter the player's private /ah queue.
+        if (!fitsInPlayerInventory(p,stack) && isAuctionableRareResource(stack.getType())) {
+            long basePrice=salePrice(stack.getType());
+            if(basePrice<=0) return; // Never create a free/zero-priced buyback lot.
+            e.setCancelled(true);
+            if(core.addOverflowToAh(p,stack,basePrice)) {
+                e.getItem().remove();
+                p.sendMessage("§eСклад и инвентарь заполнены. Редкий предмет отправлен в /ah по цене ×2.");
+            } else {
+                e.setCancelled(false);
+                p.sendMessage("§cНе удалось сохранить лот /ah. Предмет оставлен на земле.");
+            }
+        }
     }
 
     @EventHandler(priority=EventPriority.HIGHEST)
