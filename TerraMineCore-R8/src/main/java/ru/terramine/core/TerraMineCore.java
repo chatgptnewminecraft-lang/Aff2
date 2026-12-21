@@ -1775,7 +1775,6 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onRespawn(PlayerRespawnEvent event) {
-        if (event.getPlayer().isOp()) return;
         String spawnName = getConfig().getString("spawn-protection.world", "TerraMineSpawn");
         World spawnWorld = Bukkit.getWorld(spawnName);
         if (spawnWorld != null) {
