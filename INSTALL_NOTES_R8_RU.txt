@@ -112,3 +112,32 @@ Admin economy/progression:
   /tmlevel <set|add> <player> <level>
   /tmreset <player> <locations|coins|levels>
 R9 code changes are not a substitute for Paper runtime QA. Verify the console, world spawn, VOID, commands and menus on a test server before public installation.
+
+R10 — ДОПОЛНЕНИЯ К УСТАНОВКЕ
+Версия плагина: TerraMineCore-0.5.7-R10.jar
+Новый ресурспак: TerraMine-ResourcePack-R10.zip
+Ветка: terramine-v2-r10-menu-enchantments
+
+Установка в тестовую копию:
+1. Останови Paper через D.Mine.
+2. В папке сервера открой plugins.
+3. Замени только старый файл TerraMineCore-*.jar на TerraMineCore-0.5.7-R10.jar.
+4. Папку plugins/TerraMineCore не удаляй: там config.yml, game.yml, players.yml и сохранения игроков.
+5. Другие JAR и папки плагинов не меняй.
+6. Ресурспак отдельно: загрузи TerraMine-ResourcePack-R10.zip в D.Mine, примени публикацию и дождись выданного HTTPS URL и SHA-1. Старую ссылку/хеш R9 не использовать.
+7. Запусти сервер и проверь консоль.
+
+Новые команды:
+- /setspawn — сохранить безопасную точку под ногами; стой на твёрдом блоке, над головой должно быть два свободных блока.
+- /setvoidheight 74 — установить минимальный допустимый порог возврата; любое значение ниже 74 отклоняется.
+- /leaderboard reset <ник> — скрыть профиль из всех трёх топов, не стирая баланс/уровень/статистику.
+- /leaderboard restore <ник> — вернуть профиль в топы.
+
+Обязательные проверки на тестовом сервере:
+- Проверить смерть OP и обычного игрока после /setspawn.
+- Проверить падение ниже Y=74 и возврат в сохранённую точку.
+- Проверить, что старая персональная деревянная лопата заменяется железной после авторизации.
+- Проверить новый crown/drill ресурс-пак на клиенте 1.20.1.
+- Проверить /menu → Инструменты и Прокачки, БУР, /ah, leaderboard reset/restore.
+
+Важно: не ставь R10 прямо в live-сервер до отдельного runtime QA. CI не проверяет работу плагина в реальном Paper.
