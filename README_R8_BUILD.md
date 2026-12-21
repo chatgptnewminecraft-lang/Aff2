@@ -46,3 +46,12 @@ The exact package run ID, source commit, JAR SHA-256 and unit-test counts are ge
 
 
 The plugin-only package is rebuilt whenever code or docs change. Its exact CI run/commit and test counts are generated in BUILD_VERIFICATION_R8.txt; verify every packaged file with SHA256SUMS.txt.
+
+## TerraMine V2 R10
+- Branch: terramine-v2-r10-menu-enchantments
+- Plugin version: 0.5.7-R10
+- Resource pack: TerraMine-ResourcePack-R10.zip
+- Installer: TerraMine-R10-Install-Package.zip
+- R10 adds the owner-approved iron earth shovel migration, full tool catalogue, redesigned upgrades/AH, crown leaderboard icon, drill custom model, custom enchantment PDC effects, persistent safe spawn, and minimum VOID threshold Y=74.
+- Price and progression approval sheet: TERRAMINE_R10_ЦЕНЫ_И_УРОВНИ_НА_УТВЕРЖДЕНИЕ.txt
+- Runtime Paper QA is still required even after the GitHub Actions workflow succeeds.
