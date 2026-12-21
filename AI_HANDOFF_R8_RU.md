@@ -52,3 +52,17 @@ D.Mine source already has resource-pack upload/apply/status routes, HTTPS valida
 - Do not use the one-time pass migration on the live world before taking a recoverable backup.
 - The resource pack is not live until D.Mine upload/apply succeeds and the public URL/hash are verified.
 - Website payment pages in the R7 project are demos. Do not claim real payments or auto-rank delivery until a provider is configured and sandbox transactions are tested.
+
+## Продолжение работы — 21.12.2026 (после первого R8 пакета)
+- Protected legacy tools: isSpecialTool now recognizes the persistent TerraMine PDC marker and old TerraMine item names/lore. This prevents old server-issued shovels from being dropped/transferred even when they predate the PDC marker.
+- Added accumulated playtime tracking after authentication; flush on quit and plugin shutdown. Core.onDisable calls gameService.shutdown().
+- Added /menu leaderboard with three rankings: playtime, TM balance, blocks mined. First place has a crown. It uses existing UUID player profiles and core balances.
+- Next mine placeholder is now BEDROCK custom model data 20261268. Resource pack generator now adds bedrock.json override to the existing unknown-mine icon texture.
+- Successful latest CI: run 50773008399, commit 7b36c817033665da8c0cc31902274e7f4e2319b8. Both plugin and pack artifacts produced.
+- Plugin JAR SHA-256: 6cddd4619fb88eea578b3f20afb9f74a5cf259983391f0487525ab791e8ab5da.
+- Resource pack SHA-1: bcd38536af5c1559d6858cb564ccb88e5c227b34; SHA-256: cbf24a32cf2e64a4524f716761d2109b4a1376a12704b4f10100c5683d12c544.
+- Pack verified locally: 128 entries, ZIP CRC OK, pack_format 15, bedrock model + unknown icon texture exist.
+- The R8 pass reset, /tmgrant, portal wand selection/bind/automatic return, registration/login, starter tool issuance, warehouse, current-tool-only display, stats-on-click, price/level display, and next-mine unknown card were already present in source. Do not duplicate or overwrite them blindly.
+- Still incomplete: /ah FunTime-style auction and overflow routing when inventory is full; quest/reward implementation; fully configured economy prices; custom upgrade effects (BUR, absolute power, miner luck), D.Mine UI preview/site start-stop/payment-site integration, donation confirmation, real portal coordinates, spawn attractions, IP setup, runtime anti-dupe testing, and final install ZIP with screenshots/PDF/TXT.
+- Do not claim runtime tested: only GitHub Actions compilation and local ZIP structure/CRC/model checks have been done. No Paper 1.20.1 server was launched in this session.
+- Continue only on terramine-v2-r8-development. Never edit main. Do not deploy to the user's live server without backup and explicit approval.
