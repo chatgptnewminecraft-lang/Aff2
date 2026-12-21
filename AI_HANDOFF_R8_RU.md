@@ -119,7 +119,7 @@ Other limits:
 - Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
 - The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
 - No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
-- Latest build: GitHub Actions run `50779055727` success, commit `9fc096b8a55672ed8979c3340547868862308774`, plugin artifact `17427719863`, resource pack artifact `17428571565`. Dedicated JUnit run `50778830065`: 7 tests, 0 failures/errors. CI is not Paper runtime QA.
+- Latest final build: GitHub Actions run `50780246590` success, commit `566be3e6a29dc4d3d33fd4afe816a4f0d28eb5e4`, plugin artifact `17428688069`, resource pack artifact `17428832558`. The same run passed 7 JUnit tests (0 failures/errors) and the reproducibility `cmp` step. JAR SHA-256 `049051c0369857dbb1d5c5d9e972dc0d6103202f84b44b57e1d354b60e3e61a7`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
 
 
 ## /ah follow-up — owner clarification and R8 implementation update (21.12.2026)
@@ -140,3 +140,14 @@ Other limits:
 - Upgrade cards now show required player level for next upgrade. Warehouse sale preview totals are guarded by exact multiplication.
 - Latest plugin+pack build: run 50779055727, success, head `9fc096b8a55672ed8979c3340547868862308774`. Artifact IDs: JAR `17427719863`, resource pack `17428571565`.
 - Do not install on live server yet. Prices under `game.yml` default to 0; overflow lots will not be generated until the owner configures positive block prices. Do not invent prices. No runtime Paper server tests were run in this session.
+
+
+## Final state of R8 Personal AH Fix — 21.12.2026
+- Branch head at final build: `566be3e6a29dc4d3d33fd4afe816a4f0d28eb5e4`.
+- `MenuItemModels` centralizes the existing R8 custom-model IDs. GameService and Core both use it; the Admin panel and Donate/Personal AH menus receive custom models wherever the resource pack already defines a matching item model. This does not claim that every inventory icon has a unique custom texture.
+- Reproducible pack builder uses fixed ZIP metadata. GitHub Actions builds the pack twice, runs `cmp`, prints SHA-1, and only then uploads it. Run `50780246590` passed that step.
+- The final pack archive has SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`, 6,591,158 bytes; CRC and pack_format 15 verified. Config default hash and Network-page displayed hash both match.
+- Final JAR SHA-256 `049051c0369857dbb1d5c5d9e972dc0d6103202f84b44b57e1d354b60e3e61a7`; plugin and resource pack downloaded from Actions run 50780246590.
+- Final build output: `BUILD SUCCESS`; `AhPricingTest`: 7 tests, 0 failures, 0 errors, 0 skipped.
+- Runtime Paper tests were not performed. Before owner-side installation, back up the full server and `plugins/TerraMineCore/players.yml`, `game.yml`, `balances.yml`, `lost.yml`. Keep server stopped while replacing JAR. Do not enable resource-pack hosting until a public HTTPS URL is actually configured.
+- `game.yml` block sell prices default to 0; `/ah` overflow is not generated without positive configured base prices. Do not invent prices. No live server data was changed in this session.
