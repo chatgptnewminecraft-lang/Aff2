@@ -121,6 +121,7 @@ public final class TerraMineGameService implements Listener {
         setDefault("requirements.upgrades.magnet.2",200);
         setDefault("requirements.upgrades.magnet.3",600);
         setDefault("requirements.upgrades.magnet.4",1200);
+        for(int level=1;level<=3;level++) setDefault("requirements.upgrades.bur."+level,-1);
         setDefault("progression.base-xp",100);
         setDefault("progression.linear-xp",35);
         setDefault("progression.quadratic-xp",5);
@@ -1061,7 +1062,7 @@ public final class TerraMineGameService implements Listener {
             List<String> lore=new ArrayList<>();
             lore.add("§7Уровень улучшения: §e"+lv+"/"+UPGRADE_MAX[i]);
             if(lv<UPGRADE_MAX[i]) {
-                lore.add("§7Требуемый уровень игрока: "+(nextRequiredLevel>0?"§e"+nextRequiredLevel:"§aбез ограничения"));
+                lore.add("§7Требуемый уровень игрока: "+(nextRequiredLevel>0?"§e"+nextRequiredLevel:(key.equals("bur")?"§cне утверждён":"§aбез ограничения")));
                 lore.add("§7Цена следующего уровня: "+(cost>0?"§e"+fmt(cost)+" TM":"§cне утверждена"));
             } else {
                 lore.add("§aМаксимальный уровень");
@@ -1581,6 +1582,10 @@ public final class TerraMineGameService implements Listener {
             }
         }
         int required=cfg.getInt("requirements.upgrades."+key+"."+next,0);
+        if (key.equals("bur") && required<0) {
+            p.sendMessage("§eТребуемый уровень игрока для БУРа ещё не утверждён. TM не списаны.");
+            return;
+        }
         if (level(p)<required) { p.sendMessage("§cНужен уровень игрока "+required+"."); return; }
         long cost=price("prices.upgrades."+key+"."+next);
         if (cost<=0) { p.sendMessage("§eЦена улучшения «"+UPGRADE_NAMES[idx]+"» ещё не утверждена. TM не списаны."); return; }
