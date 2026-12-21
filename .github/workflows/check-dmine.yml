@@ -1,0 +1,51 @@
+name: Check D.Mine and TerraMine websites
+on:
+  push:
+    branches: [terramine-v2-r8-development]
+    paths:
+      - "app.py"
+      - "app.html"
+      - "app.js"
+      - "app.css"
+      - "index.html"
+      - "styles.css"
+      - "app.min.js"
+      - "site-config.js"
+      - "favicon.svg"
+      - "websites/**"
+      - ".github/workflows/check-dmine.yml"
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Python syntax
+        run: python -m py_compile app.py
+      - name: JavaScript syntax
+        run: |
+          node --check app.js
+          node --check app.min.js
+      - name: Verify D.Mine website preview payload
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re, json
+          root = Path("websites/terramine-network")
+          required = ["index.html", "styles.css", "app.min.js", "favicon.svg", "site-config.js", "site.json"]
+          missing = [name for name in required if not (root / name).is_file()]
+          if missing:
+              raise SystemExit("Missing website preview files: " + ", ".join(missing))
+          html = (root / "index.html").read_text(encoding="utf-8")
+          for asset in ["styles.css", "app.min.js", "favicon.svg", "site-config.js"]:
+              if asset not in html:
+                  raise SystemExit("Website index does not reference " + asset)
+          json.loads((root / "site.json").read_text(encoding="utf-8"))
+          print("D.Mine preview payload OK:", len(required), "files")
+          PY
