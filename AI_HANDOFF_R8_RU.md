@@ -98,3 +98,6 @@ D.Mine source already has resource-pack upload/apply/status routes, HTTPS valida
 - JAR SHA-256: ae538ebd9f011b87b3cd56a74facde539ddd3a96f299fbebcf16a5e710c7f810.
 - Pack SHA-1: 3025740c3949354be5996a238fa2e71af5c818de; SHA-256: ff59e87d8184717b87425cf4e8d376d1de461205cdc04f548240fd4b2b3ad90a.
 - Artifacts: plugin 17426229007, pack 17426617379. Pack CRC clean, 128 entries, pack_format 15.
+
+- Efficiency menu description is mine-aware: on Earth it says it unlocks after Stone; on Stone it describes the current Stone pickaxe. Red warning added: `Эффективность сбрасывается после покупки нового инструмента!`. Build run 50775216842 passed.
+- Pending `/ah` journal reconciliation now leaves records pending if source world is not loaded or entity UUID is invalid, rather than prematurely exposing a potentially duplicated lot. Build job on run 50775294782 passed; verify final run conclusion before packaging.
