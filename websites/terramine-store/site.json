@@ -1,0 +1,5 @@
+{
+  "display_name": "TerraMine Support",
+  "description": "Витрина игровых привилегий TerraMine. Покупки отключены до подключения платёжного провайдера и серверной выдачи.",
+  "payments_enabled": false
+}
