@@ -143,7 +143,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             } else muted.set("players." + id, null);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "tmgrant", "donate", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "bur", "ah", "ahadmin", "tmbalance", "tmcoin", "tmlevel", "tmreset", "setspawn", "setvoidheight", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
+        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "tmgrant", "donate", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "bur", "ah", "ahadmin", "tmbalance", "tmlevel", "tmreset", "setspawn", "setvoidheight", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
             PluginCommand pc = Objects.requireNonNull(getCommand(cmd), "Missing command " + cmd);
             pc.setExecutor(this);
             pc.setTabCompleter(this);
@@ -162,11 +162,18 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             // R8 forced the old coordinates on every start. R9 applies the
             // legacy default once only; /setspawn becomes persistent afterward.
             if(!getConfig().getBoolean("spawn-protection.spawn-initialized",false)) {
-                spawnWorld.setSpawnLocation(162,77,132);
-                spawnWorld.save();
+                Location existing=spawnWorld.getSpawnLocation();
+                // Preserve an already customised world spawn when upgrading an existing
+                // R8 server. Only a brand-new vanilla world receives the legacy default.
+                if(existing.getBlockX()==0 && existing.getBlockY()==64 && existing.getBlockZ()==0) {
+                    spawnWorld.setSpawnLocation(162,77,132);
+                    spawnWorld.save();
+                    getLogger().info("Initial TerraMine spawn created at "+spawnWorldName+" 162 77 132.");
+                } else {
+                    getLogger().info("Preserving existing world spawn during R9 migration: "+existing);
+                }
                 getConfig().set("spawn-protection.spawn-initialized",true);
                 saveConfig();
-                getLogger().info("Initial TerraMine spawn created at "+spawnWorldName+" 162 77 132.");
             } else {
                 getLogger().info("Using saved spawn for world "+spawnWorldName+": "+spawnWorld.getSpawnLocation());
             }
