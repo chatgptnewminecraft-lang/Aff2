@@ -89,6 +89,10 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     private NamespacedKey waterproofItemKey;
     private NamespacedKey commandBlockItemKey;
     private NamespacedKey doorWandKey;
+    private NamespacedKey portalWandKey;
+    private final Map<UUID, Location> portalPos1 = new ConcurrentHashMap<>();
+    private final Map<UUID, Location> portalPos2 = new ConcurrentHashMap<>();
+    private final Map<UUID, String> portalSelection = new ConcurrentHashMap<>();
     private File doorZonesFile;
     private YamlConfiguration doorZonesConfig;
     private final Map<UUID, Location> doorPos1 = new ConcurrentHashMap<>();
@@ -116,6 +120,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         waterproofItemKey = new NamespacedKey(this, "waterproof_item");
         commandBlockItemKey = new NamespacedKey(this, "command_block_item");
         doorWandKey = new NamespacedKey(this, "door_wand");
+        portalWandKey = new NamespacedKey(this, "portal_wand");
         doorZonesFile = new File(getDataFolder(), "door-zones.yml");
         doorZonesConfig = YamlConfiguration.loadConfiguration(doorZonesFile);
         loadDoorZones();
@@ -132,13 +137,22 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             } else muted.set("players." + id, null);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "ah", "ahadmin", "tmbalance", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
+        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "tmgrant", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "ah", "ahadmin", "tmbalance", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
             PluginCommand pc = Objects.requireNonNull(getCommand(cmd), "Missing command " + cmd);
             pc.setExecutor(this);
             pc.setTabCompleter(this);
         }
         worldBuilder = new TerraMineWorldBuilder(this);
         gameService = new TerraMineGameService(this);
+        Bukkit.getScheduler().runTask(this, () -> {
+            String spawnWorldName=getConfig().getString("spawn-protection.world","world");
+            World spawnWorld=Bukkit.getWorld(spawnWorldName);
+            if(spawnWorld!=null) {
+                spawnWorld.setSpawnLocation(162,77,132);
+                spawnWorld.save();
+                getLogger().info("TerraMine Network spawn set to "+spawnWorldName+" 162 77 132.");
+            } else getLogger().warning("Spawn world is not loaded: "+spawnWorldName);
+        });
         Bukkit.getScheduler().runTaskTimer(this, this::publishOnlineList, 20L, 20L);
         publishOnlineList();
         getLogger().info("TerraMineCore 0.5.3-R6 включён. Автоблокировка дверей включена по умолчанию; авторизация, модерация, карта и игровые команды подключены.");
@@ -388,6 +402,24 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             return gameService.handleCommand(p, cmd, a);
         }
         if (cmd.equals("tmportal")) { handlePortalCommand(s, a); return true; }
+        if (cmd.equals("tmgrant")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            if (a.length!=4) { s.sendMessage(msg("Использование: /tmgrant <игрок> <шахта> <TM> <уровень>")); return true; }
+            Player target=Bukkit.getPlayerExact(a[0]);
+            if (target==null) { s.sendMessage(msg("Игрок должен быть онлайн.")); return true; }
+            try {
+                String mine=a[1].toLowerCase(Locale.ROOT);
+                long balance=Long.parseLong(a[2]);
+                int level=Integer.parseInt(a[3]);
+                if (gameService==null || !gameService.adminGrant(target,mine,balance,level)) {
+                    s.sendMessage(msg("Не удалось выдать прогресс. Проверь шахту, сумму, уровень и свободный слот."));
+                } else {
+                    s.sendMessage(msg("Игроку "+target.getName()+" выданы TM, уровень и доступ до шахты "+mine+"."));
+                    target.sendMessage(msg("Администратор обновил твой прогресс TerraMine."));
+                }
+            } catch (NumberFormatException ex) { s.sendMessage(msg("TM и уровень должны быть целыми числами.")); }
+            return true;
+        }
         if (cmd.equals("menu")) { if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; } if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; } openMainMenu(p); return true; }
         if (cmd.equals("tmimport")) { handleImportCommand(s, a); return true; }
         if (cmd.equals("tmgen")) { handleGenerateCommand(s, a); return true; }
@@ -697,176 +729,157 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         return true;
     }
 
+    private ItemStack createPortalWand() {
+        ItemStack item=new ItemStack(Material.GOLDEN_AXE);
+        ItemMeta meta=item.getItemMeta();
+        meta.setDisplayName("§b§lTerraMine • Portal Wand");
+        meta.setLore(List.of("§7Выделение зоны портала","§eЛКМ по блоку: первая точка","§eПКМ по блоку: вторая точка","§7Затем /tmportal bind <мир> <x> <y> <z>","§8Обратный вход настраивается автоматически"));
+        meta.setUnbreakable(true);
+        meta.getPersistentDataContainer().set(portalWandKey,PersistentDataType.BYTE,(byte)1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private boolean isPortalWand(ItemStack item) {
+        return item!=null && item.hasItemMeta()
+            && item.getItemMeta().getPersistentDataContainer().has(portalWandKey,PersistentDataType.BYTE);
+    }
+
     private void handlePortalCommand(CommandSender s, String[] a) {
         if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return; }
-        if (a.length == 0) { s.sendMessage(msg("/tmportal set <id> <мир> <x> <y> <z> | delete <id> | list")); return; }
-        if (a[0].equalsIgnoreCase("set")) {
-            if (!(s instanceof Player p) || a.length != 6) { s.sendMessage(msg("Использование: /tmportal set <id> <мир> <x> <y> <z> (встань на блок портала)")); return; }
-            World destination = Bukkit.getWorld(a[2]); if (destination == null) { s.sendMessage(msg("Мир назначения не загружен.")); return; }
-            try {
-                String id = a[1].toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", ""); if (id.isBlank()) throw new IllegalArgumentException();
-                double x = Double.parseDouble(a[3]), y = Double.parseDouble(a[4]), z = Double.parseDouble(a[5]);
-                Location src = p.getLocation(); String base = "portals." + id;
-                getConfig().set(base + ".source-world", src.getWorld().getName()); getConfig().set(base + ".source-x", src.getX()); getConfig().set(base + ".source-y", src.getY()); getConfig().set(base + ".source-z", src.getZ());
-                getConfig().set(base + ".target-world", destination.getName()); getConfig().set(base + ".target-x", x); getConfig().set(base + ".target-y", y); getConfig().set(base + ".target-z", z); getConfig().set(base + ".radius", 1.8); saveConfig();
-                s.sendMessage(msg("Портал «" + id + "» сохранён: " + src.getWorld().getName() + " → " + destination.getName() + "."));
-            } catch (Exception ex) { s.sendMessage(msg("Неверные координаты или ID портала.")); }
+        if (a.length==0) {
+            s.sendMessage(msg("/tmportal wand <шахта> — выдать топор выделения"));
+            s.sendMessage(msg("ЛКМ/ПКМ — две точки; /tmportal bind <мир> <x> <y> <z> — назначение и обратный вход"));
+            s.sendMessage(msg("Дополнительно: /tmportal set <id> <мир> <x> <y> <z> | delete <id> | list"));
             return;
         }
-        if (a[0].equalsIgnoreCase("delete") && a.length == 2) { getConfig().set("portals." + a[1], null); saveConfig(); s.sendMessage(msg("Портал удалён.")); return; }
-        if (a[0].equalsIgnoreCase("list")) { ConfigurationSection sec = getConfig().getConfigurationSection("portals"); if (sec == null || sec.getKeys(false).isEmpty()) { s.sendMessage(msg("Порталов пока нет.")); return; } for (String id : sec.getKeys(false)) s.sendMessage("§e" + id + " §7→ " + getConfig().getString("portals." + id + ".target-world")); return; }
-        s.sendMessage(msg("Использование: /tmportal set|delete|list ..."));
+        if (a[0].equalsIgnoreCase("wand") && a.length==2) {
+            if (!(s instanceof Player p)) { s.sendMessage(msg("Инструмент доступен только в игре.")); return; }
+            String id=a[1].toLowerCase(Locale.ROOT);
+            if (!Set.of("earth","stone","depths","logging","wool","hoe","fishing").contains(id)) {
+                p.sendMessage(msg("Неизвестная шахта. Допустимо: earth, stone, depths, logging, wool, hoe, fishing."));
+                return;
+            }
+            portalSelection.put(p.getUniqueId(),id);
+            Map<Integer,ItemStack> overflow=p.getInventory().addItem(createPortalWand());
+            for(ItemStack extra:overflow.values()) p.getWorld().dropItemNaturally(p.getLocation(),extra);
+            p.sendMessage(msg("Portal Wand выдан для «"+id+"». ЛКМ/ПКМ по блокам — две точки зоны."));
+            return;
+        }
+        if (a[0].equalsIgnoreCase("bind") && a.length==5) {
+            if (!(s instanceof Player p)) { s.sendMessage(msg("Команда доступна в игре.")); return; }
+            String id=portalSelection.get(p.getUniqueId());
+            Location first=portalPos1.get(p.getUniqueId()),second=portalPos2.get(p.getUniqueId());
+            if (id==null || first==null || second==null) { p.sendMessage(msg("Сначала выполни /tmportal wand <шахта> и выдели обе точки.")); return; }
+            if (first.getWorld()==null || second.getWorld()==null || !first.getWorld().equals(second.getWorld())) {
+                p.sendMessage(msg("Обе точки зоны портала должны быть в одном мире.")); return;
+            }
+            World destination=Bukkit.getWorld(a[1]);
+            if(destination==null) { p.sendMessage(msg("Мир назначения не загружен.")); return; }
+            try {
+                double x=Double.parseDouble(a[2]),y=Double.parseDouble(a[3]),z=Double.parseDouble(a[4]);
+                if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z)) throw new NumberFormatException();
+                String base="portals."+id;
+                int minX=Math.min(first.getBlockX(),second.getBlockX()),maxX=Math.max(first.getBlockX(),second.getBlockX());
+                int minY=Math.min(first.getBlockY(),second.getBlockY()),maxY=Math.max(first.getBlockY(),second.getBlockY());
+                int minZ=Math.min(first.getBlockZ(),second.getBlockZ()),maxZ=Math.max(first.getBlockZ(),second.getBlockZ());
+                double backX=(minX+maxX)/2.0+0.5,backY=minY+1.0,backZ=(minZ+maxZ)/2.0+0.5;
+                getConfig().set(base+".source-world",first.getWorld().getName());
+                getConfig().set(base+".source-min-x",minX); getConfig().set(base+".source-max-x",maxX);
+                getConfig().set(base+".source-min-y",minY); getConfig().set(base+".source-max-y",maxY);
+                getConfig().set(base+".source-min-z",minZ); getConfig().set(base+".source-max-z",maxZ);
+                getConfig().set(base+".target-world",destination.getName());
+                getConfig().set(base+".target-x",x); getConfig().set(base+".target-y",y); getConfig().set(base+".target-z",z);
+                getConfig().set(base+".requires-pass",id);
+                String back="portals."+id+"_return";
+                getConfig().set(back+".source-world",destination.getName());
+                getConfig().set(back+".source-min-x",Math.floor(x)-1); getConfig().set(back+".source-max-x",Math.floor(x)+1);
+                getConfig().set(back+".source-min-y",Math.floor(y)-1); getConfig().set(back+".source-max-y",Math.floor(y)+3);
+                getConfig().set(back+".source-min-z",Math.floor(z)-1); getConfig().set(back+".source-max-z",Math.floor(z)+1);
+                getConfig().set(back+".target-world",first.getWorld().getName());
+                getConfig().set(back+".target-x",backX); getConfig().set(back+".target-y",backY); getConfig().set(back+".target-z",backZ);
+                getConfig().set(back+".requires-pass",id);
+                saveConfig();
+                portalPos1.remove(p.getUniqueId()); portalPos2.remove(p.getUniqueId()); portalSelection.remove(p.getUniqueId());
+                p.sendMessage(msg("Портал «"+id+"» и обратный «"+id+"_return» сохранены. Проходка проверяется в обоих направлениях."));
+            } catch(NumberFormatException ex) { p.sendMessage(msg("Координаты назначения должны быть конечными числами.")); }
+            return;
+        }
+        if (a[0].equalsIgnoreCase("set") && a.length==6) {
+            if (!(s instanceof Player p)) { s.sendMessage(msg("Команда доступна в игре.")); return; }
+            World destination=Bukkit.getWorld(a[2]);
+            if(destination==null) { s.sendMessage(msg("Мир назначения не загружен.")); return; }
+            try {
+                String id=a[1].toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]","");
+                if(id.isBlank()) throw new IllegalArgumentException();
+                double x=Double.parseDouble(a[3]),y=Double.parseDouble(a[4]),z=Double.parseDouble(a[5]);
+                if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z)) throw new NumberFormatException();
+                Location src=p.getLocation(); String base="portals."+id;
+                getConfig().set(base+".source-world",src.getWorld().getName());
+                getConfig().set(base+".source-x",src.getX()); getConfig().set(base+".source-y",src.getY()); getConfig().set(base+".source-z",src.getZ());
+                getConfig().set(base+".target-world",destination.getName());
+                getConfig().set(base+".target-x",x); getConfig().set(base+".target-y",y); getConfig().set(base+".target-z",z);
+                getConfig().set(base+".radius",1.8); getConfig().set(base+".requires-pass",id); saveConfig();
+                s.sendMessage(msg("Точечный портал «"+id+"» сохранён с проверкой проходки."));
+            } catch(Exception ex) { s.sendMessage(msg("Неверные координаты или ID портала.")); }
+            return;
+        }
+        if (a[0].equalsIgnoreCase("delete") && a.length==2) {
+            getConfig().set("portals."+a[1],null);
+            getConfig().set("portals."+a[1]+"_return",null);
+            saveConfig(); s.sendMessage(msg("Портал и обратный выход удалены.")); return;
+        }
+        if (a[0].equalsIgnoreCase("list")) {
+            ConfigurationSection sec=getConfig().getConfigurationSection("portals");
+            if(sec==null || sec.getKeys(false).isEmpty()) { s.sendMessage(msg("Порталов пока нет.")); return; }
+            for(String id:sec.getKeys(false)) s.sendMessage("§e"+id+" §7→ "+getConfig().getString("portals."+id+".target-world"));
+            return;
+        }
+        s.sendMessage(msg("Использование: /tmportal wand <шахта> | bind <мир> <x> <y> <z> | set|delete|list"));
     }
 
     @EventHandler public void onPortalMove(PlayerMoveEvent e) {
-        Player p = e.getPlayer(); if (!logged(p)) return;
-        if (e.getTo() == null || (e.getFrom().getBlockX() == e.getTo().getBlockX() && e.getFrom().getBlockY() == e.getTo().getBlockY() && e.getFrom().getBlockZ() == e.getTo().getBlockZ())) return;
-        if (portalCooldown.getOrDefault(p.getUniqueId(), 0L) > System.currentTimeMillis()) return;
-        ConfigurationSection sec = getConfig().getConfigurationSection("portals"); if (sec == null) return;
-        Location at = e.getTo();
-        for (String id : sec.getKeys(false)) {
-            String base = "portals." + id; String sourceWorld = getConfig().getString(base + ".source-world", "");
-            if (!at.getWorld().getName().equals(sourceWorld)) continue;
-            double x = getConfig().getDouble(base + ".source-x"), y = getConfig().getDouble(base + ".source-y"), z = getConfig().getDouble(base + ".source-z");
-            double r = getConfig().getDouble(base + ".radius", 1.8);
-            if (Math.abs(at.getX() - x) <= r && Math.abs(at.getY() - y) <= 3 && Math.abs(at.getZ() - z) <= r) {
-                World world = Bukkit.getWorld(getConfig().getString(base + ".target-world", "")); if (world == null) { p.sendMessage(msg("Мир портала временно недоступен.")); return; }
-                Location dest = new Location(world, getConfig().getDouble(base + ".target-x"), getConfig().getDouble(base + ".target-y"), getConfig().getDouble(base + ".target-z"));
-                portalCooldown.put(p.getUniqueId(), System.currentTimeMillis() + 2500L); p.teleport(dest); p.sendMessage(msg("Перемещение через портал: §e" + id)); return;
+        Player p=e.getPlayer();
+        if(!logged(p) || e.getTo()==null) return;
+        if(e.getFrom().getBlockX()==e.getTo().getBlockX() && e.getFrom().getBlockY()==e.getTo().getBlockY()
+            && e.getFrom().getBlockZ()==e.getTo().getBlockZ()) return;
+        if(portalCooldown.getOrDefault(p.getUniqueId(),0L)>System.currentTimeMillis()) return;
+        ConfigurationSection sec=getConfig().getConfigurationSection("portals");
+        if(sec==null) return;
+        Location at=e.getTo();
+        for(String id:sec.getKeys(false)) {
+            String base="portals."+id;
+            if(!at.getWorld().getName().equals(getConfig().getString(base+".source-world",""))) continue;
+            boolean inside;
+            if(getConfig().contains(base+".source-min-x")) {
+                inside=at.getBlockX()>=getConfig().getInt(base+".source-min-x")
+                    && at.getBlockX()<=getConfig().getInt(base+".source-max-x")
+                    && at.getBlockY()>=getConfig().getInt(base+".source-min-y")
+                    && at.getBlockY()<=getConfig().getInt(base+".source-max-y")
+                    && at.getBlockZ()>=getConfig().getInt(base+".source-min-z")
+                    && at.getBlockZ()<=getConfig().getInt(base+".source-max-z");
+            } else {
+                double x=getConfig().getDouble(base+".source-x"),y=getConfig().getDouble(base+".source-y"),z=getConfig().getDouble(base+".source-z");
+                double radius=getConfig().getDouble(base+".radius",1.8);
+                inside=Math.abs(at.getX()-x)<=radius && Math.abs(at.getY()-y)<=3 && Math.abs(at.getZ()-z)<=radius;
             }
+            if(!inside) continue;
+            String required=getConfig().getString(base+".requires-pass",id);
+            if(gameService==null || !gameService.canUsePortal(p,required)) {
+                portalCooldown.put(p.getUniqueId(),System.currentTimeMillis()+1500L);
+                p.sendMessage(msg("Для этой шахты нужна соответствующая проходка."));
+                return;
+            }
+            World destination=Bukkit.getWorld(getConfig().getString(base+".target-world",""));
+            if(destination==null) { p.sendMessage(msg("Мир портала временно недоступен.")); return; }
+            Location dest=new Location(destination,getConfig().getDouble(base+".target-x"),
+                getConfig().getDouble(base+".target-y"),getConfig().getDouble(base+".target-z"));
+            portalCooldown.put(p.getUniqueId(),System.currentTimeMillis()+2500L);
+            p.teleport(dest); p.sendMessage(msg("Перемещение через портал: §e"+id)); return;
         }
     }
 
 
-    private void handleImportCommand(CommandSender sender, String[] args) {
-        if (!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
-        if (args.length != 5) { sender.sendMessage(msg("Использование: /tmimport <файл.schem> <мир> <x> <y> <z>")); return; }
-        String fileName = new File(args[0]).getName();
-        if (!fileName.toLowerCase(Locale.ROOT).endsWith(".schem")) { sender.sendMessage(msg("Разрешены только файлы .schem из plugins/TerraMineCore/schematics.")); return; }
-        World world = Bukkit.getWorld(args[1]);
-        if (world == null) { sender.sendMessage(msg("Мир не загружен: " + args[1])); return; }
-        try {
-            int x = Integer.parseInt(args[2]), y = Integer.parseInt(args[3]), z = Integer.parseInt(args[4]);
-            File folder = new File(getDataFolder(), "schematics"); folder.mkdirs(); File file = new File(folder, fileName);
-            if (!file.isFile()) { sender.sendMessage(msg("Файл не найден: plugins/TerraMineCore/schematics/" + fileName)); return; }
-            ClipboardFormat format = ClipboardFormats.findByFile(file); if (format == null) { sender.sendMessage(msg("WorldEdit не распознал формат схемы.")); return; }
-            Clipboard clipboard;
-            try (ClipboardReader reader = format.getReader(new FileInputStream(file))) { clipboard = reader.read(); }
-            Region fullRegion = clipboard.getRegion();
-            BlockVector3 min = fullRegion.getMinimumPoint();
-            BlockVector3 max = fullRegion.getMaximumPoint();
-            List<Region> pieces = new ArrayList<>();
-            int minChunkX = Math.floorDiv(min.getBlockX(), 16), maxChunkX = Math.floorDiv(max.getBlockX(), 16);
-            int minChunkZ = Math.floorDiv(min.getBlockZ(), 16), maxChunkZ = Math.floorDiv(max.getBlockZ(), 16);
-            for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
-                for (int cx = minChunkX; cx <= maxChunkX; cx++) {
-                    int x1 = Math.max(min.getBlockX(), cx * 16);
-                    int x2 = Math.min(max.getBlockX(), cx * 16 + 15);
-                    int z1 = Math.max(min.getBlockZ(), cz * 16);
-                    int z2 = Math.min(max.getBlockZ(), cz * 16 + 15);
-                    pieces.add(new CuboidRegion(BlockVector3.at(x1, min.getBlockY(), z1), BlockVector3.at(x2, max.getBlockY(), z2)));
-                }
-            }
-            sender.sendMessage(msg("Схема прочитана: " + clipboard.getDimensions().getX() + "×" + clipboard.getDimensions().getY() + "×" + clipboard.getDimensions().getZ() + ". Разбиваю вставку на " + pieces.size() + " чанковых участков, чтобы не блокировать сервер."));
-            EditSession edit = WorldEdit.getInstance().newEditSessionBuilder().world(BukkitAdapter.adapt(world)).maxBlocks(-1).build();
-            edit.setFastMode(true);
-            edit.setSideEffectApplier(SideEffectSet.none());
-            final int[] cursor = {0};
-            final int[] affected = {0};
-            final int[] lastProgress = {0};
-            Bukkit.getScheduler().runTaskTimer(this, task -> {
-                try {
-                    int batch = 1;
-                    for (int n = 0; n < batch && cursor[0] < pieces.size(); n++) {
-                        Region part = pieces.get(cursor[0]++);
-                        ForwardExtentCopy copy = new ForwardExtentCopy(clipboard, part, clipboard.getOrigin(), edit, BlockVector3.at(x, y, z));
-                        Operations.complete(copy);
-                        affected[0] += copy.getAffected();
-                    }
-                    int percent = (int) (cursor[0] * 100.0 / pieces.size());
-                    if (percent >= lastProgress[0] + 10) {
-                        lastProgress[0] = percent;
-                        sender.sendMessage(msg("Вставка «" + fileName + ": " + percent + "%"));
-                    }
-                    if (cursor[0] >= pieces.size()) {
-                        task.cancel();
-                        edit.close();
-                        world.save();
-                        if (fileName.equalsIgnoreCase("TerraMine-World-1.0.schem")) {
-                            world.setSpawnLocation(x + 160, y + 32, z + 184);
-                            sender.sendMessage(msg("Точка появления установлена на площади TerraMine."));
-                        }
-                        sender.sendMessage(msg("Схема «" + fileName + "» вставлена в " + world.getName() + ". Затронуто блоков: " + affected[0] + "."));
-                    }
-                } catch (Exception ex) {
-                    task.cancel();
-                    try { edit.close(); } catch (Exception ignored) {}
-                    sender.sendMessage(msg("Ошибка вставки схемы: " + ex.getMessage()));
-                    getLogger().severe("Schematic paste failed: " + ex);
-                }
-            }, 1L, 1L);
-        } catch (NumberFormatException ex) { sender.sendMessage(msg("Координаты должны быть целыми числами.")); }
-        catch (Exception ex) { sender.sendMessage(msg("Не удалось прочитать схему: " + ex.getMessage())); getLogger().severe("Schematic read failed: " + ex); }
-    }
-
-    private void handleGenerateCommand(CommandSender sender, String[] args) {
-        if (!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
-        if (args.length != 2) { sender.sendMessage(msg("Использование: /tmgen <мир> <радиус_в_чанках до 96>")); return; }
-        World world = Bukkit.getWorld(args[0]);
-        if (world == null) { sender.sendMessage(msg("Мир не загружен.")); return; }
-        final int radius;
-        try { radius = Integer.parseInt(args[1]); if (radius < 1 || radius > 96) throw new NumberFormatException(); }
-        catch (NumberFormatException ex) { sender.sendMessage(msg("Радиус должен быть от 1 до 96 чанков.")); return; }
-        List<int[]> coordinates = new ArrayList<>((radius * 2 + 1) * (radius * 2 + 1));
-        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) coordinates.add(new int[]{x, z});
-        sender.sendMessage(msg("Запущена предварительная генерация " + coordinates.size() + " чанков в мире " + world.getName() + ". Это может занять продолжительное время."));
-        final int[] cursor = {0}; final int[] completed = {0}; final int[] failed = {0};
-        Bukkit.getScheduler().runTaskTimer(this, task -> {
-            int batch = 48;
-            for (int n = 0; n < batch && cursor[0] < coordinates.size(); n++) {
-                int[] pos = coordinates.get(cursor[0]++);
-                world.getChunkAtAsync(pos[0], pos[1], true, false).whenComplete((chunk, error) -> {
-                    if (error != null) failed[0]++; else completed[0]++;
-                    if ((completed[0] + failed[0]) % 4096 == 0) getLogger().info("Chunk pregen " + (completed[0] + failed[0]) + "/" + coordinates.size());
-                });
-            }
-            if (cursor[0] >= coordinates.size() && completed[0] + failed[0] >= coordinates.size()) {
-                task.cancel(); world.save(); sender.sendMessage(msg("Генерация завершена. Успешно: " + completed[0] + ", ошибок: " + failed[0] + "."));
-            }
-        }, 1L, 1L);
-    }
-
-    public void recordLostItem(Player player, ItemStack stack, long basePrice) {
-        if (player == null || stack == null || stack.getType().isAir() || stack.getAmount() < 1 || basePrice < 0) return;
-        String owner = player.getUniqueId().toString(); String itemId = UUID.randomUUID().toString();
-        lost.set(owner + ".items." + itemId + ".stack", stack.clone()); lost.set(owner + ".items." + itemId + ".base-price", basePrice); lost.set(owner + ".items." + itemId + ".created", System.currentTimeMillis()); save(lost, lostFile);
-        player.sendMessage(msg("Предмет помещён в /ah, восстановление стоит в 2 раза дороже."));
-    }
-
-    private void handleLostAdmin(CommandSender s, String[] a) {
-        if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return; }
-        if (a.length == 0 || !a[0].equalsIgnoreCase("add") || a.length != 5) { s.sendMessage(msg("Использование: /ahadmin add <игрок> <MATERIAL> <количество> <обычная_цена>")); return; }
-        Player target = Bukkit.getPlayerExact(a[1]); if (target == null) { s.sendMessage(msg("Игрок должен быть онлайн.")); return; }
-        Material material = Material.matchMaterial(a[2]);
-        try {
-            int amount = Integer.parseInt(a[3]); long price = Long.parseLong(a[4]);
-            if (material == null || material.isAir() || amount < 1 || amount > material.getMaxStackSize() || price < 0) throw new IllegalArgumentException();
-            recordLostItem(target, new ItemStack(material, amount), price); s.sendMessage(msg("Предмет добавлен в /ah игрока " + target.getName() + "."));
-        } catch (Exception ex) { s.sendMessage(msg("Проверь материал, количество и цену.")); }
-    }
-
-    private static class MainMenuHolder implements InventoryHolder {
-        @Override public Inventory getInventory() { return null; }
-    }
-    private ItemStack menuCustomItem(Material material, int model, String name, List<String> lore) {
-        ItemStack item = menuItem(material, name, lore);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) { meta.setCustomModelData(model); item.setItemMeta(meta); }
-        return item;
-    }
-    private void openMainMenu(Player p) {
-        if (gameService != null) gameService.openMainMenu(p);
-    }
     @EventHandler public void onMainMenuClick(InventoryClickEvent e) {
         if (!(e.getView().getTopInventory().getHolder() instanceof MainMenuHolder)) return;
         e.setCancelled(true); if (!(e.getWhoClicked() instanceof Player p)) return;
@@ -1060,7 +1073,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         }
         Bukkit.getScheduler().runTaskLater(this, () -> { if (p.isOnline() && !logged(p)) p.kickPlayer("Время на авторизацию истекло. На вход отводится 7 минут."); }, AUTH_TIMEOUT_TICKS);
     }
-    @EventHandler public void onQuit(PlayerQuitEvent e) { authenticated.remove(e.getPlayer().getUniqueId()); god.remove(e.getPlayer().getUniqueId()); voidMode.remove(e.getPlayer().getUniqueId()); pendingAdminInput.remove(e.getPlayer().getUniqueId()); doorPos1.remove(e.getPlayer().getUniqueId()); doorPos2.remove(e.getPlayer().getUniqueId()); e.getPlayer().removeMetadata(VOID_METADATA_KEY, this); portalCooldown.remove(e.getPlayer().getUniqueId()); publishOnlineList(); }
+    @EventHandler public void onQuit(PlayerQuitEvent e) { UUID id=e.getPlayer().getUniqueId(); authenticated.remove(id); god.remove(id); voidMode.remove(id); pendingAdminInput.remove(id); doorPos1.remove(id); doorPos2.remove(id); portalPos1.remove(id); portalPos2.remove(id); portalSelection.remove(id); e.getPlayer().removeMetadata(VOID_METADATA_KEY, this); portalCooldown.remove(id); publishOnlineList(); }
     @EventHandler public void onMove(PlayerMoveEvent e) {
         Player p = e.getPlayer(); if (!users.contains(p.getUniqueId().toString()) || !logged(p)) {
             Location f = e.getFrom(), t = e.getTo(); if (t != null && (f.getBlockX() != t.getBlockX() || f.getBlockZ() != t.getBlockZ() || f.getBlockY() != t.getBlockY())) e.setTo(f);
@@ -1113,7 +1126,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             e.getPlayer().sendMessage(msg("Командные блоки доступны только OP."));
             return;
         }
-        if (inProtectedSpawn(e.getBlock().getLocation())) { e.setCancelled(true); return; }
+        if (inProtectedSpawn(e.getBlock().getLocation()) && !canAdminInteract(e.getPlayer())) { e.setCancelled(true); return; }
         String key = waterBlockKey(e.getBlock().getLocation());
         if (waterBlocks.contains("blocks." + key)) { waterBlocks.set("blocks." + key, null); save(waterBlocks, waterBlocksFile); }
     }
@@ -1186,6 +1199,21 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         Player player = e.getPlayer();
         if (!logged(player)) { e.setCancelled(true); return; }
         if (e.getHand() == EquipmentSlot.OFF_HAND) return;
+        if (isPortalWand(e.getItem()) && e.getClickedBlock()!=null) {
+            if(!player.isOp()) { e.setCancelled(true); player.sendMessage(msg("Portal Wand доступен только OP.")); return; }
+            if(e.getAction()==Action.LEFT_CLICK_BLOCK) {
+                portalPos1.put(player.getUniqueId(),e.getClickedBlock().getLocation().clone());
+                e.setCancelled(true);
+                player.sendMessage(msg("Первая точка портала: "+e.getClickedBlock().getX()+", "+e.getClickedBlock().getY()+", "+e.getClickedBlock().getZ()));
+                return;
+            }
+            if(e.getAction()==Action.RIGHT_CLICK_BLOCK) {
+                portalPos2.put(player.getUniqueId(),e.getClickedBlock().getLocation().clone());
+                e.setCancelled(true);
+                player.sendMessage(msg("Вторая точка портала: "+e.getClickedBlock().getX()+", "+e.getClickedBlock().getY()+", "+e.getClickedBlock().getZ()+". Выполни /tmportal bind <мир> <x> <y> <z>."));
+                return;
+            }
+        }
 
         // Preserve the water block for moss decorations: vanilla moss blocks are not
         // waterloggable, so render them as persistent, non-colliding BlockDisplay entities.
