@@ -15,9 +15,8 @@ TERRAMINE V2 R8 — БЕЗОПАСНОЕ ОБНОВЛЕНИЕ ПЛАГИНА
 - Рыбалка при полном складе пытается выдать улов в инвентарь; если оба хранилища заполнены, разрешённая исходная item entity остаётся рядом.
 
 КОНТРОЛЬНЫЕ СУММЫ
-JAR SHA-256:
-f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111
-Контрольная сумма также указана в SHA256SUMS.txt.
+JAR SHA-256: не фиксируется в тексте заметок, поскольку каждый CI-артефакт может иметь новый ZIP/JAR timestamp.
+Проверяй точное значение для JAR, лежащего в этом архиве, в BUILD_VERIFICATION_R8.txt и SHA256SUMS.txt.
 
 RESOURCE PACK SHA-1 (для server.properties):
 86dd6a41bf44c97c7fee613b1c9963d07b8bb38a
@@ -26,7 +25,7 @@ RESOURCE PACK SHA-256:
 1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7
 
 ПРОВЕРКА СБОРКИ
-GitHub Actions run: 50786409716 — SUCCESS (latest documentation/package verification rebuild)
+Проверяй точный номер CI-сборки и commit в BUILD_VERIFICATION_R8.txt внутри этого архива.
 - 14 тестов AhPricing, включая слияние 64 единичных блоков в один стек.
 - 4 теста AhPurchaseRecovery для разбора PREPARED-покупки по сохранённому балансу.
 - 5 тестов BurGeometry.
