@@ -1002,7 +1002,7 @@ public final class TerraMineGameService implements Listener {
             List<String> lore=new ArrayList<>();
             lore.add("§7Уровень: §e"+lv+"/"+UPGRADE_MAX[i]);
             lore.add("§7Следующая цена: "+(cost>0?"§e"+fmt(cost)+" TM":"§cне утверждена"));
-            lore.addAll(upgradeDescription(key,lv));
+            lore.addAll(upgradeDescription(p,key,lv));
             boolean effectConfigured=!(key.equals("bur") || key.equals("power") || key.equals("miner_luck"))
                 || (key.equals("miner_luck") && cfg.getDouble("upgrades.miner-luck-chance."+(lv+1),0.0)>0.0);
             if (lv>=UPGRADE_MAX[i]) lore.add("§aМаксимальный уровень");
@@ -1016,7 +1016,7 @@ public final class TerraMineGameService implements Listener {
         p.openInventory(inv);
     }
 
-    private List<String> upgradeDescription(String key,int lv) {
+    private List<String> upgradeDescription(Player p,String key,int lv) {
         return switch(key) {
             case "magnet" -> List.of("§7I–III: радиус 2 / 4 / 6","§7IV: автосбор сразу в склад",
                 "§8Требования уровней: 50 / 200 / 600 / 1200");
