@@ -1212,7 +1212,7 @@ public final class TerraMineGameService implements Listener {
             "§8Стоимость не утверждена — покупка закрыта до настройки цен."
         )));
         int[] slots={10,12,14,16,19,21,23,25};
-        Material[] icons={Material.CHAIN,Material.PISTON,Material.NETHER_STAR,
+        Material[] icons={Material.IRON_NUGGET,Material.PISTON,Material.NETHER_STAR,
             Material.EXPERIENCE_BOTTLE,Material.EMERALD,Material.SPYGLASS,
             Material.SUGAR,Material.CLOCK};
         String[] roman={"0","I","II","III","IV","V","VI","VII"};
