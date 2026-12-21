@@ -45,6 +45,7 @@ final class MenuItemModels {
             case END_PORTAL_FRAME -> 20261265;
             case BEDROCK -> title.contains("???")?20261268:0;
             case GOLDEN_HELMET -> 20261269;
+            case PISTON -> title.contains("бур")?20261270:0;
             default -> 0;
         };
     }
