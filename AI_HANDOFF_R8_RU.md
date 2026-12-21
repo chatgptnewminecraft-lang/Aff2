@@ -66,3 +66,13 @@ D.Mine source already has resource-pack upload/apply/status routes, HTTPS valida
 - Still incomplete: /ah FunTime-style auction and overflow routing when inventory is full; quest/reward implementation; fully configured economy prices; custom upgrade effects (BUR, absolute power, miner luck), D.Mine UI preview/site start-stop/payment-site integration, donation confirmation, real portal coordinates, spawn attractions, IP setup, runtime anti-dupe testing, and final install ZIP with screenshots/PDF/TXT.
 - Do not claim runtime tested: only GitHub Actions compilation and local ZIP structure/CRC/model checks have been done. No Paper 1.20.1 server was launched in this session.
 - Continue only on terramine-v2-r8-development. Never edit main. Do not deploy to the user's live server without backup and explicit approval.
+
+## D.Mine website preview work — 21.12.2026
+- Fixed TerraMine Network page references to actual CSS/JS/favicon assets and added a dedicated responsive `network.css`.
+- Added `websites/terramine-network/` preview payload and `websites/terramine-store/` TerraMine Support payload. D.Mine website manager discovers these folders via `WEBSITES_ROOT`.
+- Network and Support preview HTML now reference local relative files that exist in their site folder. Support page now loads app.min.js, not D.Mine dashboard app.js.
+- D.Mine `loadWebsites()` automatically loads selected preview in iframe. Preview column widened.
+- Added D.Mine local website enable/disable: `/api/sites/toggle`, `/site-live/<slug>/`, button `toggleWebsiteSite`. Disabled local sites return 404. This only toggles D.Mine's local route; it does NOT disable a remote Netlify deployment and no public tunnel for `/site-live/` has been configured.
+- CI `Check D.Mine and TerraMine websites` run 50774162826 passed on commit 54c018f26c90aee8c296100fa2ca7dddb5399261. It checks Python syntax, app.js/app.min.js syntax, and required files for both website preview folders.
+- The site config still has empty resourcePackUrl and paymentEnabled=false. Do not claim pack download or real checkout works on the website. Payment provider, automatic rank grants, public hosting/tunnel, and visual test in the owner's Windows browser remain outstanding.
+- The previous CI failure 50774005981 was caused by a malformed heredoc terminator in the workflow; it was fixed and the later run 50774162826 passed. Don't revert that newline.
