@@ -1520,7 +1520,10 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             } catch(IOException ex) {
                 lost=YamlConfiguration.loadConfiguration(lostFile);
                 getLogger().severe("Could not prepare /ah purchase "+txid+": "+ex.getMessage());
-                p.sendMessage(msg("Не удалось записать покупку. TM не списаны, лот сохранён."));
+                // If PREPARED did reach disk, current balance is still balance-before;
+                // reconciliation clears only that unpaid journal entry.
+                reconcileAhPurchases(p);
+                p.sendMessage(msg("Не удалось записать покупку. TM не списаны; исходный лот сохранён."));
                 return;
             }
 
@@ -1533,10 +1536,13 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 balances=YamlConfiguration.loadConfiguration(balancesFile);
                 lost=YamlConfiguration.loadConfiguration(lostFile);
                 getLogger().warning("TM debit reported an I/O error for /ah transaction "+txid+"; reconciling persisted balance and journal: "+ex.getMessage());
+                long durableBalance=getTMBalance(playerId);
                 reconcileAhPurchases(p);
                 String state=lost.getString(txBase+".status","");
                 if("DELIVERED".equalsIgnoreCase(state)) {
                     p.sendMessage(msg("Лот выкуплен и доставлен после проверки записи TM."));
+                } else if(durableBalance==balance) {
+                    p.sendMessage(msg("Списание TM не состоялось. Лот сохранён, повтори выкуп позже."));
                 } else {
                     p.sendMessage(msg("Покупка ожидает сверки сохранённого баланса. Не нажимай выкуп повторно."));
                 }
@@ -1544,8 +1550,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             }
 
             // The durable PREPARED record contains the exact item and both balances.
-            // If this write fails, balance is rolled back; a remaining PREPARED record
-            // is reconciled on the next login before another purchase can begin.
+            // On a PAID-write error, both files are reloaded and recovery decides
+            // from the durable balance/status whether to deliver or retain the lot.
             lost.set(itemPath,null);
             lost.set(txBase+".status","PAID");
             try {
@@ -1556,10 +1562,13 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 balances=YamlConfiguration.loadConfiguration(balancesFile);
                 lost=YamlConfiguration.loadConfiguration(lostFile);
                 getLogger().warning("PAID journal write reported an I/O error for /ah transaction "+txid+"; reconciling durable state: "+ex.getMessage());
+                long durableBalance=getTMBalance(playerId);
                 reconcileAhPurchases(p);
                 String state=lost.getString(txBase+".status","");
                 if("DELIVERED".equalsIgnoreCase(state)) {
                     p.sendMessage(msg("Лот выкуплен и доставлен после проверки журнала."));
+                } else if(durableBalance==balance) {
+                    p.sendMessage(msg("Списание не найдено в сохранённом балансе. Лот остаётся в списке."));
                 } else {
                     p.sendMessage(msg("Покупка сохранена в журнале восстановления. Не нажимай выкуп повторно."));
                 }
