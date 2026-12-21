@@ -10,8 +10,8 @@
 <meta property="og:description" content="Шахты, приключения и развитие в мире TerraMine.">
 <meta name="color-scheme" content="dark light">
 <title>TerraMine Network — официальный сайт сервера</title>
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/styles.min.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="topline"><span class="dot"></span> TERRAMINE NETWORK <span class="topline-sep">/</span> ИГРОВОЙ МИР 1.20.1</div>
@@ -39,18 +39,18 @@
 <section class="section resource-section" id="resource-pack">
   <div class="section-head"><div><div class="eyebrow">DOWNLOAD / MINECRAFT 1.20.1</div><h2>Ресурс-пак<br><em>TerraMine Medieval Gold + Admin UI.</em></h2></div><p>Официальный визуальный набор сервера. Скачай актуальный архив V3 вручную. Автоматическая доставка ресурс-пака через Minecraft подключается отдельно после проверки внешнего HTTPS.</p></div>
   <div class="resource-panel">
-    <div class="resource-mark"><span>TM</span><small>V3 / 1.20.1</small></div>
+    <div class="resource-mark"><span>TM</span><small>R8 / 1.20.1</small></div>
     <div class="resource-copy">
-      <div class="resource-label">TERRAMINE RESOURCE PACK · V3</div>
+      <div class="resource-label">TERRAMINE RESOURCE PACK · R8</div>
       <h3>Medieval Gold</h3>
       <p>Текстуры и оформление TerraMine для Minecraft Java 1.20.1. Архив выдаётся напрямую, без сторонних страниц предпросмотра.</p>
       <div class="resource-meta"><span>ZIP · 6.3 MiB</span><span>SHA-1 проверка</span><span>Java 1.20.1</span></div>
       <!-- RESOURCE_PACK_BUTTON_START -->
-      <a class="button primary resource-download" href="downloads/TerraMine-ResourcePack.zip" download>Скачать ресурс-пак V3</a>
+      <a class="button primary resource-download" id="resourcePackDownload" href="#" aria-disabled="true">Ресурс-пак подключается через D.Mine</a>
       <!-- RESOURCE_PACK_BUTTON_END -->
-      <p class="small-note">Проверенный архив V3 для Minecraft Java 1.20.1. SHA-1: 2d7820ebbb62c630ebc220b42764e5fdc7e6a139. Скачивай только с официальной страницы TerraMine Network.</p>
+      <p class="small-note">Сборка R8 для Minecraft Java 1.20.1. SHA-1: bcd38536af5c1559d6858cb564ccb88e5c227b34. Ссылка станет активной после настройки ресурспак-хоста D.Mine.</p>
     </div>
-    <div class="resource-hash"><b>КОНТРОЛЬНАЯ СУММА SHA-1</b><code>2d7820ebbb62c630ebc220b42764e5fdc7e6a139</code><small>Сумма должна совпадать с опубликованным архивом.</small></div>
+    <div class="resource-hash"><b>КОНТРОЛЬНАЯ СУММА SHA-1</b><code>bcd38536af5c1559d6858cb564ccb88e5c227b34</code><small>Сумма должна совпадать с опубликованным архивом R8.</small></div>
   </div>
   <div class="resource-steps"><article><b>01 / Скачай</b><p>Нажми кнопку и сохрани ZIP. Не распаковывай его, если устанавливаешь пак вручную через папку resourcepacks.</p></article><article><b>02 / Подключись</b><p>На сервере Minecraft предложит принять ресурс-пак автоматически после настройки публичного HTTPS-адреса.</p></article><article><b>03 / Проверь</b><p>При проблемах перезапусти клиент и сообщи администрации версию игры и текст ошибки.</p></article></div>
 </section>
@@ -141,6 +141,24 @@
 <section class="final-cta"><div class="eyebrow">TERRAMINE / ПУТЬ НАЧИНАЕТСЯ ЗДЕСЬ</div><h2>Играй честно.<br><em>Расти своим темпом.</em></h2><p>Изучи бонусы и правила до покупки. Все условия должны быть понятны заранее.</p><a class="button primary" href="#ranks">Вернуться к сравнению <span>↑</span></a></section>
 </main>
 <footer><a class="brand footer-brand" href="#home"><span class="brand-mark">T</span><span><b>TERRAMINE</b><small>TERRAMINE NETWORK</small></span></a><div class="footer-links"><a href="#resource-pack">Ресурс-пак</a><a href="#rules">Правила</a><a href="#terms">Условия покупок</a><a href="#privacy">Приватность</a><a href="#faq">FAQ</a></div><div class="footer-copy"><a href="mailto:halibelrigel@gmail.com">Поддержка: halibelrigel@gmail.com</a><br>© 2026 TerraMine Network. Неофициальный игровой проект Minecraft.<br>Minecraft — товарный знак Mojang Studios. Проект не связан с Mojang или Microsoft.</div></footer>
-<script src="assets/app.min.js" defer></script>
+<script src="site-config.js"></script>
+<script>
+  (() => {
+    const config = window.TERRAMINE_SITE || {};
+    const link = document.getElementById('resourcePackDownload');
+    if (!link) return;
+    const url = String(config.resourcePackUrl || '').trim();
+    if (url && /^https?:\\/\\//i.test(url)) {
+      link.href = url;
+      link.removeAttribute('aria-disabled');
+      link.textContent = 'Скачать ресурспак R8';
+    } else {
+      link.removeAttribute('href');
+      link.setAttribute('aria-disabled', 'true');
+      link.textContent = 'Ресурспак будет доступен после настройки D.Mine';
+    }
+  })();
+</script>
+<script src="app.min.js" defer></script>
 </body>
 </html>
