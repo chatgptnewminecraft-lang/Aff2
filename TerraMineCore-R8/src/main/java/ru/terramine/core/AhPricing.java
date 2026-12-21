@@ -1,8 +1,12 @@
 package ru.terramine.core;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
 /**
- * Pure price calculation for TerraMine's private /ah buyback.
- * The base price is per one item; every unit is bought back for 2x.
+ * Price calculation for TerraMine's private /ah buyback.
+ * First item costs 2x base. Each further item increases by a configured
+ * percentage of the base price, so bulk stacks cost more than a linear 2x.
  */
 final class AhPricing {
     private AhPricing() {}
@@ -17,11 +21,29 @@ final class AhPricing {
     }
 
     static long totalPrice(long basePrice, int amount) {
-        if (amount <= 0) return -1L;
-        long perUnit = unitPrice(basePrice);
-        if (perUnit <= 0L) return -1L;
+        return totalPrice(basePrice,amount,1.0);
+    }
+
+    /**
+     * premiumPercentPerExtraItem is the percentage of basePrice added to
+     * each successive unit: 1 item=2.00x, 2nd=2.01x, 3rd=2.02x, etc.
+     * Total is rounded up to a whole TM coin.
+     */
+    static long totalPrice(long basePrice, int amount, double premiumPercentPerExtraItem) {
+        if (basePrice <= 0L || amount <= 0 || !Double.isFinite(premiumPercentPerExtraItem)
+            || premiumPercentPerExtraItem < 0.0 || premiumPercentPerExtraItem > 1000.0) return -1L;
+
         try {
-            return Math.multiplyExact(perUnit, (long) amount);
+            BigDecimal base=BigDecimal.valueOf(basePrice);
+            BigDecimal quantity=BigDecimal.valueOf(amount);
+            BigDecimal linear=base.multiply(quantity).multiply(BigDecimal.valueOf(2L));
+            BigDecimal extraIndexSum=quantity.multiply(BigDecimal.valueOf(amount-1L));
+            BigDecimal surcharge=base.multiply(extraIndexSum)
+                .multiply(BigDecimal.valueOf(premiumPercentPerExtraItem))
+                .divide(BigDecimal.valueOf(200L),0,RoundingMode.CEILING);
+            BigDecimal total=linear.add(surcharge);
+            if(total.signum()<=0 || total.compareTo(BigDecimal.valueOf(Long.MAX_VALUE))>0) return -1L;
+            return total.longValueExact();
         } catch (ArithmeticException ex) {
             return -1L;
         }
