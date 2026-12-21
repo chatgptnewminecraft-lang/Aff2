@@ -46,8 +46,8 @@ html[data-theme="light"]{--text:#1b2632;--muted:#738192;--line:rgba(18,34,50,.12
 
 
 /* TerraMine static website manager */
-.website-manager-grid { align-items: start; }
-.website-preview-card { min-width: 0; }
+.website-manager-grid { align-items: start; grid-template-columns: minmax(320px, .78fr) minmax(0, 1.22fr); }
+.website-preview-card { min-width: 0; position: sticky; top: 18px; }
 #websitePreview {
   display: block; width: 100%; min-height: 680px; border: 1px solid var(--border, rgba(255,255,255,.1));
   border-radius: 14px; background: #0b1017;
