@@ -36,16 +36,19 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
-          import re, json
-          root = Path("websites/terramine-network")
-          required = ["index.html", "styles.css", "app.min.js", "favicon.svg", "site-config.js", "site.json"]
-          missing = [name for name in required if not (root / name).is_file()]
-          if missing:
-              raise SystemExit("Missing website preview files: " + ", ".join(missing))
-          html = (root / "index.html").read_text(encoding="utf-8")
-          for asset in ["styles.css", "app.min.js", "favicon.svg", "site-config.js"]:
-              if asset not in html:
-                  raise SystemExit("Website index does not reference " + asset)
-          json.loads((root / "site.json").read_text(encoding="utf-8"))
-          print("D.Mine preview payload OK:", len(required), "files")
-          PY
+          import json
+          sites = {
+              "terramine-network": ["index.html", "styles.css", "app.min.js", "favicon.svg", "site-config.js", "site.json"],
+              "terramine-store": ["index.html", "styles.css", "app.min.js", "terra-mark.svg", "site-config.js", "site.json"],
+          }
+          for slug, required in sites.items():
+              root = Path("websites") / slug
+              missing = [name for name in required if not (root / name).is_file()]
+              if missing:
+                  raise SystemExit(f"{slug}: missing preview files: " + ", ".join(missing))
+              html = (root / "index.html").read_text(encoding="utf-8")
+              for asset in required[1:-1]:
+                  if asset not in html:
+                      raise SystemExit(f"{slug}: index.html does not reference {asset}")
+              json.loads((root / "site.json").read_text(encoding="utf-8"))
+              print(f"{slug}: preview payload OK ({len(required)} files)")          PY
