@@ -1,0 +1,15 @@
+# TerraMineCore 0.5.2-R5 — Paper 1.20.1
+language: ru
+map-world: world
+resource-pack:
+  enabled: false
+  url: ""
+  sha1: ""
+  required: true
+  prompt: "Для игры на TerraMine необходимо принять ресурспак."
+  site-url: ""
+spawn-protection:
+  enabled: true
+  world: world
+  radius: 48
+  admin-interact-enabled: true

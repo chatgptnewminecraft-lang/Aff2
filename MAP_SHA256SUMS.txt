@@ -1,0 +1,5 @@
+Network world file SHA-256 (map extracted from TerraMine Network + 7 шахт, Minecraft 1.20.1):
+9162cf6cf64de4bc2945f64b3d90e282c1c69c3e7f7fc89f4ba707dcc795a5df  level.dat
+9162cf6cf64de4bc2945f64b3d90e282c1c69c3e7f7fc89f4ba707dcc795a5df  level.dat_old
+b12b08703e9c649cea2ef518bc8a608c79a20b046d010ab5f2e9935343873c70  icon.png
+13281050319106b80d5af0d13a38571d47e1b73f70aa7b654c941c7bcbf51326  region/r.0.0.mca

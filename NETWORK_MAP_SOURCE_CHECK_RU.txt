@@ -1,0 +1,26 @@
+TerraMine Network + 7 шахт — проверка сборки
+Minecraft Java 1.20.1 / DataVersion 3465
+
+World folder: TerraMine Network + 7 шахт (1.20.1)
+Dimensions: 325 x 143 x 185
+Non-air blocks: 529,234 (recounted in generated chunk NBT: 529,234)
+Palette block states: 426
+Region: r.0.0.mca; chunk records: 252
+ZIP CRC: OK
+Spawn: 162,135,122
+Spawn support: gold_block at 162,134,122
+Headroom: air at 162,135,122 and 162,136,122
+
+Sources:
+- Network spawn + hub: VoidHub schematic, 131x87x125, 372,921 blocks.
+- Earth: 21x11x27, 2,482 blocks.
+- Stone: 27x31x35, 9,973 blocks.
+- Depths: 41x35x41, 27,086 blocks.
+- Forest Lumber: 41x37x41, 24,055 blocks.
+- Wool Paradise: 49x37x49, 31,891 blocks.
+- Hoe: 49x37x49, 30,648 blocks.
+- Fishing: 49x37x49, 30,178 blocks.
+
+All intended source blocks were placed; overlap check reported no conflicting block positions.
+Original Moxel source maps and Moxel accounts were not modified.
+Minecraft client was not launched in this environment; the world files, region NBT, spawn support/headroom and ZIP CRC were programmatically verified.

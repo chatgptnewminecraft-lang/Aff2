@@ -1,0 +1,59 @@
+# Mine break zones. Decorative upper structures (Y 98+) stay protected.
+# TerraMineCore validates block type, mine tool, access and warehouse capacity.
+zones:
+  mine_earth:
+    world: world
+    min-x: 0
+    max-x: 20
+    min-y: 0
+    max-y: 97
+    min-z: 22
+    max-z: 48
+  mine_stone:
+    world: world
+    min-x: 29
+    max-x: 55
+    min-y: 0
+    max-y: 97
+    min-z: 13
+    max-z: 47
+  mine_depths:
+    world: world
+    min-x: 64
+    max-x: 104
+    min-y: 0
+    max-y: 97
+    min-z: 7
+    max-z: 47
+  mine_logging:
+    world: world
+    min-x: 113
+    max-x: 153
+    min-y: 0
+    max-y: 97
+    min-z: 8
+    max-z: 48
+  mine_wool:
+    world: world
+    min-x: 162
+    max-x: 210
+    min-y: 0
+    max-y: 97
+    min-z: 0
+    max-z: 48
+  mine_hoe:
+    world: world
+    min-x: 219
+    max-x: 267
+    min-y: 0
+    max-y: 97
+    min-z: 0
+    max-z: 48
+  mine_fishing:
+    world: world
+    min-x: 276
+    max-x: 324
+    min-y: 0
+    max-y: 97
+    min-z: 0
+    max-z: 48
