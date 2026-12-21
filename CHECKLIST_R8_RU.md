@@ -122,12 +122,13 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [ ] Это пока личный buyback/overflow, не полноценный публичный FunTime-аукцион с объявлениями других игроков, сроками и ставками.
 - [ ] Runtime-тест на Paper и crash-recovery тест ещё не выполнялись; цены продажи должны быть настроены до включения overflow-покупок.
 
-## Последний проверенный пакет R8 (run 50774942274)
-- Plugin JAR SHA-256: `ae538ebd9f011b87b3cd56a74facde539ddd3a96f299fbebcf16a5e710c7f810`.
-- Resource pack SHA-1 (server.properties): `3025740c3949354be5996a238fa2e71af5c818de`.
-- Resource pack SHA-256: `ff59e87d8184717b87425cf4e8d376d1de461205cdc04f548240fd4b2b3ad90a`.
+## Последний проверенный пакет R8 (run 50775294782)
+- Plugin JAR SHA-256: `b7140b8255bdee5435731efa50a8af939570094041b023b87c32ad0941f9a8b7`.
+- Resource pack SHA-1 (server.properties): `745e522948577c0c44fc4e3e97b6e9621d90c23f`.
+- Resource pack SHA-256: `d5b9c8c84a744e1b5d466a5e4d36f3a96e4a4531202c4492aa8f3a317c6bff06`.
 - ZIP CRC clean; 128 entries; pack_format 15; 128-entry archive contains the bedrock unknown-mine model.
-- Actions artifacts: plugin `17426229007`, resource pack `17426617379`.
+- Actions artifacts: plugin `17426702749`, resource pack `17426975826`.
+- Latest source commit: `9a50de145eab04abdd4471f68a57705384e8f4bd`.
 
 
 ## Прокачка и финальные safety-правки
