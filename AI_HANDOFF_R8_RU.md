@@ -237,3 +237,22 @@ Other limits:
 Checksum handling note:
 - Many earlier audit entries retain historical hashes for historical CI runs. They are not install instructions and must not be copied to the server.
 - For any current package, only trust the JAR checksum generated inside that exact ZIP in `docs/`? Use `BUILD_VERIFICATION_R8.txt` and `SHA256SUMS.txt` at package root. The latest package's exact run ID, commit and hash are self-reported there.
+
+## R9 handoff — 21.12.2026
+
+Актуальная ветка разработки: `terramine-v2-r9-visual-admin-fixes`. Не переносить изменения на main и не устанавливать на live без отдельного согласования/runtime QA.
+
+В R9 внесены:
+- Persistent `/setspawn`; initial default spawn applies only once and migration preserves an existing non-default spawn.
+- `/setvoidheight <Y>`; VOID recovery uses the configured Y threshold and saved world spawn. `/tmvoid on` now bypasses automatic recovery; `off` restores it.
+- Owner/admin commands: `/tmlevel set|add <player> <level>`, `/tmbalance` aliases `/tmcoin` and `/tmcoins`, `/tmreset <player> <locations|coins|levels>`.
+- `/tmreset locations` removes server-issued tools except the starter Earth shovel, clears unlocked mines/passes and restores Earth. It keeps money and level.
+- Player tools no longer receive CustomModelData; resource pack removes custom tool texture files and writes vanilla item models. Keep non-tool GUI art from the base pack.
+- Warehouse inventory has a dedicated 21-slot grid and contrasted border.
+- Upgrade icons/descriptions for Magnet/BUR/Luck/Speed/Efficiency updated.
+- Personal AH title and detail page changed into a return-book UI; removed separate «Цена», «Личный список» and «Твой личный список потерь» cards. Transaction and price logic is intentionally unchanged.
+- Admin panel has a cleaner frame and controls for spawn/VOID.
+
+Current R9 artifact outputs (built by CI after successful run): `TerraMineCore-0.5.6-R9.jar`, `TerraMine-ResourcePack-R9.zip`, `TerraMine-R9-Install-Package.zip`.
+
+Do not claim gameplay verification from compilation. Required manual Paper 1.20.1 checks: spawn migration/respawn, VOID threshold and bypass, each admin command, inventory reset including offhand/legacy tools, resource-pack tool appearance on an actual client, warehouse pages/frame, each upgrade GUI and /ah book UI, restart persistence and AH anti-dupe.
