@@ -460,10 +460,15 @@ public final class TerraMineWorldBuilder implements CommandExecutor, Listener {
     }
     @EventHandler(ignoreCancelled=true)
     public void onFall(PlayerMoveEvent e) {
-        if(e.getTo()==null||!e.getPlayer().getWorld().getName().equals(WORLD_NAME))return;
-        if(e.getTo().getY()<35) {
-            e.getPlayer().teleport(new Location(e.getPlayer().getWorld(),0,FLOOR+2,-30));
-            e.getPlayer().sendMessage("§eТы возвращён на спавн TerraMine.");
+        Player player=e.getPlayer();
+        if(e.getTo()==null || !player.getWorld().getName().equals(WORLD_NAME)) return;
+        // /tmvoid on is the owner's deliberate opt-out from automatic recovery.
+        if(player.hasMetadata("terramine:void_mode")) return;
+        int returnBelowY=plugin.getConfig().getInt("void.return-below-y",35);
+        if(e.getTo().getY()<returnBelowY) {
+            Location spawn=player.getWorld().getSpawnLocation();
+            player.teleport(spawn);
+            player.sendMessage("§eТы возвращён на сохранённый спавн TerraMine.");
         }
     }
     private static final class VoidGenerator extends ChunkGenerator {
