@@ -101,3 +101,21 @@ D.Mine source already has resource-pack upload/apply/status routes, HTTPS valida
 
 - Efficiency menu description is mine-aware: on Earth it says it unlocks after Stone; on Stone it describes the current Stone pickaxe. Red warning added: `Эффективность сбрасывается после покупки нового инструмента!`. Build run 50775216842 passed.
 - Pending `/ah` journal reconciliation now leaves records pending if source world is not loaded or entity UUID is invalid, rather than prematurely exposing a potentially duplicated lot. Build job on run 50775294782 passed; verify final run conclusion before packaging.
+
+## Owner's final 34-point source audit — 21.12.2026
+Read the latest code in TerraMineCore and TerraMineGameService before continuing; the latest checklist has a numbered status for all 34 original requests.
+
+Critical caveat: /ah overflow routing currently applies to EntityPickupItemEvent only. The direct mine-break path onMineBreak cancels a block break when Warehouse has no space. Therefore do NOT claim the user-requested Warehouse → inventory → /ah flow works for ordinary mine blocks yet. Next implementation must design a single safe path for mined resources and keep the no-resale rule for common blocks. It must not bypass the block whitelist, Silk Touch design, or anti-dupe transaction journal.
+
+Other limits:
+- game.yml prices default to 0; mine/pass/tool/upgrades/warehouse/block-sale economy is not approved/configured. UI may show “не утверждена”; don't enable free purchases or invent costs.
+- Upgrade cards show next price and current level; next level requirement is checked in buyUpgrade but not shown on every card.
+- Custom upgrade PDC/lore/effects are partial: magnet, XP flow, finder, speed and stone-only efficiency exist; BUR and power are blocked; miner luck needs a configured chance.
+- Fishing allowlist exists in source, but it has not been compared against the latest owner TXT.
+- Core config defaults resource-pack.enabled=false with empty URL/hash. Latest pack is built but not installed in the owner's D.Mine/live server.
+- D.Mine website preview folders and local toggle exist in branch, but Windows visual runtime test not performed. Toggle only controls the local D.Mine route; it does not unpublish a remote Netlify deploy.
+- /donate opens a confirmation GUI and clickable external link only when donate.url is configured. Current URL empty; no payments or auto-rank grant.
+- Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
+- The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
+- No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
+- Latest source audit commit updates CHECKLIST_R8_RU.md with all 34 requirements. Latest CI plugin run 50775294782 success (9a50de145eab04abdd4471f68a57705384e8f4bd); site checks run 50775527051 and 50775521211 success. These are build/source checks, not Paper runtime QA.
