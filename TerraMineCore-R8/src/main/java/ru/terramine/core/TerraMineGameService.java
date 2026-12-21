@@ -1090,9 +1090,15 @@ public final class TerraMineGameService implements Listener {
         for (int i=0;i<UPGRADE_KEYS.length;i++) {
             String key=UPGRADE_KEYS[i]; int lv=upgrade(p,key);
             long cost=price("prices.upgrades."+key+"."+(lv+1));
+            int nextRequiredLevel=cfg.getInt("requirements.upgrades."+key+"."+(lv+1),0);
             List<String> lore=new ArrayList<>();
-            lore.add("§7Уровень: §e"+lv+"/"+UPGRADE_MAX[i]);
-            lore.add("§7Следующая цена: "+(cost>0?"§e"+fmt(cost)+" TM":"§cне утверждена"));
+            lore.add("§7Уровень улучшения: §e"+lv+"/"+UPGRADE_MAX[i]);
+            if(lv<UPGRADE_MAX[i]) {
+                lore.add("§7Требуемый уровень игрока: "+(nextRequiredLevel>0?"§e"+nextRequiredLevel:"§aбез ограничения"));
+                lore.add("§7Цена следующего уровня: "+(cost>0?"§e"+fmt(cost)+" TM":"§cне утверждена"));
+            } else {
+                lore.add("§aМаксимальный уровень");
+            }
             lore.addAll(upgradeDescription(p,key,lv));
             boolean effectConfigured=!(key.equals("bur") || key.equals("power") || key.equals("miner_luck"))
                 || (key.equals("miner_luck") && cfg.getDouble("upgrades.miner-luck-chance."+(lv+1),0.0)>0.0);
