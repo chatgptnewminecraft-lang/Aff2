@@ -82,5 +82,11 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] Добавлена статистика времени в игре: время накапливается после авторизации и сохраняется при выходе и выключении плагина.
 - [x] Добавлена таблица лидеров `/menu`: три рейтинга — время в игре, баланс TM, добытые блоки; первое место помечено короной.
 - [x] Следующая шахта теперь отображается предметом BEDROCK с custom model data 20261268 вместо BARRIER.
-- [ ] Проверить новые leaderboard/playtime/bedrock изменения на успешной CI-компиляции и runtime Paper 1.20.1.
+- [x] Новые leaderboard/playtime/bedrock изменения прошли CI-компиляцию: Actions run 50773008399, commit 7b36c817033665da8c0cc31902274e7f4e2319b8.
+- [ ] Runtime Paper 1.20.1 для этих функций ещё не проверен.
 - [ ] Проверить портал в игре с реальными координатами; координаты зон и назначения пока не заданы владельцем.
+
+Последняя сборка R8 (run 50773008399, commit `7b36c817033665da8c0cc31902274e7f4e2319b8`):
+- Plugin artifact ID `17425617625`, SHA-256 JAR `6cddd4619fb88eea578b3f20afb9f74a5cf259983391f0487525ab791e8ab5da`.
+- Resource pack artifact ID `17425177662`, SHA-1 `bcd38536af5c1559d6858cb564ccb88e5c227b34`, SHA-256 `cbf24a32cf2e64a4524f716761d2109b4a1376a12704b4f10100c5683d12c544`.
+- Pack ZIP CRC OK, 128 entries, pack_format 15; bedrock item model and unknown-mine texture exist.
