@@ -23,9 +23,9 @@ A successful GitHub Actions build checks compilation only. Portal regions, menu 
 
 
 ## Current final build (2026-12-21)
-- GitHub Actions run `50785822288`: SUCCESS; 29 unit tests (14 AhPricing, 4 AhPurchaseRecovery, 5 BurGeometry, 6 ProgressionMath); 0 failures/errors.
+- GitHub Actions run `50785822288`: source build SUCCESS; 29 unit tests (14 AhPricing, 4 AhPurchaseRecovery, 5 BurGeometry, 6 ProgressionMath); 0 failures/errors.
 - Paper API 1.20.1 plugin compilation succeeded; resource-pack rebuilt twice and byte-for-byte comparison (`cmp`) succeeded.
-- Plugin JAR SHA-256: `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`.
+- Plugin JAR SHA-256: `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`.
 - Resource-pack SHA-1: `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256: `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
 - Personal /ah buyback is private to each player. First item is 2× base; each subsequent item adds the configured progressive premium (default +1% of base per quantity step). Base 50,000 TM: 64 items cost 7,408,000 TM.
 - BÜR menu/control is implemented (2×2 / 3×3 / 5×5); 5×5 remains gated until mine 9 exists, and BÜR purchases remain gated until owner-set costs and required player levels are configured.
@@ -38,8 +38,11 @@ A successful GitHub Actions build checks compilation only. Portal regions, menu 
 - 29 unit tests passed (AhPricing 14, AhPurchaseRecovery 4, BurGeometry 5, ProgressionMath 6).
 - Paper API 1.20.1 compilation and byte-for-byte resource pack reproducibility passed.
 - Plugin-only package artifact includes JAR/resource pack/docs/checksums; it excludes R7 installers that replace the world.
-- JAR SHA-256: `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`.
+- JAR SHA-256: `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`.
 - Runtime Paper QA still required.
 
 
 Latest package rebuild after docs sync: Actions `50786409716`, 29 tests pass. Plugin artifact `17430858112`, package artifact `17430883162`. JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`.
+
+
+The plugin-only package is rebuilt whenever code or docs change. Its exact CI run/commit and test counts are generated in BUILD_VERIFICATION_R8.txt; verify every packaged file with SHA256SUMS.txt.
