@@ -472,8 +472,9 @@ public final class TerraMineWorldBuilder implements CommandExecutor, Listener {
             World spawnWorld=Bukkit.getWorld(spawnWorldName);
             if(spawnWorld==null) spawnWorld=player.getWorld();
             Location saved=plugin.getConfig().getLocation("spawn-protection.location");
+            Location fallback=spawnWorld.getSpawnLocation().clone().add(0.5,1.0,0.5);
             Location spawn=(saved!=null && saved.getWorld()!=null && saved.getWorld().equals(spawnWorld))
-                ? saved.clone() : spawnWorld.getSpawnLocation();
+                ? saved.clone() : fallback;
             player.teleport(spawn);
             player.sendMessage("§eТы возвращён на сохранённый спавн TerraMine.");
         }
