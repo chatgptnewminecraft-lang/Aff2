@@ -133,9 +133,17 @@ CustomModelData:
             for info in original.infolist() if not info.is_dir()
         }
     members.update(additions)
+    # Fixed ZIP metadata makes the archive byte-for-byte reproducible. Without
+    # this, writestr() stamps the current time into every member and changes SHA-1
+    # on every CI build even when the resource-pack contents are identical.
     with zipfile.ZipFile(OUTPUT, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as result:
         for name in sorted(members):
-            result.writestr(name, members[name], compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            info = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            info.flag_bits = 0
+            result.writestr(info, members[name], compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
     with zipfile.ZipFile(OUTPUT, "r") as check:
         damaged = check.testzip()
         if damaged:
