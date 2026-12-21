@@ -855,7 +855,7 @@ public final class TerraMineGameService implements Listener {
             case FIREWORK_STAR -> 20261262;
             case COMPARATOR -> 20261264;
             case END_PORTAL_FRAME -> 20261265;
-            case BARRIER -> title.contains("???") ? 20261268 : 0;
+            case BEDROCK -> title.contains("???") ? 20261268 : 0;
             case GOLDEN_HELMET -> 20261269;
             default -> 0;
         };
@@ -1149,7 +1149,7 @@ public final class TerraMineGameService implements Listener {
             } else {
                 nextLore.add("§cСначала открой предыдущую локацию.");
             }
-            inv.setItem(24,menuItem(Material.BARRIER,"§8???",nextLore));
+            inv.setItem(24,menuItem(Material.BEDROCK,"§8???",nextLore));
         }
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
