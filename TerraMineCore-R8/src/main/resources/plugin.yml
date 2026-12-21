@@ -40,9 +40,13 @@ commands:
   reportresolve:
     description: "Закрыть жалобу"
     usage: "/reportresolve <номер>"
+  tmgrant:
+    description: "Выдать игроку TM, уровень и доступ до выбранной шахты"
+    usage: "/tmgrant <игрок> <шахта> <TM> <уровень>"
+    permission: terramine.admin
   tmportal:
     description: "Настройка порталов TerraMine"
-    usage: "/tmportal set|delete|list"
+    usage: "/tmportal wand|bind|set|delete|list"
   menu:
     description: "Главное меню TerraMine"
     usage: "/menu"
@@ -108,7 +112,7 @@ commands:
     permission: terramine.admin
   tmfishroad:
     description: "Режим разрешённой рыбалки TerraMine"
-    usage: "/tmfishroad [on|off|status]"
+    usage: "/tmfishroad [give|on|off|status]"
   tmfinder:
     description: "Запуск улучшения Искатель"
     usage: "/tmfinder"
