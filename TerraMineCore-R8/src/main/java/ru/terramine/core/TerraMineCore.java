@@ -29,6 +29,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockGrowEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.inventory.*;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.Inventory;
@@ -1783,6 +1784,13 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if (e.getWhoClicked() instanceof Player p && !logged(p)) e.setCancelled(true);
         // Do not block normal player inventory drag-and-drop.
     }
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCreatureSpawn(CreatureSpawnEvent event) {
+        // Mob spawning is intentionally disabled for the current TerraMine phase.
+        // Set mobs.enabled=true in config.yml when the owner is ready to re-enable it.
+        if (!getConfig().getBoolean("mobs.enabled", false)) event.setCancelled(true);
+    }
+
     @EventHandler public void onDamage(EntityDamageEvent e) {
         if (!(e.getEntity() instanceof Player p)) return;
         if (e.getCause() == EntityDamageEvent.DamageCause.VOID && voidMode.contains(p.getUniqueId())) return;
