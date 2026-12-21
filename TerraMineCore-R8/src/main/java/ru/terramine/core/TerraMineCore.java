@@ -284,12 +284,13 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 long before=lost.getLong(base+".balance-before",Long.MIN_VALUE);
                 long after=lost.getLong(base+".balance-after",Long.MIN_VALUE);
                 long current=getTMBalance(p.getUniqueId());
-                if(current==before) {
+                AhPurchaseRecovery.Decision decision=AhPurchaseRecovery.inspect(before,after,current);
+                if(decision==AhPurchaseRecovery.Decision.NOT_DEBITED) {
                     lost.set(base,null); // Debit never reached disk: keep the original listing.
                     try { saveLostAtomic(); } catch(IOException ex) { getLogger().severe("Could not clear unpaid /ah journal "+transactionId+": "+ex.getMessage()); }
                     continue;
                 }
-                if(current!=after) {
+                if(decision==AhPurchaseRecovery.Decision.CONFLICT) {
                     p.sendMessage(msg("Покупка /ah ожидает проверки баланса. Не повторяй её и обратись к администрации."));
                     continue;
                 }
