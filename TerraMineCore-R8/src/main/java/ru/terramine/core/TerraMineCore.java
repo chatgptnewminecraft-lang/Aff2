@@ -143,7 +143,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             } else muted.set("players." + id, null);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "tmgrant", "donate", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "bur", "ah", "ahadmin", "tmbalance", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
+        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "tmgrant", "donate", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "bur", "ah", "ahadmin", "tmbalance", "tmcoin", "tmlevel", "tmreset", "setspawn", "setvoidheight", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
             PluginCommand pc = Objects.requireNonNull(getCommand(cmd), "Missing command " + cmd);
             pc.setExecutor(this);
             pc.setTabCompleter(this);
@@ -155,11 +155,21 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         Bukkit.getScheduler().runTask(this, () -> {
             String spawnWorldName=getConfig().getString("spawn-protection.world","world");
             World spawnWorld=Bukkit.getWorld(spawnWorldName);
-            if(spawnWorld!=null) {
+            if(spawnWorld==null) {
+                getLogger().warning("Spawn world is not loaded: "+spawnWorldName);
+                return;
+            }
+            // R8 forced the old coordinates on every start. R9 applies the
+            // legacy default once only; /setspawn becomes persistent afterward.
+            if(!getConfig().getBoolean("spawn-protection.spawn-initialized",false)) {
                 spawnWorld.setSpawnLocation(162,77,132);
                 spawnWorld.save();
-                getLogger().info("TerraMine Network spawn set to "+spawnWorldName+" 162 77 132.");
-            } else getLogger().warning("Spawn world is not loaded: "+spawnWorldName);
+                getConfig().set("spawn-protection.spawn-initialized",true);
+                saveConfig();
+                getLogger().info("Initial TerraMine spawn created at "+spawnWorldName+" 162 77 132.");
+            } else {
+                getLogger().info("Using saved spawn for world "+spawnWorldName+": "+spawnWorld.getSpawnLocation());
+            }
         });
         Bukkit.getScheduler().runTaskTimer(this, this::publishOnlineList, 20L, 20L);
         publishOnlineList();
@@ -725,6 +735,10 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             return true;
         }
         if (cmd.equals("tmvoid")) { handleVoidCommand(s, a); return true; }
+        if (cmd.equals("setspawn")) { handleSetSpawn(s, a); return true; }
+        if (cmd.equals("setvoidheight")) { handleVoidHeight(s, a); return true; }
+        if (cmd.equals("tmlevel")) { handleAdminLevel(s, a); return true; }
+        if (cmd.equals("tmreset")) { handleAdminReset(s, a); return true; }
         if (cmd.equals("tmwater")) { handleWaterCommand(s, a); return true; }
         if (cmd.equals("tmcmd")) { handleCommandBlockGive(s, a); return true; }
         if (cmd.equals("tmdoor")) { handleDoorCommand(s, a); return true; }
@@ -820,6 +834,107 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             voidMode.remove(player.getUniqueId());
             player.removeMetadata(VOID_METADATA_KEY, this);
             player.sendMessage(msg("Режим пустоты выключен. Автоматический возврат на спавн восстановлен."));
+        }
+    }
+
+    private void handleSetSpawn(CommandSender sender,String[] args) {
+        if(!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
+        if(!(sender instanceof Player player)) { sender.sendMessage(msg("Команда доступна в игре.")); return; }
+        if(args.length!=0) { player.sendMessage(msg("Использование: /setspawn")); return; }
+        Location location=player.getLocation();
+        World world=location.getWorld();
+        if(world==null) { player.sendMessage(msg("Не удалось определить мир.")); return; }
+        int x=location.getBlockX(), y=location.getBlockY(), z=location.getBlockZ();
+        world.setSpawnLocation(x,y,z);
+        world.save();
+        getConfig().set("spawn-protection.world",world.getName());
+        getConfig().set("spawn-protection.spawn-initialized",true);
+        saveConfig();
+        player.sendMessage(msg("Точка спавна сохранена: §e"+world.getName()+" "+x+" "+y+" "+z+"§f. После рестарта координаты сохранятся."));
+    }
+
+    private void handleVoidHeight(CommandSender sender,String[] args) {
+        if(!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
+        if(!(sender instanceof Player player)) { sender.sendMessage(msg("Команда доступна в игре.")); return; }
+        if(args.length!=1) {
+            player.sendMessage(msg("Использование: /setvoidheight <Y>"));
+            player.sendMessage(msg("Текущий порог: §e"+getConfig().getInt("void.return-below-y",35)+"§f. Возврат срабатывает ниже указанной высоты."));
+            return;
+        }
+        try {
+            int y=Integer.parseInt(args[0]);
+            if(y<player.getWorld().getMinHeight() || y>=player.getWorld().getMaxHeight())
+                throw new NumberFormatException();
+            getConfig().set("void.return-below-y",y);
+            saveConfig();
+            player.sendMessage(msg("Порог VOID сохранён: §eY < "+y+"§f. Возврат будет происходить на спавн текущего мира."));
+        } catch(NumberFormatException ex) {
+            player.sendMessage(msg("Высота должна быть целым Y в диапазоне "+player.getWorld().getMinHeight()+"…"+(player.getWorld().getMaxHeight()-1)+"."));
+        }
+    }
+
+    private void handleAdminLevel(CommandSender sender,String[] args) {
+        if(!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
+        if(args.length!=3 || !(args[0].equalsIgnoreCase("set") || args[0].equalsIgnoreCase("add"))) {
+            sender.sendMessage(msg("Использование: /tmlevel <set|add> <игрок> <уровень>"));
+            return;
+        }
+        Player target=Bukkit.getPlayerExact(args[1]);
+        if(target==null) { sender.sendMessage(msg("Игрок должен быть онлайн.")); return; }
+        if(gameService==null) { sender.sendMessage(msg("Игровая система ещё не загружена.")); return; }
+        try {
+            int amount=Integer.parseInt(args[2]);
+            int next=args[0].equalsIgnoreCase("set")?amount:Math.addExact(gameService.adminLevel(target),amount);
+            if(next<1 || next>10000 || amount<1 || amount>10000)
+                throw new NumberFormatException();
+            if(!gameService.adminSetLevel(target,next)) {
+                sender.sendMessage(msg("Уровень не изменён. Проверь транзакции игрока и сохранение данных."));
+                return;
+            }
+            sender.sendMessage(msg("Уровень игрока "+target.getName()+" установлен: §e"+next+"."));
+            target.sendMessage(msg("Администратор установил твой уровень: §e"+next+"."));
+        } catch(NumberFormatException | ArithmeticException ex) {
+            sender.sendMessage(msg("Уровень должен быть целым числом от 1 до 10000."));
+        }
+    }
+
+    private void handleAdminReset(CommandSender sender,String[] args) {
+        if(!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
+        if(args.length!=2) {
+            sender.sendMessage(msg("Использование: /tmreset <игрок> <locations|coins|levels>"));
+            return;
+        }
+        Player target=Bukkit.getPlayerExact(args[0]);
+        if(target==null) { sender.sendMessage(msg("Игрок должен быть онлайн.")); return; }
+        String scope=args[1].toLowerCase(Locale.ROOT);
+        try {
+            switch(scope) {
+                case "locations", "локации" -> {
+                    if(gameService==null || !gameService.adminResetLocations(target)) {
+                        sender.sendMessage(msg("Локации не сброшены. Проверь свободное место в инвентаре игрока."));
+                        return;
+                    }
+                    sender.sendMessage(msg("Доступы и инструменты шахт сброшены до стартовой Земли для "+target.getName()+"."));
+                    target.sendMessage(msg("Твои доступы к шахтам сброшены. Стартовый инструмент Земли восстановлен."));
+                }
+                case "coins", "монеты" -> {
+                    setTMBalance(target.getUniqueId(),0L);
+                    sender.sendMessage(msg("Баланс TM игрока "+target.getName()+" обнулён."));
+                    target.sendMessage(msg("Твой баланс TM обнулён администрацией."));
+                }
+                case "levels", "уровни" -> {
+                    if(gameService==null || !gameService.adminSetLevel(target,1)) {
+                        sender.sendMessage(msg("Уровень не сброшен. Проверь транзакции и сохранение игрока."));
+                        return;
+                    }
+                    sender.sendMessage(msg("Уровень игрока "+target.getName()+" сброшен до 1."));
+                    target.sendMessage(msg("Твой игровой уровень сброшен до 1."));
+                }
+                default -> sender.sendMessage(msg("Раздел: locations, coins или levels."));
+            }
+        } catch(IOException ex) {
+            getLogger().severe("Admin reset failed for "+target.getUniqueId()+": "+ex.getMessage());
+            sender.sendMessage(msg("Не удалось сохранить сброс. Проверь журнал сервера."));
         }
     }
 
@@ -1311,8 +1426,9 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
 
     private void openAdminPanel(Player player) {
         if (!player.isOp()) { player.sendMessage(msg("Админ-панель доступна только OP.")); return; }
-        Inventory inv = Bukkit.createInventory(new AdminPanelHolder(), 54, "§4TerraMine • Админ-панель");
-        inv.setItem(4, menuItem(Material.NETHER_STAR, "§c§lАДМИНИСТРАТОР", List.of("§7Доступ: §aOP подтверждён", "§8Все команды запускаются от твоего имени")));
+        Inventory inv = Bukkit.createInventory(new AdminPanelHolder(), 54, "§4TerraMine • Управление");
+        fillAdminPanelFrame(inv);
+        inv.setItem(4, menuItem(Material.NETHER_STAR, "§c§lАДМИНИСТРАТОР", List.of("§7Доступ: §aOP подтверждён", "§8Инструменты управления сервером")));
         inv.setItem(10, menuItem(Material.IRON_AXE, "§6Инструмент порталов", List.of("§7Выдать Portal Wand для шахты Земля", "§eКоманда /tmportal wand earth")));
         inv.setItem(12, menuItem(Material.EMERALD, "§aСписок порталов", List.of("§7Показывает настроенные порталы", "§eКоманда /tmportal list")));
         inv.setItem(14, menuItem(Material.COMPARATOR, "§cСтатус генератора карты", List.of("§7Показывает состояние TerraMine", "§eКоманда /tmworld status")));
@@ -1328,11 +1444,24 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         inv.setItem(33, menuItem(Material.LIME_DYE, "§aМох под водой (декор)", List.of("§7Сохраняет воду через BlockDisplay", "§7Декоративный: без коллизии")));
         inv.setItem(34, menuItem(Material.LIGHT_BLUE_DYE, "§aМоховой ковёр под водой", List.of("§7Сохраняет воду через BlockDisplay", "§7Декоративный: без коллизии")));
         inv.setItem(37, menuItem(Material.FIREWORK_STAR, "§eРежим бога", List.of("§7Переключить /god")));
-        inv.setItem(39, menuItem(Material.SUGAR, "§bПолёт", List.of("§7Переключить /fly")));
+        inv.setItem(39, menuItem(Material.FEATHER, "§bПолёт", List.of("§7Переключить /fly")));
+        inv.setItem(41, menuItem(Material.BEACON, "§aТочка спавна", List.of("§7Сохранить текущую позицию", "§eНажми: /setspawn")));
+        inv.setItem(42, menuItem(Material.CLOCK, "§dПорог VOID", List.of("§7Текущий порог: Y < "+getConfig().getInt("void.return-below-y",35), "§7Изменить: /setvoidheight <Y>")));
         inv.setItem(43, menuItem(Material.COMPASS, "§bСтатус карты", List.of("§7Выполнить /tmworld status")));
         inv.setItem(49, menuItem(Material.BARRIER, "§cЗакрыть", List.of("§7Закрыть админ-панель")));
-        for (int i = 45; i < 54; i++) if (i != 49) inv.setItem(i, menuItem(Material.BLACK_STAINED_GLASS_PANE, "§8TerraMine Admin", List.of("§7Только OP")));
         player.openInventory(inv);
+    }
+
+    private void fillAdminPanelFrame(Inventory inv) {
+        ItemStack dark=new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
+        ItemMeta darkMeta=dark.getItemMeta(); darkMeta.setDisplayName("§8 "); dark.setItemMeta(darkMeta);
+        ItemStack gold=new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
+        ItemMeta goldMeta=gold.getItemMeta(); goldMeta.setDisplayName("§6 "); gold.setItemMeta(goldMeta);
+        for(int slot=0;slot<9;slot++) inv.setItem(slot,dark);
+        for(int slot=45;slot<54;slot++) inv.setItem(slot,dark);
+        for(int row=1;row<5;row++) { inv.setItem(row*9,dark); inv.setItem(row*9+8,dark); }
+        inv.setItem(1,gold); inv.setItem(7,gold); inv.setItem(9,gold); inv.setItem(17,gold);
+        inv.setItem(36,gold); inv.setItem(44,gold);
     }
 
     private void askForZoneName(Player player, String action) {
@@ -1366,6 +1495,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             case 34 -> { player.closeInventory(); player.performCommand("tmwater give " + player.getName() + " MOSS_CARPET 16"); }
             case 37 -> { player.closeInventory(); player.performCommand("god"); }
             case 39 -> { player.closeInventory(); player.performCommand("fly"); }
+            case 41 -> { player.closeInventory(); player.performCommand("setspawn"); }
+            case 42 -> { player.closeInventory(); player.sendMessage(msg("Измени порог возврата из пустоты командой /setvoidheight <Y>.")); }
             case 43 -> { player.closeInventory(); player.performCommand("tmworld status"); }
             case 49 -> player.closeInventory();
             default -> { }
@@ -1391,13 +1522,11 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
     private void openLostMenu(Player p, int requestedPage) {
         List<String> ids = lostIds(p.getUniqueId()); int page = Math.max(0, Math.min(requestedPage, Math.max(0, (ids.size() - 1) / 16))); lostPage.put(p.getUniqueId(), page);
-        Inventory inv = Bukkit.createInventory(new LostMenuHolder(), 54, "§6TerraMine • Аукцион");
-        ItemStack info = menuItem(Material.COMPASS, "§6Твой личный список потерь", List.of(
-            "§7Здесь отображаются только твои предметы.",
-            "§7Другие игроки не видят эти лоты.",
-            "§eПервый предмет: базовая цена × 2.",
-            "§7Каждый следующий предмет дороже на "+String.format(Locale.US,"%.2f",Math.max(0.0,ahBulkPremiumPercent()))+"% базовой цены.",
-            "§7Большие стопки имеют прогрессивную наценку.",
+        Inventory inv = Bukkit.createInventory(new LostMenuHolder(), 54, "§6TerraMine • Книга возврата");
+        ItemStack info = menuItem(Material.WRITTEN_BOOK, "§6Книга возврата", List.of(
+            "§7Здесь собраны записи о редких находках.",
+            "§7Записи доступны только тебе.",
+            "§7Выбери предмет, чтобы открыть страницу.",
             "§8Страница " + (page + 1) + "/" + Math.max(1, (ids.size() + 15) / 16)));
         inv.setItem(4, info);
         for (int i = 0; i < 16; i++) {
@@ -1407,14 +1536,9 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             long unitPrice=lost.getLong(base+".base-price",0L);
             long totalPrice=calculateAhTotalPrice(unitPrice,stack);
             ItemStack shown = stack.clone(); ItemMeta meta = shown.getItemMeta();
-            List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
             meta.setDisplayName("§f"+niceMaterial(stack.getType()));
-            lore.add("§7Количество: §e"+stack.getAmount()+" шт.");
-            lore.add("§7Стартовая цена за 1 шт.: "+(calculateAhUnitPrice(unitPrice)>0?"§e"+String.format(Locale.US,"%,d",calculateAhUnitPrice(unitPrice))+" TM":"§cне рассчитано"));
-            lore.add("§7Наценка за объём: §e"+String.format(Locale.US,"%.2f",Math.max(0.0,ahBulkPremiumPercent()))+"% / следующий предмет");
-            lore.add("§7Цена всего лота: "+(totalPrice>0?"§e"+String.format(Locale.US,"%,d",totalPrice)+" TM":"§cслишком большая сумма"));
-            lore.add("§7Нажми, чтобы выбрать лот.");
-            meta.setLore(lore); shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
+            meta.setLore(List.of("§7Количество: §e"+stack.getAmount()+" шт.","§eВыбери запись, чтобы посмотреть её."));
+            shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
         }
         String selected = selectedLost.get(p.getUniqueId());
         if (selected == null || !lost.contains(p.getUniqueId() + ".items." + selected)) selected = ids.isEmpty() ? null : ids.get(Math.min(page * 16, ids.size() - 1));
@@ -1427,30 +1551,28 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 ItemStack detail = item.clone(); ItemMeta meta = detail.getItemMeta();
                 meta.setDisplayName("§e" + niceMaterial(item.getType()));
                 meta.setLore(List.of("§7Количество: §e"+item.getAmount()+" шт.",
-                    "§7Базовая цена за 1 шт.: §e"+String.format(Locale.US,"%,d",Math.max(0L,unitPrice))+" TM",
-                    "§7Стартовая цена за 1 шт.: "+(calculateAhUnitPrice(unitPrice)>0?"§e"+String.format(Locale.US,"%,d",calculateAhUnitPrice(unitPrice))+" TM":"§cне рассчитано"),
-                    "§7Наценка: §e"+String.format(Locale.US,"%.2f",Math.max(0.0,ahBulkPremiumPercent()))+"% базовой цены за каждый следующий предмет",
-                    "§7Итог за весь стек: "+(totalPrice>0?"§e"+String.format(Locale.US,"%,d",totalPrice)+" TM":"§cсумма превышает лимит")));
+                    "§7Запись принадлежит только тебе.",
+                    "§7Для возврата освободи место в хранилище."));
                 detail.setItemMeta(meta); inv.setItem(14, detail);
-                inv.setItem(23, menuItem(Material.BOOK, "§6Личный лот", List.of(
-                    "§7Это предмет, который не поместился",
-                    "§7на склад или в инвентарь.",
-                    "§7Выкуп доступен только владельцу.")));
-                inv.setItem(32, menuItem(Material.PAPER, "§fПодтверждение покупки", List.of(
-                    "§7Цена учитывает прогрессивную наценку.",
-                    "§7Каждый следующий предмет дороже.",
+                inv.setItem(23, menuItem(Material.WRITTEN_BOOK, "§6Открытая запись", List.of(
+                    "§7Редкий ресурс ожидает возврата.",
+                    "§7После выкупа он поступит на склад",
+                    "§7или, если там нет места, в инвентарь.")));
+                inv.setItem(32, menuItem(Material.BOOK, "§fПорядок возврата", List.of(
+                    "§7Выкуп доступен только владельцу записи.",
+                    "§7Сумма зависит от количества предметов.",
                     "§7Нужно минимум 2 свободных слота",
                     "§7в инвентаре или на складе.")));
                 inv.setItem(41, menuItem(Material.LIME_STAINED_GLASS_PANE, "§aВыкупить за "+(totalPrice>0?String.format(Locale.US,"%,d",totalPrice)+" TM":"недоступно"),
                     List.of("§7Предмет сначала поступит на склад,", "§7а если там нет места — в инвентарь.")));
             }
         } else {
-            inv.setItem(14, menuItem(Material.BARRIER, "§cПотерянных предметов нет", List.of("§7Редкие ресурсы появятся здесь, если склад и инвентарь заполнены.")));
-            inv.setItem(23, menuItem(Material.BOOK, "§6Личный список", List.of("§7Здесь только твои потерянные предметы.")));
-            inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена", List.of(
-                "§7Первый предмет: базовая цена × 2.",
-                "§7Следующие предметы дороже.",
-                "§7Наценка за объём: "+String.format(Locale.US,"%.2f",Math.max(0.0,ahBulkPremiumPercent()))+"% за шаг.")));
+            inv.setItem(14, menuItem(Material.BARRIER, "§8Страница пока пуста", List.of("§7Новые записи появятся здесь, когда редкий ресурс не поместится на склад и в инвентарь.")));
+            inv.setItem(23, menuItem(Material.WRITTEN_BOOK, "§6Книга возврата", List.of("§7Пока нет записей для этой страницы.")));
+            inv.setItem(32, menuItem(Material.BOOK, "§fПорядок возврата", List.of(
+                "§7Записи доступны только владельцу.",
+                "§7Выкуп учитывает размер стопки.",
+                "§7Предмет поступит на склад или в инвентарь.")));
         }
         inv.setItem(45, menuItem(Material.ARROW, "§eНазад", List.of("§7Предыдущая страница")));
         inv.setItem(47, menuItem(Material.PAPER, "§7Баланс", List.of("§e" + String.format(Locale.US, "%,d", balances.getLong(p.getUniqueId().toString(), 0)) + " TM")));
@@ -1902,12 +2024,19 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     @Override public List<String> onTabComplete(CommandSender s, Command c, String alias, String[] args) {
         String name = c.getName().toLowerCase(Locale.ROOT);
         if (name.equals("tmportal") && args.length == 1) return List.of("set", "delete", "list").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if ((name.equals("tmlevel") || name.equals("tmbalance")) && args.length == 1)
+            return List.of("set","add").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if (name.equals("tmreset") && args.length == 2)
+            return List.of("locations","coins","levels").stream().filter(x -> x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         if (name.equals("tmvoid") && args.length == 1) return List.of("on", "off").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (name.equals("tmdoor") && args.length == 1) return List.of("wand", "allow", "remove", "list").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (name.equals("tmwater") && args.length == 1) return List.of("give");
         if (name.equals("tmcmd") && args.length == 1) return List.of("give");
         if ((name.equals("tmwater") || name.equals("tmcmd")) && args.length == 2) return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
-        if ((name.equals("flyspeed") || name.equals("invsee") || name.equals("ahadmin") || name.equals("tmbalance") || name.equals("mute") || name.equals("unmute") || name.equals("unban")) && args.length == 1) return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+        if ((name.equals("flyspeed") || name.equals("invsee") || name.equals("ahadmin") || name.equals("mute") || name.equals("unmute") || name.equals("unban") || name.equals("tmreset")) && args.length == 1)
+            return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+        if ((name.equals("tmlevel") || name.equals("tmbalance") || name.equals("tmcoin")) && args.length == 2)
+            return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
         return Collections.emptyList();
     }
 }
