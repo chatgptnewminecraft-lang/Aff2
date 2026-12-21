@@ -19,7 +19,6 @@ import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionData;
 import org.bukkit.potion.PotionType;
-import org.bukkit.util.Vector;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -1540,7 +1539,7 @@ public final class TerraMineGameService implements Listener {
         int size=selectedBurSize(p);
         if(size<=0) return;
         if(size==5 && !hasUnlockedNinthMine(p)) return;
-        Vector direction=p.getLocation().getDirection();
+        org.bukkit.util.Vector direction=p.getLocation().getDirection();
         int forwardX=Math.abs(direction.getX())>=Math.abs(direction.getZ())?(int)Math.signum(direction.getX()):0;
         int forwardZ=forwardX==0?(int)Math.signum(direction.getZ()):0;
         if(forwardX==0 && forwardZ==0) return;
