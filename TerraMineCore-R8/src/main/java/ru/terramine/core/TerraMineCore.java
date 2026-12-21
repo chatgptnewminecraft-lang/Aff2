@@ -429,7 +429,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if (cmd.equals("tmgen")) { handleGenerateCommand(s, a); return true; }
         if (cmd.equals("tmadmininteract")) {
             if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
-            if (a.length != 1 || !(a[0].equalsIgnoreCase("on") || a[0].equalsIgnoreCase("off"))) { s.sendMessage(msg("Использование: /tmadmininteract on|off")); return true; }
+            if (a.length == 0 && label.equalsIgnoreCase("adminon")) a = new String[]{"on"};
+            if (a.length != 1 || !(a[0].equalsIgnoreCase("on") || a[0].equalsIgnoreCase("off"))) { s.sendMessage(msg("Использование: /tmadmininteract on|off (или /adminon)")); return true; }
             adminInteractEnabled = a[0].equalsIgnoreCase("on");
             getConfig().set("spawn-protection.admin-interact-enabled", adminInteractEnabled); saveConfig();
             s.sendMessage(msg("Доступ операторов к взаимодействию в защищённой зоне: " + (adminInteractEnabled ? "§aВКЛ" : "§cВЫКЛ")));
