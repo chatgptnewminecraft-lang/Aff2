@@ -1319,7 +1319,7 @@ private String toolDisplayName(String mine) {
             "§7Для покупки нужны TM, уровень и предыдущая проходка.",
             "§8Деревянная лопата удалена."
         )));
-        int[] slots={10,12,14,16,19,21};
+        int[] slots={11,13,15,29,31,33};
         List<String> order=approvedToolMines();
         for(int i=0;i<order.size();i++) {
             String id=order.get(i);
@@ -1346,6 +1346,12 @@ private String toolDisplayName(String mine) {
             inv.setItem(slots[i],menuItem(toolMaterial(id),(current?"§a":"§b")+toolDisplayName(id),lore));
             holder.stringSlots.put(slots[i],id);
         }
+        inv.setItem(40,menuItem(Material.CHAIN,"§6Порядок открытия",List.of(
+            "§71. Предыдущий персональный инструмент",
+            "§72. Уровень игрока из карточки",
+            "§73. Цена инструмента и проходки",
+            "§8Если цена или уровень не утверждены, покупка закрыта."
+        )));
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         p.openInventory(inv);
