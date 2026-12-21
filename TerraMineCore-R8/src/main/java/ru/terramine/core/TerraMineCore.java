@@ -1769,7 +1769,6 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBedEnter(PlayerBedEnterEvent event) {
-        if (event.getPlayer().isOp()) return;
         event.setCancelled(true);
         event.getPlayer().sendMessage(msg("Спать на кроватях нельзя. Точка возрождения остаётся на спавне."));
     }
@@ -1781,7 +1780,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         World spawnWorld = Bukkit.getWorld(spawnName);
         if (spawnWorld != null) {
             Location saved = getConfig().getLocation("spawn-protection.location");
-            Location fallback=spawnWorld.getSpawnLocation().clone().add(0.5,1.0,0.5);
+            Location fallback=spawnWorld.getSpawnLocation().clone().add(0,1.0,0);
             event.setRespawnLocation(saved != null && saved.getWorld() != null && saved.getWorld().equals(spawnWorld) ? saved : fallback);
         }
     }
