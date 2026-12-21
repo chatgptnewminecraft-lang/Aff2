@@ -13,3 +13,7 @@ spawn-protection:
   world: world
   radius: 48
   admin-interact-enabled: true
+
+# Публичная ссылка на TerraMine Support. Пока пусто — внешние переходы отключены.
+donate:
+  url: ""
