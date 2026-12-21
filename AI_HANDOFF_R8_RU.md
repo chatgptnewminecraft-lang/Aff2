@@ -119,12 +119,12 @@ Other limits:
 - Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
 - The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
 - No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
-- Latest code build: GitHub Actions run `50783640049` success, source commit `9b7f60155622c73dec9641264e619cfda3ebae64`, plugin artifact `17429258759`, resource pack artifact `17429054277`. The run passed 21 JUnit tests (10 AH pricing + 5 BÜR geometry + 6 progression; 0 failures/errors) and reproducibility `cmp`. JAR SHA-256 `c1c9d8cf417e74e47d25169214d785695e3cd58e854f259cf01185ba54d19a48`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. Docs-only commits followed; no plugin source changed after this build. CI is not Paper runtime QA.
+- Latest code build: GitHub Actions run `50784272773` success, source commit `2345661e19c7e4ccfea89a730ba23f48d01b2c1d`, plugin artifact `17428764834`, resource pack artifact `17430526291`. The run passed 21 JUnit tests (10 AH pricing + 5 BÜR geometry + 6 progression; 0 failures/errors), reproducibility `cmp`, and Paper API 1.20.1 compilation. Added `mobs.enabled: false` to cancel new creature spawns globally. JAR SHA-256 `fd5e27034aa9212ba056cd427d519221475b547f3ce24a668273807356ff4596`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
 
 
 ## /ah follow-up — owner clarification and R8 implementation update (21.12.2026)
 - The owner clarified that `/ah` must NOT be a public player-to-player market. It is an individual recovery/buyback menu: the owner sees only their own lost items and decides which to buy back.
-- Price rule: `basePricePerUnit × stackAmount × 2`. Example: base 50,000 TM means one item costs 100,000 TM; a stack of 64 costs 6,400,000 TM. All multiplications use exact arithmetic and reject overflow.
+- Price rule: first item = `2 × basePrice`. Each following item adds the configured `ah.bulk-premium-percent-per-extra-item` percent of base (default 1.0% per step). Base 50,000 TM: 1 item = 100,000 TM; 64 items = 7,408,000 TM; 65 = 7,540,000 TM. BigDecimal ceiling and range checks reject overflow.
 - Purchase capacity rule: minimum 2 empty slots in either Warehouse or the player's inventory, and the complete stack must fit. Warehouse first, inventory fallback. Otherwise the player sees the two-slot warning and no TM is charged.
 - Purchase journal stages: PREPARED → PAID → DELIVERED. Debit uses atomic balance save. Warehouse writes the transaction marker and item quantity atomically in `players.yml`; inventory delivery uses an item PDC claim token and checks for an existing token before retrying.
 - Direct mine-break overflow now mirrors the required flow: Warehouse → inventory → personal `/ah` for Very Rare+ only. Common resources never enter `/ah`; if there is nowhere safe to store them, the broken block is restored.
@@ -184,3 +184,11 @@ Other limits:
 - Final code build run `50783640049`, source commit `9b7f60155622c73dec9641264e619cfda3ebae64`, compiled successfully and passed 21 tests. Resource-pack reproducibility check passed. Artifacts: plugin `17429258759`, pack `17429054277`.
 - Final JAR SHA-256 `c1c9d8cf417e74e47d25169214d785695e3cd58e854f259cf01185ba54d19a48`. Pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
 - Manual Paper 1.20.1 runtime tests remain mandatory: full AH purchase/restart, claim lock and no duplicates; full fishing storage and item pickup; Magnet IV; BUR face orientation and full-storage; portal zones. Never install to live before full backup and explicit approval.
+
+
+## Latest deployment-candidate build — 21.12.2026
+- Build run `50784272773` success, source commit `2345661e19c7e4ccfea89a730ba23f48d01b2c1d`; plugin artifact `17428764834`, pack artifact `17430526291`.
+- JAR SHA-256 `fd5e27034aa9212ba056cd427d519221475b547f3ce24a668273807356ff4596`; resource pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- 21 JUnit tests pass; Paper API 1.20.1 compilation and resource-pack reproducibility comparison pass.
+- `mobs.enabled: false` is the default and cancels all new creature spawns globally; existing mobs are preserved.
+- No Paper runtime or crash-recovery tests have yet been run. Never install on live without full backups. R8 one-time migration resets passes; test data retention on a copied world/data folder first.
