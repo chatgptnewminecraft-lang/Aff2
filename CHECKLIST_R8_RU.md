@@ -177,7 +177,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 34. [~] В D.Mine есть локальная кнопка включения/выключения website route. Она не отключает уже опубликованный Netlify-сайт и не включает платёжный сайт публично; публичный туннель/платёжная интеграция не подключены.
 
 Обозначения: [x] сделано в исходниках/документации; [~] частично/ожидает runtime или данных владельца; [ ] не сделано.
-- Последняя сборка плагина/ресурспака: Actions run `50786409716` — success, branch head `6dd5f36b068fa77883691697f10e52dddc925fdd`; JAR artifact `17430858112`, pack artifact `17431552547`, plugin-only package artifact `17430883162`. 29 JUnit tests (14 AhPricing + 4 AhPurchaseRecovery + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; resource-pack `cmp`, manifest `sha256sum -c`, final `unzip -t`, and Paper API 1.20.1 compilation all passed. JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI does not replace live Paper runtime QA.nstall-package artifact `17429714931`. 29 JUnit tests (14 AhPricing + 4 AhPurchaseRecovery + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; `cmp` reproducibility и компиляция Paper API 1.20.1 успешны. JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI не заменяет тест на живом Paper 1.20.1.
+- Последняя исходная CI-сборка: run `50785822288` (29 tests, 0 failures/errors; включает PREPARED AH recovery). После неё JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. Плагин-only ZIP включает актуальные JAR/resource pack/docs; его точный run ID, commit и SHA256SUMS перечислены в `BUILD_VERIFICATION_R8.txt` и `SHA256SUMS.txt` внутри архива.
 
 
 
@@ -249,7 +249,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [ ] Runtime-проверить спавнеры, яйца призыва, пассивных/агрессивных существ и поведение уже существующих мобов в копии сервера.
 
 ## Актуальный статус поставки — 21.12.2026
-- [x] Финальный plugin-only ZIP поставки собран из JAR run 50786409716 и воспроизводимого ресурс-пака; SHA256SUMS приложен и проверен в CI. Установочные заметки запрещают запуск устаревшего R7-скрипта, который заменяет мир.
+- [x] Финальный plugin-only ZIP собирается автоматически при изменениях кода/документов; generated BUILD_VERIFICATION содержит run/commit/test counts, а SHA256SUMS проверяется в CI.
 - [ ] Установку на live не выполнять до отдельной резервной копии и Paper runtime/crash QA. Одноразовая R8-миграция сбрасывает проходки.
 
 
@@ -258,8 +258,8 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] Слияние выполняется только для того же игрока, материала и той же базовой цены; pending entity-записи не используются как target. Стек не превышает 64 и не становится недоступным при переполнении long.
 - [x] Pending-журнал entity сохраняется до удаления source entity; если финальная atomic write прервана, запись остаётся pending и будет повторно обработана на старте.
 - [x] По решению владельца выключен новый спавн CreatureSpawnEvent для всех Creature/мобов во всех мирах (`mobs.enabled: false`). Уже существующие сущности автоматически не удаляются.
-- [x] Историческая сборка `50784685807` проходила 25 тестов; последняя сборка `50785822288` прошла 29 тестов, включая 4 новых теста восстановления PREPARED AH. Ресурспак повторно собран побайтно одинаково.
-- [x] Финальный JAR из run `50786409716` SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; resource pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- [x] Историческая сборка `50784685807` проходила 25 тестов; последующие исправления PREPARED recovery добавили 4 теста. Последняя исходная сборка `50785822288` проходит 29 тестов.
+- [x] Финальный JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; ресурс-пак SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
 - [ ] Runtime Paper проверки, crash/restart тесты и визуальное подтверждение клиента ещё не выполнены. Не ставить на live без полной резервной копии и отдельного теста.
 
 
