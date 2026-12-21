@@ -1572,6 +1572,7 @@ public final class TerraMineGameService implements Listener {
 
     private boolean fitsInPlayerInventory(Player player,ItemStack stack) {
         ItemStack[] contents=player.getInventory().getStorageContents();
+        for(int i=0;i<contents.length;i++) if(contents[i]!=null) contents[i]=contents[i].clone();
         Inventory simulation=Bukkit.createInventory(null,contents.length);
         simulation.setContents(contents);
         return simulation.addItem(stack.clone()).isEmpty();
