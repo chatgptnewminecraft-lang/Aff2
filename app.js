@@ -2,7 +2,7 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const state = { servers: [], selectedId: null, currentFilePath: '', editorPath: '', timer: null, lastPackCheck: 0 };
+  const state = { servers: [], websites: [], selectedId: null, currentFilePath: '', editorPath: '', timer: null, lastPackCheck: 0 };
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
   function toast(message, error = false) {
@@ -765,13 +765,16 @@
     desc.className = 'muted tiny';
     desc.textContent = site.description || '';
     const meta = document.createElement('small');
-    meta.textContent = `${site.files} файлов • ${formatBytes(site.size)} • ${site.active ? 'активен в D.Mine' : 'не выбран'} • ${site.payments_enabled ? 'платежи включены' : 'только витрина, без оплаты'}`;
+    meta.textContent = `${site.files} файлов • ${formatBytes(site.size)} • ${site.active ? 'активен в D.Mine' : 'не выбран'} • ${site.enabled ? 'локальный сайт включён' : 'локальный сайт выключен'} • ${site.payments_enabled ? 'платежи включены' : 'без оплаты'}`;
     $('websiteDescription').append(title, desc, meta);
+    const toggle = $('toggleWebsiteSite');
+    if (toggle) toggle.textContent = site.enabled ? 'Выключить локальный сайт' : 'Включить локальный сайт';
   }
 
   async function loadWebsites() {
     try {
       const data = await api('/api/sites');
+      state.websites = data.sites || [];
       const select = $('websiteSelect');
       if (!select) return;
       const previous = select.value;
@@ -802,6 +805,24 @@
       if (link) {
         if (status.site_url) { link.href = status.site_url; link.hidden = false; link.textContent = `Открыть публичный сайт: ${status.site_url} ↗`; }
         else { link.hidden = true; link.removeAttribute('href'); }
+      }
+    } catch (error) { toast(error.message, true); }
+  }
+
+  async function toggleWebsiteSite() {
+    const slug = selectedWebsiteSlug();
+    const site = state.websites.find((item) => item.slug === slug);
+    if (!site) return toast('Сначала выбери сайт.', true);
+    try {
+      const result = await api('/api/sites/toggle', {
+        method: 'POST',
+        body: JSON.stringify({ slug, enabled: !site.enabled })
+      });
+      toast(result.message);
+      await loadWebsites();
+      if (result.enabled && result.url) {
+        const frame = $('websitePreview');
+        if (frame) frame.src = result.url;
       }
     } catch (error) { toast(error.message, true); }
   }
@@ -904,6 +925,7 @@
     });
     $('activateWebsite')?.addEventListener('click', activateWebsite);
     $('previewWebsite')?.addEventListener('click', previewWebsite);
+    $('toggleWebsiteSite')?.addEventListener('click', toggleWebsiteSite);
     $('saveNetlifyToken')?.addEventListener('click', saveNetlifyToken);
     $('publishWebsite')?.addEventListener('click', publishWebsite);
     $('createBackup')?.addEventListener('click', createBackup);
