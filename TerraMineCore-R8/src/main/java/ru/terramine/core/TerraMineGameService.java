@@ -624,7 +624,11 @@ public final class TerraMineGameService implements Listener {
             }
         }
         ItemStack offhandAfter=player.getInventory().getItemInOffHand();
-        if(isSpecialTool(offhandAfter) && !"earth".equals(toolMine(offhandAfter))) offhandAfter=null;
+        if(isSpecialTool(offhandAfter)) {
+            if(!"earth".equals(toolMine(offhandAfter))) offhandAfter=null;
+            else if(!earthPresent) earthPresent=true;
+            else offhandAfter=null;
+        }
         if(!earthPresent) {
             int empty=-1;
             for(int i=0;i<after.length;i++) if(after[i]==null || after[i].getType().isAir()) { empty=i; break; }
