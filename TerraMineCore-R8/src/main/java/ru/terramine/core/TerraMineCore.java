@@ -142,7 +142,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             } else muted.set("players." + id, null);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "tmgrant", "donate", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "ah", "ahadmin", "tmbalance", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
+        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "tmgrant", "donate", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "bur", "ah", "ahadmin", "tmbalance", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
             PluginCommand pc = Objects.requireNonNull(getCommand(cmd), "Missing command " + cmd);
             pc.setExecutor(this);
             pc.setTabCompleter(this);
@@ -633,7 +633,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; }
             openAdminPanel(p); return true;
         }
-        if (cmd.equals("tmfishroad") || cmd.equals("tmfinder") || cmd.equals("tmtool") || cmd.equals("tmgame")) {
+        if (cmd.equals("tmfishroad") || cmd.equals("tmfinder") || cmd.equals("tmtool") || cmd.equals("tmgame") || cmd.equals("bur")) {
             if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; }
             if (gameService == null) { p.sendMessage(msg("Игровая система ещё не загружена.")); return true; }
             return gameService.handleCommand(p, cmd, a);
