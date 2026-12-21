@@ -53,6 +53,7 @@ public final class TerraMineGameService implements Listener {
     private final File gameFile, playersFile, historyFile;
     private YamlConfiguration cfg, players, history;
     private final Map<UUID, Boolean> fishingMode = new HashMap<>();
+    private final Map<UUID, Long> sessionStarted = new HashMap<>();
     private final Map<String, MineDef> mines = new LinkedHashMap<>();
     private final Set<Material> resourceMaterials = EnumSet.noneOf(Material.class);
     private final Set<Material> fishingMaterials = EnumSet.noneOf(Material.class);
@@ -275,6 +276,8 @@ public final class TerraMineGameService implements Listener {
         ensureCurrentTool(p);
         applyOwnedEffects(p);
         refreshCustomUpgradeEnchantments(p);
+        sessionStarted.putIfAbsent(p.getUniqueId(), System.currentTimeMillis());
+        players.set(uid(p)+".name", p.getName());
     }
 
     private void ensureCurrentTool(Player p) {
@@ -853,6 +856,7 @@ public final class TerraMineGameService implements Listener {
             case COMPARATOR -> 20261264;
             case END_PORTAL_FRAME -> 20261265;
             case BARRIER -> title.contains("???") ? 20261268 : 0;
+            case GOLDEN_HELMET -> 20261269;
             default -> 0;
         };
     }
@@ -881,6 +885,7 @@ public final class TerraMineGameService implements Listener {
         inv.setItem(30,menuItem(Material.IRON_INGOT,"§bСтатистика",List.of("§7Нажми, чтобы открыть личную статистику.")));
         inv.setItem(37,menuItem(Material.IRON_PICKAXE,"§aИнструменты",List.of("§7Только инструмент текущей шахты","§eОткрыть")));
         inv.setItem(39,menuItem(Material.CLOCK,"§6История TM",List.of("§7Последние покупки и продажи","§eОткрыть историю")));
+        inv.setItem(34,menuItem(Material.GOLDEN_HELMET,"§6Таблица лидеров",List.of("§7Время в игре • Баланс • Блоки","§eТоп-3 игроков")));
         inv.setItem(16,menuItem(Material.COMPARATOR,"§7Настройки",List.of("§7Настройки игрового интерфейса")));
         inv.setItem(13,menuItem(Material.EXPERIENCE_BOTTLE,"§bУровень "+level(p),List.of("§7EXP: "+fmt(xp(p))+"/"+fmt(nextXp(level(p))),"§7Всего EXP: "+fmt(totalXp(p)))));
         inv.setItem(40,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
@@ -1173,6 +1178,59 @@ public final class TerraMineGameService implements Listener {
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
     }
 
+    private void openLeaderboard(Player viewer) {
+        MenuHolder holder=new MenuHolder("LEADERBOARD");
+        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Таблица лидеров");
+        fillFrame(inv);
+        inv.setItem(4,menuItem(Material.GOLDEN_HELMET,"§6Топ игроков",List.of("§7Три независимых рейтинга","§7Обновляется при открытии")));
+        addLeaderboardColumn(inv,10,"§eВремя в игре","playtime");
+        addLeaderboardColumn(inv,19,"§aБаланс TM","money");
+        addLeaderboardColumn(inv,28,"§bДобыто блоков","blocks");
+        inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
+        inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        viewer.openInventory(inv);
+    }
+
+    private void addLeaderboardColumn(Inventory inv,int firstSlot,String title,String metric) {
+        List<String> ids=new ArrayList<>(players.getKeys(false));
+        ids.removeIf(id -> { try { UUID.fromString(id); return false; } catch (IllegalArgumentException ex) { return true; } });
+        ids.sort((a,b) -> Long.compare(leaderboardValue(b,metric),leaderboardValue(a,metric)));
+        Material icon=metric.equals("money")?Material.GOLD_NUGGET:metric.equals("blocks")?Material.DIAMOND_PICKAXE:Material.CLOCK;
+        inv.setItem(firstSlot-1,menuItem(icon,title,List.of("§7Топ-3")));
+        for(int i=0;i<3;i++) {
+            if(i>=ids.size()) break;
+            String id=ids.get(i);
+            String name=players.getString(id+".name",id.substring(0,8));
+            long value=leaderboardValue(id,metric);
+            String shown=metric.equals("playtime")?formatPlaytime(value):metric.equals("money")?fmt(value)+" TM":fmt(value)+" блоков";
+            Material medal=i==0?Material.GOLD_BLOCK:i==1?Material.IRON_BLOCK:Material.COPPER_BLOCK;
+            inv.setItem(firstSlot+i,menuItem(i==0?Material.GOLDEN_HELMET:medal,
+                (i==0?"§6♛ #1 ":i==1?"§f#2 ":"§6#3 ")+name,
+                List.of("§7"+shown)));
+        }
+    }
+
+    private long leaderboardValue(String id,String metric) {
+        if(metric.equals("money")) {
+            try { return core.getTMBalance(UUID.fromString(id)); } catch (IllegalArgumentException ex) { return 0L; }
+        }
+        if(metric.equals("blocks")) return Math.max(0L,players.getLong(id+".stats.blocks-mined",0L));
+        long value=Math.max(0L,players.getLong(id+".stats.playtime-ms",0L));
+        try {
+            UUID uuid=UUID.fromString(id);
+            Player online=Bukkit.getPlayer(uuid);
+            Long started=sessionStarted.get(uuid);
+            if(online!=null && started!=null) value=Math.addExact(value,Math.max(0L,System.currentTimeMillis()-started));
+        } catch (Exception ignored) {}
+        return value;
+    }
+
+    private String formatPlaytime(long millis) {
+        long hours=millis/3_600_000L;
+        long minutes=(millis/60_000L)%60L;
+        return hours+" ч. "+minutes+" мин.";
+    }
+
     private void openHistory(Player p) { openHistory(p,0); }
 
     private void openHistory(Player p,int requestedPage) {
@@ -1227,6 +1285,7 @@ public final class TerraMineGameService implements Listener {
                     case 21 -> openSimple(p,"QUESTS","§bTerraMine • Задания","Квесты будут включены после утверждения списка и наград.");
                     case 28 -> openSimple(p,"REWARDS","§eTerraMine • Награды","Награды будут включены после утверждения таблицы.");
                     case 30 -> openStats(p);
+                    case 34 -> openLeaderboard(p);
                     case 37 -> openTools(p);
                     case 39 -> openHistory(p);
                     case 4,13 -> openProfile(p);
@@ -1269,6 +1328,10 @@ public final class TerraMineGameService implements Listener {
                 if (slot==45) openMainMenu(p);
                 else if (slot==47 && holder.pageIndex>0) openHistory(p,holder.pageIndex-1);
                 else if (slot==52) openHistory(p,holder.pageIndex+1);
+                else if (slot==53) p.closeInventory();
+            }
+            case "LEADERBOARD" -> {
+                if (slot==45) openMainMenu(p);
                 else if (slot==53) p.closeInventory();
             }
             case "PROFILE","STATS","QUESTS","REWARDS","SETTINGS" -> {
@@ -1792,8 +1855,34 @@ public final class TerraMineGameService implements Listener {
         }
     }
 
+    private void flushPlaytime(Player player) {
+        UUID id=player.getUniqueId();
+        Long started=sessionStarted.get(id);
+        if(started==null) return;
+        long elapsed=Math.max(0L,System.currentTimeMillis()-started);
+        String path=uid(player)+".stats.playtime-ms";
+        long total=players.getLong(path,0L);
+        try {
+            players.set(path,Math.addExact(total,elapsed));
+            players.set(uid(player)+".name",player.getName());
+            saveAtomic(players,playersFile);
+            sessionStarted.put(id,System.currentTimeMillis());
+        } catch (Exception ex) {
+            core.getLogger().severe("Playtime save failed for "+id+": "+ex.getMessage());
+        }
+    }
+
+    public void shutdown() {
+        for(Player player:Bukkit.getOnlinePlayers()) flushPlaytime(player);
+        save(players,playersFile);
+    }
+
     @EventHandler
-    public void onQuit(PlayerQuitEvent e) { fishingMode.remove(e.getPlayer().getUniqueId()); }
+    public void onQuit(PlayerQuitEvent e) {
+        flushPlaytime(e.getPlayer());
+        fishingMode.remove(e.getPlayer().getUniqueId());
+        sessionStarted.remove(e.getPlayer().getUniqueId());
+    }
 
     public boolean isMineRegion(Location location) { return mineAt(location)!=null; }
 }
