@@ -155,7 +155,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         });
         Bukkit.getScheduler().runTaskTimer(this, this::publishOnlineList, 20L, 20L);
         publishOnlineList();
-        getLogger().info("TerraMineCore 0.5.3-R6 включён. Автоблокировка дверей включена по умолчанию; авторизация, модерация, карта и игровые команды подключены.");
+        getLogger().info("TerraMineCore 0.5.5-R8 включён. Авторизация, модерация, карта и игровые команды подключены.");
     }
 
     @Override public void onDisable() {
@@ -907,14 +907,14 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if (!player.isOp()) { player.sendMessage(msg("Админ-панель доступна только OP.")); return; }
         Inventory inv = Bukkit.createInventory(new AdminPanelHolder(), 54, "§4TerraMine • Админ-панель");
         inv.setItem(4, menuItem(Material.NETHER_STAR, "§c§lАДМИНИСТРАТОР", List.of("§7Доступ: §aOP подтверждён", "§8Все команды запускаются от твоего имени")));
-        inv.setItem(10, menuItem(Material.GOLDEN_AXE, "§6Выдать топорик добычи", List.of("§7Выдаёт штатный инструмент /tmedit", "§eНажми для получения")));
-        inv.setItem(12, menuItem(Material.EMERALD_BLOCK, "§aРазрешить добычу", List.of("§7Выполнит /tmzone allow <имя>", "§eЗапросит имя зоны в чате")));
-        inv.setItem(14, menuItem(Material.REDSTONE_BLOCK, "§cУбрать разрешение", List.of("§7Выполнит /tmzone remove <имя>", "§eЗапросит имя зоны в чате")));
+        inv.setItem(10, menuItem(Material.GOLDEN_AXE, "§6Инструмент порталов", List.of("§7Выдать Portal Wand для шахты Земля", "§eКоманда /tmportal wand earth")));
+        inv.setItem(12, menuItem(Material.EMERALD_BLOCK, "§aСписок порталов", List.of("§7Показывает настроенные порталы", "§eКоманда /tmportal list")));
+        inv.setItem(14, menuItem(Material.REDSTONE_BLOCK, "§cСтатус генератора карты", List.of("§7Показывает состояние TerraMine", "§eКоманда /tmworld status")));
         inv.setItem(16, menuItem(Material.IRON_DOOR, "§6Инструмент дверей", List.of("§7Отдельный инструмент /tmdoor", "§7Двери, люки, калитки", "§eОткрыть настройки зон")));
-        inv.setItem(19, menuItem(Material.MAP, "§bСписок зон добычи", List.of("§7Команда /tmzone list")));
+        inv.setItem(19, menuItem(Material.MAP, "§bЗоны дверей", List.of("§7Список настроенных зон дверей", "§eКоманда /tmdoor list")));
         inv.setItem(21, menuItem(Material.ENDER_PEARL, "§dРежим пустоты", List.of("§7Сейчас: " + (voidMode.contains(player.getUniqueId()) ? "§aВКЛ" : "§cВЫКЛ"), "§eПереключить /tmvoid")));
         inv.setItem(23, menuItem(Material.REDSTONE_LAMP, "§eВзаимодействие в спавне", List.of("§7Сейчас: " + (adminInteractEnabled ? "§aВКЛ" : "§cВЫКЛ"), "§eПереключить /tmadmininteract")));
-        inv.setItem(25, menuItem(Material.SHIELD, "§cПанель наказаний", List.of("§7Открыть штатную /paneladm")));
+        inv.setItem(25, menuItem(Material.SHIELD, "§cОткрытые жалобы", List.of("§7Список жалоб игроков", "§eКоманда /reports")));
         inv.setItem(28, menuItem(Material.COMMAND_BLOCK, "§cКомандный блок", List.of("§7Выдать себе 1 обычный", "§8Только если у тебя OP")));
         inv.setItem(29, menuItem(Material.CHAIN_COMMAND_BLOCK, "§cЦепной командный блок", List.of("§7Выдать себе 1 цепной")));
         inv.setItem(30, menuItem(Material.REPEATING_COMMAND_BLOCK, "§cПовторяющийся командный блок", List.of("§7Выдать себе 1 повторяющийся")));
@@ -923,7 +923,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         inv.setItem(34, menuItem(Material.MOSS_CARPET, "§aМоховой ковёр под водой", List.of("§7Сохраняет воду через BlockDisplay", "§7Декоративный: без коллизии")));
         inv.setItem(37, menuItem(Material.TOTEM_OF_UNDYING, "§eРежим бога", List.of("§7Переключить /god")));
         inv.setItem(39, menuItem(Material.FEATHER, "§bПолёт", List.of("§7Переключить /fly")));
-        inv.setItem(43, menuItem(Material.COMPASS, "§bСтатус карты", List.of("§7Выполнить /tmmap")));
+        inv.setItem(43, menuItem(Material.COMPASS, "§bСтатус карты", List.of("§7Выполнить /tmworld status")));
         inv.setItem(49, menuItem(Material.BARRIER, "§cЗакрыть", List.of("§7Закрыть админ-панель")));
         for (int i = 45; i < 54; i++) if (i != 49) inv.setItem(i, menuItem(Material.BLACK_STAINED_GLASS_PANE, "§8TerraMine Admin", List.of("§7Только OP")));
         player.openInventory(inv);
@@ -944,14 +944,14 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if (!player.isOp()) { player.closeInventory(); player.sendMessage(msg("OP-права не обнаружены. Панель закрыта.")); return; }
         int slot = event.getRawSlot();
         switch (slot) {
-            case 10 -> { player.closeInventory(); player.performCommand("tmedit"); }
-            case 12 -> askForZoneName(player, "zone_allow");
-            case 14 -> askForZoneName(player, "zone_remove");
+            case 10 -> { player.closeInventory(); player.performCommand("tmportal wand earth"); }
+            case 12 -> { player.closeInventory(); player.performCommand("tmportal list"); }
+            case 14 -> { player.closeInventory(); player.performCommand("tmworld status"); }
             case 16 -> { player.closeInventory(); player.performCommand("tmdoor"); }
-            case 19 -> { player.closeInventory(); player.performCommand("tmzone list"); }
+            case 19 -> { player.closeInventory(); player.performCommand("tmdoor list"); }
             case 21 -> { player.closeInventory(); player.performCommand("tmvoid " + (voidMode.contains(player.getUniqueId()) ? "off" : "on")); }
             case 23 -> { player.closeInventory(); player.performCommand("tmadmininteract " + (adminInteractEnabled ? "off" : "on")); }
-            case 25 -> { player.closeInventory(); player.performCommand("paneladm"); }
+            case 25 -> { player.closeInventory(); player.performCommand("reports"); }
             case 28 -> { player.closeInventory(); player.performCommand("tmcmd give " + player.getName() + " normal 1"); }
             case 29 -> { player.closeInventory(); player.performCommand("tmcmd give " + player.getName() + " chain 1"); }
             case 30 -> { player.closeInventory(); player.performCommand("tmcmd give " + player.getName() + " repeating 1"); }
@@ -960,7 +960,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             case 34 -> { player.closeInventory(); player.performCommand("tmwater give " + player.getName() + " MOSS_CARPET 16"); }
             case 37 -> { player.closeInventory(); player.performCommand("god"); }
             case 39 -> { player.closeInventory(); player.performCommand("fly"); }
-            case 43 -> { player.closeInventory(); player.performCommand("tmmap"); }
+            case 43 -> { player.closeInventory(); player.performCommand("tmworld status"); }
             case 49 -> player.closeInventory();
             default -> { }
         }
