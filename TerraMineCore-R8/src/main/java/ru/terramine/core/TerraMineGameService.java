@@ -1788,9 +1788,9 @@ private String toolDisplayName(String mine) {
                 return;
             }
         }
-        int required=cfg.getInt("requirements.upgrades."+key+"."+next,0);
-        if (key.equals("bur") && required<0) {
-            p.sendMessage("§eТребуемый уровень игрока для БУРа ещё не утверждён. TM не списаны.");
+        int required=cfg.getInt("requirements.upgrades."+key+"."+next,-1);
+        if(required<0) {
+            p.sendMessage("§eТребуемый уровень игрока для этого улучшения ещё не утверждён. TM не списаны.");
             return;
         }
         if (level(p)<required) { p.sendMessage("§cНужен уровень игрока "+required+"."); return; }
