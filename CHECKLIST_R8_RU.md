@@ -121,3 +121,10 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] Плагин собран после этих изменений: Actions run 50774942274 — success, commit 37c0331cdfb3e898294b8d8b603cd757d904048e.
 - [ ] Это пока личный buyback/overflow, не полноценный публичный FunTime-аукцион с объявлениями других игроков, сроками и ставками.
 - [ ] Runtime-тест на Paper и crash-recovery тест ещё не выполнялись; цены продажи должны быть настроены до включения overflow-покупок.
+
+## Последний проверенный пакет R8 (run 50774942274)
+- Plugin JAR SHA-256: `ae538ebd9f011b87b3cd56a74facde539ddd3a96f299fbebcf16a5e710c7f810`.
+- Resource pack SHA-1 (server.properties): `3025740c3949354be5996a238fa2e71af5c818de`.
+- Resource pack SHA-256: `ff59e87d8184717b87425cf4e8d376d1de461205cdc04f548240fd4b2b3ad90a`.
+- ZIP CRC clean; 128 entries; pack_format 15; 128-entry archive contains the bedrock unknown-mine model.
+- Actions artifacts: plugin `17426229007`, resource pack `17426617379`.
