@@ -408,6 +408,42 @@ public final class TerraMineGameService implements Listener {
             return false;
         }
     }
+
+    /**
+     * /ah purchases are always delivered to the buyer's private warehouse first.
+     * Two free warehouse slots are required by the owner's purchase rule.
+     */
+    public boolean canStoreAhPurchase(Player p,ItemStack stack) {
+        if(p==null || stack==null || stack.getType().isAir() || !isAllowedResource(stack.getType())) return false;
+        int freeSlots=Math.max(0,capacitySlots(p)-usedSlots(p));
+        return freeSlots>=2 && hasWarehouseSpace(p,stack.getType(),stack.getAmount());
+    }
+
+    /**
+     * Idempotent warehouse delivery: the transaction marker and item quantity are
+     * committed to players.yml together, so a retry after a restart cannot duplicate it.
+     */
+    public synchronized boolean storeAhPurchase(Player p,String transactionId,ItemStack stack) {
+        if(p==null || transactionId==null || !transactionId.matches("[a-f0-9]{32}")
+            || stack==null || stack.getType().isAir() || !isAllowedResource(stack.getType())) return false;
+        String marker=uid(p)+".ah-deliveries."+transactionId;
+        if(players.getBoolean(marker,false)) return true;
+        if(!canStoreAhPurchase(p,stack)) return false;
+        String itemPath=uid(p)+".warehouse.items."+stack.getType().name();
+        long next;
+        try { next=Math.addExact(players.getLong(itemPath,0L),stack.getAmount()); }
+        catch(ArithmeticException ex) { return false; }
+        players.set(itemPath,next);
+        players.set(marker,true);
+        try {
+            saveAtomic(players,playersFile);
+            return true;
+        } catch(IOException ex) {
+            players=YamlConfiguration.loadConfiguration(playersFile);
+            core.getLogger().severe("Could not deliver /ah purchase "+transactionId+" to warehouse for "+p.getUniqueId()+": "+ex.getMessage());
+            return false;
+        }
+    }
     private Map<Material,Long> warehouseItems(Player p) {
         Map<Material,Long> out=new TreeMap<>(Comparator.comparing(Enum::name));
         ConfigurationSection sec=players.getConfigurationSection(uid(p)+".warehouse.items");
@@ -1461,17 +1497,40 @@ public final class TerraMineGameService implements Listener {
             e.setCancelled(true); p.sendMessage("§cДля шахты «"+mine.name+"» нужен персональный инструмент TerraMine."); return;
         }
         Material type=e.getBlock().getType();
-        if (!hasWarehouseSpace(p,type,1)) {
-            e.setCancelled(true); p.sendMessage("§cСклад заполнен. Расширь склад или продай ресурсы."); return;
-        }
         Block block=e.getBlock();
         BlockData restore=block.getBlockData().clone();
         Location loc=block.getLocation().clone();
         e.setCancelled(true);
         block.setType(Material.AIR,false);
-        if (!addWarehouse(p,type,1)) {
+
+        boolean stored=false;
+        if (hasWarehouseSpace(p,type,1)) {
+            // A warehouse write failure must restore the block; do not try a second
+            // destination because a failed disk write can have an ambiguous outcome.
+            stored=addWarehouse(p,type,1);
+            if (!stored) {
+                block.setBlockData(restore,false);
+                p.sendMessage("§cНе удалось сохранить ресурс на склад. Блок восстановлен, попробуй позже.");
+                return;
+            }
+        } else {
+            ItemStack mined=new ItemStack(type,1);
+            if (fitsInPlayerInventory(p,mined)) {
+                Map<Integer,ItemStack> overflow=p.getInventory().addItem(mined);
+                stored=overflow.isEmpty();
+                if (stored) p.saveData();
+            }
+            if (!stored && isAuctionableRareResource(type)) {
+                long unitPrice=salePrice(type);
+                if (unitPrice>0 && core.addOverflowStackToAh(p,mined,unitPrice)) {
+                    stored=true;
+                    p.sendMessage("§eСклад и инвентарь заполнены. Редкий блок помещён в твой личный /ah.");
+                }
+            }
+        }
+        if (!stored) {
             block.setBlockData(restore,false);
-            p.sendMessage("§cНе удалось сохранить ресурс на склад. Блок восстановлен, попробуй позже.");
+            p.sendMessage("§cСклад и инвентарь заполнены. Этот ресурс нельзя отправить в личный /ah. Освободи место и попробуй снова.");
             return;
         }
         long xpGain=cfg.getLong("xp.blocks."+type.name(),cfg.getLong("xp.mine."+mine.id,0));
