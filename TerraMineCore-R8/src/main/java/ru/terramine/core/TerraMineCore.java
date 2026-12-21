@@ -75,6 +75,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     private final Map<UUID, Long> portalCooldown = new ConcurrentHashMap<>();
     private final Map<UUID, String> selectedLost = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> lostPage = new ConcurrentHashMap<>();
+    private final Set<UUID> ahPurchaseInFlight = ConcurrentHashMap.newKeySet();
+    private NamespacedKey ahClaimKey;
     private File usersFile, reportsFile, balancesFile, lostFile, mutedFile;
     private YamlConfiguration users, reports, balances, lost, muted;
     private final Map<UUID, Long> muteUntil = new ConcurrentHashMap<>();
@@ -107,6 +109,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
 
     @Override public void onEnable() {
         saveDefaultConfig();
+        ahClaimKey = new NamespacedKey(this, "ah_claim");
         adminInteractEnabled = getConfig().getBoolean("spawn-protection.admin-interact-enabled", true);
         usersFile = new File(getDataFolder(), "users.yml");
         reportsFile = new File(getDataFolder(), "reports.yml");
@@ -188,6 +191,131 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         }
     }
 
+    /**
+     * Base price is per one item. The buyback charge is 2x for every unit
+     * in the stored stack, not 2x once per stack.
+     * Returns -1 if the amount is invalid or the total overflows long.
+     */
+    private long calculateAhTotalPrice(long basePrice,ItemStack stack) {
+        if(basePrice<=0 || stack==null || stack.getType().isAir() || stack.getAmount()<=0) return -1L;
+        try {
+            return Math.multiplyExact(Math.multiplyExact(basePrice,(long)stack.getAmount()),2L);
+        } catch(ArithmeticException ex) {
+            return -1L;
+        }
+    }
+
+    private int emptyPlayerStorageSlots(Player p) {
+        int empty=0;
+        for(ItemStack item:p.getInventory().getStorageContents())
+            if(item==null || item.getType().isAir()) empty++;
+        return empty;
+    }
+
+    private boolean fitsInPlayerInventory(Player p,ItemStack stack) {
+        ItemStack[] contents=p.getInventory().getStorageContents();
+        for(int i=0;i<contents.length;i++) if(contents[i]!=null) contents[i]=contents[i].clone();
+        Inventory simulation=Bukkit.createInventory(null,contents.length);
+        simulation.setContents(contents);
+        return simulation.addItem(stack.clone()).isEmpty();
+    }
+
+    private boolean hasAhClaim(Player p,String transactionId) {
+        for(ItemStack item:p.getInventory().getContents()) {
+            if(item==null || item.getType().isAir() || !item.hasItemMeta()) continue;
+            String value=item.getItemMeta().getPersistentDataContainer().get(ahClaimKey,PersistentDataType.STRING);
+            if(transactionId.equals(value)) return true;
+        }
+        return false;
+    }
+
+    private boolean deliverAhPurchaseToInventory(Player p,String transactionId,ItemStack stack) {
+        if(hasAhClaim(p,transactionId)) return true;
+        if(emptyPlayerStorageSlots(p)<2 || !fitsInPlayerInventory(p,stack)) return false;
+        ItemStack claimed=stack.clone();
+        ItemMeta meta=claimed.getItemMeta();
+        meta.getPersistentDataContainer().set(ahClaimKey,PersistentDataType.STRING,transactionId);
+        claimed.setItemMeta(meta);
+        Map<Integer,ItemStack> overflow=p.getInventory().addItem(claimed);
+        if(!overflow.isEmpty()) {
+            // Remove any partially inserted claim-marked stack before retrying later.
+            ItemStack[] contents=p.getInventory().getContents();
+            boolean changed=false;
+            for(int i=0;i<contents.length;i++) {
+                ItemStack current=contents[i];
+                if(current==null || current.getType().isAir() || !current.hasItemMeta()) continue;
+                String value=current.getItemMeta().getPersistentDataContainer().get(ahClaimKey,PersistentDataType.STRING);
+                if(transactionId.equals(value)) { contents[i]=null; changed=true; }
+            }
+            if(changed) p.getInventory().setContents(contents);
+            return false;
+        }
+        p.saveData();
+        return hasAhClaim(p,transactionId);
+    }
+
+    private boolean deliverAhPurchase(Player p,String transactionId,ItemStack stack) {
+        if(gameService!=null && gameService.storeAhPurchase(p,transactionId,stack)) return true;
+        return deliverAhPurchaseToInventory(p,transactionId,stack);
+    }
+
+    /**
+     * Finish paid /ah deliveries after login or when /ah is opened again.
+     * PREPARED records are reconciled against the durable balance before delivery.
+     */
+    private synchronized void reconcileAhPurchases(Player p) {
+        ConfigurationSection section=lost.getConfigurationSection("purchases");
+        if(section==null) return;
+        String playerId=p.getUniqueId().toString();
+        for(String transactionId:new ArrayList<>(section.getKeys(false))) {
+            String base="purchases."+transactionId;
+            if(!playerId.equals(lost.getString(base+".uuid",""))) continue;
+            String status=lost.getString(base+".status","");
+            if("PREPARED".equalsIgnoreCase(status)) {
+                long before=lost.getLong(base+".balance-before",Long.MIN_VALUE);
+                long after=lost.getLong(base+".balance-after",Long.MIN_VALUE);
+                long current=getTMBalance(p.getUniqueId());
+                if(current==before) {
+                    lost.set(base,null); // Debit never reached disk: keep the original listing.
+                    try { saveLostAtomic(); } catch(IOException ex) { getLogger().severe("Could not clear unpaid /ah journal "+transactionId+": "+ex.getMessage()); }
+                    continue;
+                }
+                if(current!=after) {
+                    p.sendMessage(msg("Покупка /ah ожидает проверки баланса. Не повторяй её и обратись к администрации."));
+                    continue;
+                }
+                String entry=lost.getString(base+".entry","");
+                if(!entry.isEmpty()) lost.set(playerId+".items."+entry,null);
+                lost.set(base+".status","PAID");
+                try { saveLostAtomic(); }
+                catch(IOException ex) {
+                    lost=YamlConfiguration.loadConfiguration(lostFile);
+                    getLogger().severe("Could not advance /ah purchase journal "+transactionId+": "+ex.getMessage());
+                    continue;
+                }
+                status="PAID";
+            }
+            if(!"PAID".equalsIgnoreCase(status)) continue;
+            ItemStack stack=lost.getItemStack(base+".stack");
+            if(stack==null || stack.getType().isAir()) {
+                p.sendMessage(msg("Оплаченный предмет /ah требует проверки администрацией."));
+                continue;
+            }
+            if(deliverAhPurchase(p,transactionId,stack)) {
+                lost.set(base+".status","DELIVERED");
+                lost.set(base+".delivered-at",System.currentTimeMillis());
+                lost.set(base+".stack",null);
+                try { saveLostAtomic(); }
+                catch(IOException ex) {
+                    lost=YamlConfiguration.loadConfiguration(lostFile);
+                    getLogger().severe("Could not finalize /ah delivery "+transactionId+": "+ex.getMessage());
+                }
+            } else {
+                p.sendMessage(msg("Покупка уже оплачена, предмет сохранён в доставке. Освободи 2 слота в инвентаре или складе и снова открой /ah."));
+            }
+        }
+    }
+
     private void reconcilePendingAhItems() {
         boolean changed=false;
         for(String playerId:lost.getKeys(false)) {
@@ -219,9 +347,32 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         }
     }
 
+
+    public synchronized boolean addOverflowStackToAh(Player player,ItemStack stack,long basePrice) {
+        if(player==null || !player.isOnline() || stack==null || stack.getType().isAir()
+            || basePrice<=0 || calculateAhTotalPrice(basePrice,stack)<0) return false;
+        String id=player.getUniqueId().toString();
+        String entry=UUID.randomUUID().toString().replace("-","");
+        String path=id+".items."+entry;
+        lost.set(path+".stack",stack.clone());
+        lost.set(path+".base-price",basePrice);
+        lost.set(path+".created",System.currentTimeMillis());
+        lost.set(path+".pending",false);
+        lost.set(path+".source","mine-break");
+        try {
+            saveLostAtomic();
+            return true;
+        } catch(IOException ex) {
+            lost=YamlConfiguration.loadConfiguration(lostFile);
+            getLogger().severe("Could not journal mined /ah overflow for "+id+": "+ex.getMessage());
+            return false;
+        }
+    }
+
     public synchronized boolean addOverflowToAh(Player player, Item entity, long basePrice) {
         if (player==null || !player.isOnline() || entity==null || entity.isDead()
-            || entity.getItemStack()==null || entity.getItemStack().getType().isAir() || basePrice<=0) return false;
+            || entity.getItemStack()==null || entity.getItemStack().getType().isAir()
+            || basePrice<=0 || calculateAhTotalPrice(basePrice,entity.getItemStack())<0) return false;
         String id=player.getUniqueId().toString();
         String entry=UUID.randomUUID().toString().replace("-","");
         String path=id+".items."+entry;
@@ -330,6 +481,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             users.set(id + ".name", p.getName()); users.set(id + ".salt", salt); users.set(id + ".hash", hash(pass, Base64.getDecoder().decode(salt))); users.set(id + ".fails", 0);
             save(users, usersFile); authenticated.add(p.getUniqueId());
             if (gameService != null) gameService.afterAuthentication(p);
+            reconcileAhPurchases(p);
             p.sendMessage(msg("Регистрация завершена. Добро пожаловать!"));
         } catch (Exception e) { p.sendMessage(msg("Ошибка сохранения аккаунта. Сообщи администрации.")); getLogger().severe(e.toString()); }
     }
@@ -340,6 +492,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if (verify(pass, users.getString(id + ".salt", ""), users.getString(id + ".hash", ""))) {
             users.set(id + ".fails", 0); save(users, usersFile); authenticated.add(p.getUniqueId());
             if (gameService != null) gameService.afterAuthentication(p);
+            reconcileAhPurchases(p);
             p.sendMessage(msg("Вход выполнен! Приятной игры."));
         } else {
             int fails = users.getInt(id + ".fails", 0) + 1; users.set(id + ".fails", fails);
@@ -518,7 +671,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             s.sendMessage(msg("Доступ операторов к взаимодействию в защищённой зоне: " + (adminInteractEnabled ? "§aВКЛ" : "§cВЫКЛ")));
             return true;
         }
-        if (cmd.equals("ah")) { if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; } if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; } openLostMenu(p, 0); return true; }
+        if (cmd.equals("ah")) { if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; } if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; } reconcileAhPurchases(p); openLostMenu(p, 0); return true; }
         if (cmd.equals("ahadmin")) { handleLostAdmin(s, a); return true; }
         return false;
     }
@@ -537,7 +690,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
 
     private void handleLostAdmin(CommandSender sender,String[] args) {
         if(!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
-        sender.sendMessage(msg("Старое администрирование восстановления вещей временно не используется. /ah будет заменён новой системой склада и аукциона."));
+        sender.sendMessage(msg("/ah — личный список потерянных редких предметов. Лоты видит только их владелец; общей торговли между игроками нет."));
     }
 
     private boolean opOnly(CommandSender sender) {
@@ -1127,28 +1280,59 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     private void openLostMenu(Player p, int requestedPage) {
         List<String> ids = lostIds(p.getUniqueId()); int page = Math.max(0, Math.min(requestedPage, Math.max(0, (ids.size() - 1) / 16))); lostPage.put(p.getUniqueId(), page);
         Inventory inv = Bukkit.createInventory(new LostMenuHolder(), 54, "§6TerraMine • Аукцион");
-        ItemStack info = menuItem(Material.COMPASS, "§6Правила площадки", List.of("§7Лоты из редких ресурсов и защищённых предметов.", "§eЦена выкупа: базовая цена × 2.", "§8Страница " + (page + 1) + "/" + Math.max(1, (ids.size() + 15) / 16)));
+        ItemStack info = menuItem(Material.COMPASS, "§6Твой личный список потерь", List.of(
+            "§7Здесь отображаются только твои предметы.",
+            "§7Другие игроки не видят эти лоты.",
+            "§eЦена каждого предмета: базовая цена × 2.",
+            "§7Для стопки цена считается за каждую единицу.",
+            "§8Страница " + (page + 1) + "/" + Math.max(1, (ids.size() + 15) / 16)));
         inv.setItem(4, info);
         for (int i = 0; i < 16; i++) {
             int idx = page * 16 + i; if (idx >= ids.size()) break;
-            String id = ids.get(idx); ItemStack stack = lost.getItemStack(p.getUniqueId() + ".items." + id + ".stack"); if (stack == null) continue;
-            ItemStack shown = stack.clone(); ItemMeta meta = shown.getItemMeta(); long price = lost.getLong(p.getUniqueId() + ".items." + id + ".base-price") * 2L;
-            List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>(); meta.setDisplayName("§f"+niceMaterial(stack.getType())); lore.add("§7Цена: §e"+String.format(Locale.US, "%,d", price)+" TM"); lore.add("§7Нажми, чтобы посмотреть лот."); meta.setLore(lore); shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
+            String id = ids.get(idx); String base=p.getUniqueId()+".items."+id;
+            ItemStack stack = lost.getItemStack(base+".stack"); if (stack == null) continue;
+            long unitPrice=lost.getLong(base+".base-price",0L);
+            long totalPrice=calculateAhTotalPrice(unitPrice,stack);
+            ItemStack shown = stack.clone(); ItemMeta meta = shown.getItemMeta();
+            List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+            meta.setDisplayName("§f"+niceMaterial(stack.getType()));
+            lore.add("§7Количество: §e"+stack.getAmount()+" шт.");
+            lore.add("§7Выкуп за 1 шт.: "+(unitPrice>0?"§e"+String.format(Locale.US,"%,d",unitPrice*2L)+" TM":"§cне рассчитано"));
+            lore.add("§7Цена всего лота: "+(totalPrice>0?"§e"+String.format(Locale.US,"%,d",totalPrice)+" TM":"§cслишком большая сумма"));
+            lore.add("§7Нажми, чтобы выбрать лот.");
+            meta.setLore(lore); shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
         }
         String selected = selectedLost.get(p.getUniqueId());
         if (selected == null || !lost.contains(p.getUniqueId() + ".items." + selected)) selected = ids.isEmpty() ? null : ids.get(Math.min(page * 16, ids.size() - 1));
         if (selected != null) {
-            selectedLost.put(p.getUniqueId(), selected); ItemStack item = lost.getItemStack(p.getUniqueId() + ".items." + selected + ".stack");
+            selectedLost.put(p.getUniqueId(), selected); String base=p.getUniqueId()+".items."+selected;
+            ItemStack item = lost.getItemStack(base+".stack");
             if (item != null) {
-                ItemStack detail = item.clone(); ItemMeta meta = detail.getItemMeta(); long price = lost.getLong(p.getUniqueId() + ".items." + selected + ".base-price") * 2L;
-                meta.setDisplayName("§e" + niceMaterial(item.getType())); meta.setLore(List.of("§7Редкий предмет, ожидающий выкупа.")); detail.setItemMeta(meta); inv.setItem(14, detail);
-                inv.setItem(23, menuItem(Material.BOOK, "§6Описание лота", List.of("§7Лот закреплён за твоим аккаунтом.", "§7Предмет нельзя передать другому игроку.")));
-                inv.setItem(32, menuItem(Material.PAPER, "§fВыбранный лот", List.of("§7Цена указана на карточке слева.")));
-                inv.setItem(41, menuItem(Material.LIME_STAINED_GLASS_PANE, "§aВыкупить лот", List.of("§7Нажми, чтобы купить предмет.")));
+                long unitPrice=lost.getLong(base+".base-price",0L);
+                long totalPrice=calculateAhTotalPrice(unitPrice,item);
+                ItemStack detail = item.clone(); ItemMeta meta = detail.getItemMeta();
+                meta.setDisplayName("§e" + niceMaterial(item.getType()));
+                meta.setLore(List.of("§7Количество: §e"+item.getAmount()+" шт.",
+                    "§7Базовая цена за 1 шт.: §e"+String.format(Locale.US,"%,d",Math.max(0L,unitPrice))+" TM",
+                    "§7Выкуп за 1 шт.: "+(unitPrice>0?"§e"+String.format(Locale.US,"%,d",unitPrice*2L)+" TM":"§cне рассчитано"),
+                    "§7Выкуп за весь стек: "+(totalPrice>0?"§e"+String.format(Locale.US,"%,d",totalPrice)+" TM":"§cсумма превышает лимит")));
+                detail.setItemMeta(meta); inv.setItem(14, detail);
+                inv.setItem(23, menuItem(Material.BOOK, "§6Личный лот", List.of(
+                    "§7Это предмет, который не поместился",
+                    "§7на склад или в инвентарь.",
+                    "§7Выкуп доступен только владельцу.")));
+                inv.setItem(32, menuItem(Material.PAPER, "§fПодтверждение покупки", List.of(
+                    "§7Цена считается по всему количеству.",
+                    "§7Нужно минимум 2 свободных слота",
+                    "§7в инвентаре или на складе.")));
+                inv.setItem(41, menuItem(Material.LIME_STAINED_GLASS_PANE, "§aВыкупить за "+(totalPrice>0?String.format(Locale.US,"%,d",totalPrice)+" TM":"недоступно"),
+                    List.of("§7Предмет сначала поступит на склад,", "§7а если там нет места — в инвентарь.")));
             }
-        } else { inv.setItem(14, menuItem(Material.BARRIER, "§cЛотов пока нет", List.of("§7Редкие предметы появятся здесь, если склад и инвентарь заполнены.")));
-            inv.setItem(23, menuItem(Material.BOOK, "§6Аукцион", List.of("§7Выбирай лот в списке слева.")));
-            inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена", List.of("§7Базовая цена × 2."))); }
+        } else {
+            inv.setItem(14, menuItem(Material.BARRIER, "§cПотерянных предметов нет", List.of("§7Редкие ресурсы появятся здесь, если склад и инвентарь заполнены.")));
+            inv.setItem(23, menuItem(Material.BOOK, "§6Личный список", List.of("§7Здесь только твои потерянные предметы.")));
+            inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена", List.of("§7Базовая цена × 2 за каждый предмет.")));
+        }
         inv.setItem(45, menuItem(Material.ARROW, "§eНазад", List.of("§7Предыдущая страница")));
         inv.setItem(47, menuItem(Material.PAPER, "§7Баланс", List.of("§e" + String.format(Locale.US, "%,d", balances.getLong(p.getUniqueId().toString(), 0)) + " TM")));
         inv.setItem(51, menuItem(Material.ARROW, "§eВперёд", List.of("§7Следующая страница")));
@@ -1171,20 +1355,120 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             if (idx >= 0 && idx < ids.size()) { selectedLost.put(p.getUniqueId(), ids.get(idx)); openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0)); }
         }
     }
-    private void purchaseLostItem(Player p) {
-        String id = selectedLost.get(p.getUniqueId()); if (id == null) { p.sendMessage(msg("Сначала выбери предмет.")); return; }
-        String base = p.getUniqueId() + ".items." + id; ItemStack stack = lost.getItemStack(base + ".stack"); if (stack == null) { p.sendMessage(msg("Предмет больше недоступен.")); openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0)); return; }
-        long price; try { price = Math.multiplyExact(lost.getLong(base + ".base-price"), 2L); } catch (Exception ex) { p.sendMessage(msg("Ошибка цены предмета.")); return; }
-        String uid = p.getUniqueId().toString(); long balance = balances.getLong(uid, 0);
-        if (balance < price) { p.sendMessage(msg("Недостаточно TM. Нужно " + String.format(Locale.US, "%,d", price) + " TM.")); return; }
-        if (p.getInventory().firstEmpty() == -1) { p.sendMessage(msg("Освободи слот в инвентаре перед покупкой.")); return; }
-        balances.set(uid, balance - price); lost.set(base, null); save(balances, balancesFile); save(lost, lostFile);
-        Map<Integer, ItemStack> overflow = p.getInventory().addItem(stack.clone());
-        if (!overflow.isEmpty()) { // Roll back if inventory unexpectedly filled between the check and insertion.
-            balances.set(uid, balance); lost.set(base + ".stack", stack); lost.set(base + ".base-price", price / 2L); lost.set(base + ".created", System.currentTimeMillis()); save(balances, balancesFile); save(lost, lostFile);
-            p.sendMessage(msg("Инвентарь заполнен. Покупка отменена.")); return;
+    private synchronized void purchaseLostItem(Player p) {
+        UUID playerId=p.getUniqueId();
+        if(!ahPurchaseInFlight.add(playerId)) return;
+        try {
+            reconcileAhPurchases(p);
+            ConfigurationSection purchases=lost.getConfigurationSection("purchases");
+            if(purchases!=null) for(String tx: purchases.getKeys(false)) {
+                String txBase="purchases."+tx;
+                if(playerId.toString().equals(lost.getString(txBase+".uuid",""))
+                    && ("PREPARED".equalsIgnoreCase(lost.getString(txBase+".status",""))
+                        || "PAID".equalsIgnoreCase(lost.getString(txBase+".status","")))) {
+                    p.sendMessage(msg("Предыдущая покупка /ah ещё обрабатывается. Не нажимай выкуп повторно."));
+                    return;
+                }
+            }
+
+            String entry=selectedLost.get(playerId);
+            if(entry==null) { p.sendMessage(msg("Сначала выбери предмет.")); return; }
+            String uid=playerId.toString();
+            String itemPath=uid+".items."+entry;
+            ItemStack stack=lost.getItemStack(itemPath+".stack");
+            if(stack==null || stack.getType().isAir()) {
+                p.sendMessage(msg("Предмет больше недоступен."));
+                openLostMenu(p,lostPage.getOrDefault(playerId,0));
+                return;
+            }
+
+            long unitBasePrice=lost.getLong(itemPath+".base-price",0L);
+            long price=calculateAhTotalPrice(unitBasePrice,stack);
+            if(price<=0) { p.sendMessage(msg("Цена лота не рассчитана или превышает лимит. Покупка отключена.")); return; }
+
+            boolean warehouseReady=gameService!=null && gameService.canStoreAhPurchase(p,stack);
+            boolean inventoryReady=emptyPlayerStorageSlots(p)>=2 && fitsInPlayerInventory(p,stack);
+            if(!warehouseReady && !inventoryReady) {
+                p.sendMessage(msg("Инвентарь/склад забиты или заняты. Освободи 2 слота и попробуй снова."));
+                return;
+            }
+
+            long balance=getTMBalance(playerId);
+            if(balance<price) {
+                p.sendMessage(msg("Недостаточно TM. Нужно "+String.format(Locale.US,"%,d",price)+" TM."));
+                return;
+            }
+            long after=balance-price;
+            String txid=UUID.randomUUID().toString().replace("-","");
+            String txBase="purchases."+txid;
+            lost.set(txBase+".status","PREPARED");
+            lost.set(txBase+".uuid",uid);
+            lost.set(txBase+".entry",entry);
+            lost.set(txBase+".stack",stack.clone());
+            lost.set(txBase+".price",price);
+            lost.set(txBase+".balance-before",balance);
+            lost.set(txBase+".balance-after",after);
+            lost.set(txBase+".destination",warehouseReady?"WAREHOUSE":"INVENTORY");
+            lost.set(txBase+".created",System.currentTimeMillis());
+            try {
+                saveLostAtomic();
+            } catch(IOException ex) {
+                lost=YamlConfiguration.loadConfiguration(lostFile);
+                getLogger().severe("Could not prepare /ah purchase "+txid+": "+ex.getMessage());
+                p.sendMessage(msg("Не удалось записать покупку. TM не списаны, лот сохранён."));
+                return;
+            }
+
+            try {
+                setTMBalance(playerId,after);
+            } catch(IOException ex) {
+                lost=YamlConfiguration.loadConfiguration(lostFile);
+                lost.set(txBase,null);
+                try { saveLostAtomic(); } catch(IOException cleanup) { getLogger().severe("Could not clear failed /ah purchase journal "+txid+": "+cleanup.getMessage()); }
+                p.sendMessage(msg("Не удалось списать TM. Покупка отменена."));
+                return;
+            }
+
+            // The durable PREPARED record contains the exact item and both balances.
+            // If this write fails, balance is rolled back; a remaining PREPARED record
+            // is reconciled on the next login before another purchase can begin.
+            lost.set(itemPath,null);
+            lost.set(txBase+".status","PAID");
+            try {
+                saveLostAtomic();
+            } catch(IOException ex) {
+                lost=YamlConfiguration.loadConfiguration(lostFile);
+                try {
+                    setTMBalance(playerId,balance);
+                    lost.set(txBase,null);
+                    saveLostAtomic();
+                    p.sendMessage(msg("Не удалось зафиксировать покупку. Списание отменено, предмет оставлен в списке."));
+                } catch(Exception rollback) {
+                    getLogger().severe("Could not reconcile /ah debit "+txid+": "+rollback.getMessage());
+                    p.sendMessage(msg("Покупка записана в журнал восстановления. Не повторяй её."));
+                }
+                return;
+            }
+
+            if(!deliverAhPurchase(p,txid,stack)) {
+                p.sendMessage(msg("TM списаны, предмет сохранён в доставке. Освободи 2 слота в инвентаре или складе и открой /ah снова."));
+                openLostMenu(p,lostPage.getOrDefault(playerId,0));
+                return;
+            }
+
+            lost.set(txBase+".status","DELIVERED");
+            lost.set(txBase+".delivered-at",System.currentTimeMillis());
+            lost.set(txBase+".stack",null);
+            try { saveLostAtomic(); }
+            catch(IOException ex) {
+                lost=YamlConfiguration.loadConfiguration(lostFile);
+                getLogger().severe("Could not finalize /ah purchase "+txid+": "+ex.getMessage());
+            }
+            p.sendMessage(msg("Личный лот выкуплен за "+String.format(Locale.US,"%,d",price)+" TM и отправлен на склад или в инвентарь."));
+            openLostMenu(p,lostPage.getOrDefault(playerId,0));
+        } finally {
+            ahPurchaseInFlight.remove(playerId);
         }
-        p.sendMessage(msg("Лот выкуплен за " + String.format(Locale.US, "%,d", price) + " TM.")); openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
