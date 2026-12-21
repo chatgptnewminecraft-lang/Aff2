@@ -175,10 +175,10 @@ CustomModelData:
         "assets/terramine/models/item/crown.json": generated_model(
             "terramine:item/crown"),
         "assets/terramine/textures/item/crown.png": CROWN_PNG,
-        "assets/minecraft/models/item/chain.json": (
+        "assets/minecraft/models/item/iron_nugget.json": (
             json.dumps({
                 "parent": "minecraft:item/generated",
-                "textures": {"layer0": "minecraft:item/chain"},
+                "textures": {"layer0": "minecraft:item/iron_nugget"},
                 "overrides": [{
                     "predicate": {"custom_model_data": 20261271},
                     "model": "terramine:item/magnet",
