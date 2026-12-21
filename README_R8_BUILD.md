@@ -40,3 +40,6 @@ A successful GitHub Actions build checks compilation only. Portal regions, menu 
 - Plugin-only package artifact includes JAR/resource pack/docs/checksums; it excludes R7 installers that replace the world.
 - JAR SHA-256: `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`.
 - Runtime Paper QA still required.
+
+
+Latest package rebuild after docs sync: Actions `50786409716`, 29 tests pass. Plugin artifact `17430858112`, package artifact `17430883162`. JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`.
