@@ -786,6 +786,11 @@
       select.value = (data.sites || []).some((s) => s.slug === previous) ? previous : active;
       if (!select.value && data.sites?.[0]) select.value = data.sites[0].slug;
       updateWebsiteDescription((data.sites || []).find((s) => s.slug === select.value));
+      const previewFrame = $('websitePreview');
+      if (previewFrame && select.value) {
+        const previewUrl = `/site-preview/${encodeURIComponent(select.value)}/?preview=${Date.now()}`;
+        if (!previewFrame.src.endsWith(previewUrl)) previewFrame.src = previewUrl;
+      }
       if ($('netlifySiteName') && !previous) $('netlifySiteName').value = select.value || 'terramine-store';
       const status = await api('/api/sites/netlify-status');
       if ($('websiteStatus')) {
