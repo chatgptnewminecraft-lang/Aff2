@@ -34,15 +34,15 @@ A successful GitHub Actions build checks compilation only. Portal regions, menu 
 - CI tests do not replace runtime Paper QA. Test on a copied, backed-up Paper server; do not use the older R7 world-replacement installer as a plugin-only update.
 
 
-## Latest verified package — run 50785822288
-- 29 unit tests passed (AhPricing 14, AhPurchaseRecovery 4, BurGeometry 5, ProgressionMath 6).
+## Verified plugin-only package
+- The current package report contains the exact CI run ID and source commit; it records 29 unit tests (AhPricing 14, AhPurchaseRecovery 4, BurGeometry 5, ProgressionMath 6).
 - Paper API 1.20.1 compilation and byte-for-byte resource pack reproducibility passed.
 - Plugin-only package artifact includes JAR/resource pack/docs/checksums; it excludes R7 installers that replace the world.
 - Exact JAR SHA-256 is generated per build in BUILD_VERIFICATION_R8.txt and SHA256SUMS.txt.
 - Runtime Paper QA still required.
 
 
-Latest package rebuild after docs sync: Actions `50786409716`, 29 tests pass. Plugin artifact `17430858112`, package artifact `17430883162`. JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`.
+The exact package run ID, source commit, JAR SHA-256 and unit-test counts are generated in BUILD_VERIFICATION_R8.txt inside each package. Use that report and the matching SHA256SUMS.txt; do not copy old JAR hashes from earlier build logs.
 
 
 The plugin-only package is rebuilt whenever code or docs change. Its exact CI run/commit and test counts are generated in BUILD_VERIFICATION_R8.txt; verify every packaged file with SHA256SUMS.txt.
