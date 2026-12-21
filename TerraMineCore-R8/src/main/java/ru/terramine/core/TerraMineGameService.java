@@ -349,8 +349,8 @@ public final class TerraMineGameService implements Listener {
         String id=uid(p);
         long current=xp(p);
         long total=totalXp(p);
-        current=Math.min(Long.MAX_VALUE/2,current+gain);
-        total=Math.min(Long.MAX_VALUE/2,total+gain);
+        current=ProgressionMath.saturatedAdd(current,gain,Long.MAX_VALUE/2);
+        total=ProgressionMath.saturatedAdd(total,gain,Long.MAX_VALUE/2);
         int lv=level(p);
         boolean levelled=false;
         while (current>=nextXp(lv) && lv<10000) {
@@ -361,7 +361,8 @@ public final class TerraMineGameService implements Listener {
         players.set(id+".xp",current);
         players.set(id+".total-xp",total);
         players.set(id+".level",lv);
-        players.set(id+".stats.xp-earned",players.getLong(id+".stats.xp-earned",0)+gain);
+        players.set(id+".stats.xp-earned",ProgressionMath.saturatedAdd(
+            players.getLong(id+".stats.xp-earned",0),gain,Long.MAX_VALUE/2));
         save(players,playersFile);
         syncVanillaXp(p);
         if (levelled) p.sendMessage("§8[§bTerraMine§8] §aНовый уровень: §b"+lv+"§a! Получено EXP: §e"+gain+".");
@@ -2134,6 +2135,39 @@ public final class TerraMineGameService implements Listener {
         p.sendMessage("§bУлов: §f"+pretty(loot)+" §7— отправлен на склад.");
     }
 
+    private void collectMagnetItem(Player p,Item item) {
+        if(item==null || item.isDead() || !item.isValid()) return;
+        ItemStack stack=item.getItemStack().clone();
+        Material type=stack.getType();
+        if(!isAllowedResource(type)) return;
+
+        if(hasWarehouseSpace(p,type,stack.getAmount())) {
+            if(addWarehouse(p,type,stack.getAmount())) item.remove();
+            return;
+        }
+
+        if(fitsInPlayerInventory(p,stack)) {
+            ItemStack[] before=p.getInventory().getStorageContents();
+            for(int i=0;i<before.length;i++) if(before[i]!=null) before[i]=before[i].clone();
+            Map<Integer,ItemStack> overflow=p.getInventory().addItem(stack.clone());
+            if(overflow.isEmpty()) {
+                p.saveData();
+                item.remove();
+                return;
+            }
+            p.getInventory().setStorageContents(before);
+            p.saveData();
+        }
+
+        if(isAuctionableRareResource(type)) {
+            long basePrice=salePrice(type);
+            if(basePrice>0 && core.addOverflowToAh(p,item,basePrice)) {
+                item.remove();
+                p.sendMessage("§eМагнит IV: редкий ресурс отправлен в твой личный /ah.");
+            }
+        }
+    }
+
     private void tickMagnet() {
         for (Player p:Bukkit.getOnlinePlayers()) {
             if (!p.getWorld().getName().equalsIgnoreCase(MAP_WORLD) || !core.isAuthenticated(p)) continue;
@@ -2145,8 +2179,7 @@ public final class TerraMineGameService implements Listener {
                 Material type=item.getItemStack().getType();
                 if (!isAllowedResource(type)) continue;
                 if (lv>=4) {
-                    if (hasWarehouseSpace(p,type,item.getItemStack().getAmount())
-                        && addWarehouse(p,type,item.getItemStack().getAmount())) item.remove();
+                    collectMagnetItem(p,item);
                 } else {
                     Location target=p.getLocation().add(0,0.65,0);
                     org.bukkit.util.Vector velocity=target.toVector().subtract(item.getLocation().toVector());
