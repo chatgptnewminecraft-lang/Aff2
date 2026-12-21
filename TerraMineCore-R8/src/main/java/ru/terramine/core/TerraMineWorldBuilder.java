@@ -92,7 +92,9 @@ public final class TerraMineWorldBuilder implements CommandExecutor, Listener {
             }
             existing.getWorldBorder().setCenter(0,0);
             existing.getWorldBorder().setSize(1100);
-            existing.setSpawnLocation(0,FLOOR+2,-30);
+            // Do not overwrite an administrator's saved /setspawn location on register.
+            if (!plugin.getConfig().getBoolean("spawn-protection.spawn-initialized", false))
+                existing.setSpawnLocation(0,FLOOR+2,-30);
             configurePortals();
             existing.save();
             sender.sendMessage("§aНастройки TerraMine обновлены: WorldBorder, спавн и 12 порталов зарегистрированы.");
