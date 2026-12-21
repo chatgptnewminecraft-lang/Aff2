@@ -267,6 +267,7 @@ public final class TerraMineGameService implements Listener {
         ensureStarterTool(p);
         ensureCurrentTool(p);
         applyOwnedEffects(p);
+        refreshCustomUpgradeEnchantments(p);
     }
 
     private void ensureCurrentTool(Player p) {
@@ -290,6 +291,53 @@ public final class TerraMineGameService implements Listener {
                 item.addUnsafeEnchantment(Enchantment.DIG_SPEED,Math.min(7,efficiency));
             }
         }
+    }
+
+    private void refreshCustomUpgradeEnchantments(Player player) {
+        String activeMine=players.getString(uid(player)+".current-tool","earth");
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (!isSpecialTool(item) || !activeMine.equals(toolMine(item))) continue;
+            ItemMeta meta=item.getItemMeta();
+            if (meta==null) continue;
+            List<String> lore=meta.hasLore() && meta.getLore()!=null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+            lore.removeIf(line -> line.startsWith("§b✦ "));
+            String[] keys={"magnet","exp_flow","miner_luck","finder","speed","efficiency"};
+            String[] labels={"Магнит","Поток опыта","Удача шахтёра","Искатель","Скорость","Эффективность"};
+            String[] roman={"","I","II","III","IV","V","VI","VII"};
+            var pdc=meta.getPersistentDataContainer();
+            for(int i=0;i<keys.length;i++) {
+                String key=keys[i];
+                int level=upgrade(player,key);
+                boolean compatible=!(key.equals("efficiency") && !activeMine.equals("stone"));
+                if(level>0 && compatible) {
+                    int bounded=Math.min(7,level);
+                    pdc.set(new NamespacedKey(core,"upgrade_"+key),PersistentDataType.INTEGER,bounded);
+                    lore.add("§b✦ "+labels[i]+" "+roman[bounded]);
+                } else {
+                    pdc.remove(new NamespacedKey(core,"upgrade_"+key));
+                }
+            }
+            meta.setLore(lore);
+            item.setItemMeta(meta);
+        }
+    }
+
+    private void applyCustomToolModel(ItemStack item,String mine) {
+        if(item==null || item.getType().isAir()) return;
+        ItemMeta meta=item.getItemMeta();
+        if(meta==null) return;
+        int model=switch(mine) {
+            case "earth" -> 20261220;
+            case "stone" -> 20261221;
+            case "depths" -> 20261222;
+            case "logging" -> 20261223;
+            case "wool" -> 20261224;
+            case "hoe" -> 20261225;
+            case "fishing" -> 20261226;
+            default -> 0;
+        };
+        if(model>0) meta.setCustomModelData(model);
+        item.setItemMeta(meta);
     }
 
     private void syncVanillaXp(Player p) {
@@ -419,6 +467,17 @@ public final class TerraMineGameService implements Listener {
             "§7Нельзя выбросить или передать","§8TerraMine tool id: "+mine));
         meta.getPersistentDataContainer().set(toolKey,PersistentDataType.STRING,mine);
         meta.setUnbreakable(true);
+        int model=switch(mine) {
+            case "earth" -> 20261220;
+            case "stone" -> 20261221;
+            case "depths" -> 20261222;
+            case "logging" -> 20261223;
+            case "wool" -> 20261224;
+            case "hoe" -> 20261225;
+            case "fishing" -> 20261226;
+            default -> 0;
+        };
+        if(model>0) meta.setCustomModelData(model);
         item.setItemMeta(meta);
         if (material.getMaxDurability()>0 && !mine.equals("earth")) item.addUnsafeEnchantment(Enchantment.DURABILITY,3);
         if (!mine.equals("earth") && Enchantment.SILK_TOUCH.canEnchantItem(item))
@@ -444,6 +503,7 @@ public final class TerraMineGameService implements Listener {
         players.set(uid(p)+".current-tool-efficiency",0);
         players.set(uid(p)+".upgrades.efficiency",0);
         save(players,playersFile);
+        refreshCustomUpgradeEnchantments(p);
         p.sendMessage("§8[§bTerraMine§8] §aПолучен персональный инструмент: §f"+mines.get(mine).name+".");
     }
 
@@ -1178,6 +1238,7 @@ public final class TerraMineGameService implements Listener {
             p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED,36000,next-1,true,false,true));
         }
         if (key.equals("efficiency")) applyEfficiency(p,next);
+        refreshCustomUpgradeEnchantments(p);
         p.sendMessage("§aУлучшение «"+UPGRADE_NAMES[idx]+"» повышено до уровня "+next+".");
         openUpgrades(p);
     }
