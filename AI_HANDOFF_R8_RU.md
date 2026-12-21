@@ -36,3 +36,11 @@ R7 errors to avoid:
 15. Price values in game.yml are all 0.
 
 R8 source project is under `TerraMineCore-R8/`. This first stage is a source copy + build pipeline only. No plugin modifications are claimed until the next R8 commit is compiled and tested.
+
+## R8 work log — 2026-12-21
+- Updated startup log version to 0.5.5-R8.
+- Replaced AdminPanel actions that called missing commands (/tmedit, /tmzone, /paneladm, /tmmap) with existing TerraMine commands.
+- Registered /tmworld executor: plugin.yml declared the command and TerraMineWorldBuilder existed, but onEnable had not attached it.
+- First CI attempt caught a type error when attempting to register TerraMineWorldBuilder as TabCompleter; removed that invalid registration. The builder implements CommandExecutor only.
+- Follow-up CI run is pending; do not mark compile successful until the latest run for the final commit completes.
+- Checklist updated with verified source-level fixes. No live Paper runtime test has been performed.
