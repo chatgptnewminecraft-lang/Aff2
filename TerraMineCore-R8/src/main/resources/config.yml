@@ -12,9 +12,15 @@ resource-pack:
   required: true
   prompt: "Для игры на TerraMine необходимо принять ресурспак."
   site-url: ""
+void:
+  # Auto-return when a player drops below this Y in the TerraMine void world.
+  return-below-y: 35
+
 spawn-protection:
   enabled: true
   world: world
+  # The legacy coordinates are applied only once; /setspawn controls it afterward.
+  spawn-initialized: false
   radius: 48
   admin-interact-enabled: true
 
