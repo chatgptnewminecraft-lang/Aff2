@@ -1527,10 +1527,19 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             try {
                 setTMBalance(playerId,after);
             } catch(IOException ex) {
+                // A failed return from the filesystem does not prove that the atomic
+                // rename failed. Reload BOTH journals and recover from their durable
+                // state; never refund/remove the lot based only on the exception.
+                balances=YamlConfiguration.loadConfiguration(balancesFile);
                 lost=YamlConfiguration.loadConfiguration(lostFile);
-                lost.set(txBase,null);
-                try { saveLostAtomic(); } catch(IOException cleanup) { getLogger().severe("Could not clear failed /ah purchase journal "+txid+": "+cleanup.getMessage()); }
-                p.sendMessage(msg("Не удалось списать TM. Покупка отменена."));
+                getLogger().warning("TM debit reported an I/O error for /ah transaction "+txid+"; reconciling persisted balance and journal: "+ex.getMessage());
+                reconcileAhPurchases(p);
+                String state=lost.getString(txBase+".status","");
+                if("DELIVERED".equalsIgnoreCase(state)) {
+                    p.sendMessage(msg("Лот выкуплен и доставлен после проверки записи TM."));
+                } else {
+                    p.sendMessage(msg("Покупка ожидает сверки сохранённого баланса. Не нажимай выкуп повторно."));
+                }
                 return;
             }
 
@@ -1542,15 +1551,17 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             try {
                 saveLostAtomic();
             } catch(IOException ex) {
+                // The PAID record may already be durable even if the save call threw.
+                // Re-read both files and let the PREPARED/PAID recovery logic decide.
+                balances=YamlConfiguration.loadConfiguration(balancesFile);
                 lost=YamlConfiguration.loadConfiguration(lostFile);
-                try {
-                    setTMBalance(playerId,balance);
-                    lost.set(txBase,null);
-                    saveLostAtomic();
-                    p.sendMessage(msg("Не удалось зафиксировать покупку. Списание отменено, предмет оставлен в списке."));
-                } catch(Exception rollback) {
-                    getLogger().severe("Could not reconcile /ah debit "+txid+": "+rollback.getMessage());
-                    p.sendMessage(msg("Покупка записана в журнал восстановления. Не повторяй её."));
+                getLogger().warning("PAID journal write reported an I/O error for /ah transaction "+txid+"; reconciling durable state: "+ex.getMessage());
+                reconcileAhPurchases(p);
+                String state=lost.getString(txBase+".status","");
+                if("DELIVERED".equalsIgnoreCase(state)) {
+                    p.sendMessage(msg("Лот выкуплен и доставлен после проверки журнала."));
+                } else {
+                    p.sendMessage(msg("Покупка сохранена в журнале восстановления. Не нажимай выкуп повторно."));
                 }
                 return;
             }
