@@ -119,7 +119,7 @@ Other limits:
 - Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
 - The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
 - No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
-- Latest source CI build: run `50785822288` passed 29 JUnit tests (14 AhPricing + 4 AhPurchaseRecovery + 5 BÜR geometry + 6 progression), 0 failures/errors, resource pack reproducibility and Paper API 1.20.1 compilation. Current JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. The plugin-only ZIP is rebuilt on source/doc changes; its exact package run ID/commit and all checksums are generated in BUILD_VERIFICATION_R8.txt and SHA256SUMS.txt.
+- Latest source CI build: 29 JUnit tests passed (14 AhPricing + 4 AhPurchaseRecovery + 5 BÜR geometry + 6 progression; 0 failures/errors), resource-pack reproducibility and Paper API 1.20.1 compilation succeeded. The exact build run ID/commit, JAR hash for that build, and the plugin-only package checksum results are generated in BUILD_VERIFICATION_R8.txt and SHA256SUMS.txt inside the package.
 
 
 ## /ah follow-up — owner clarification and R8 implementation update (21.12.2026)
@@ -202,7 +202,7 @@ Other limits:
 - Default `mobs.enabled: false` cancels new `CreatureSpawnEvent` entities in all worlds. It does not remove existing mobs already present in the world.
 - Historical CI `50784685807` passed 25 tests; it is superseded by `50786409716`.
 - Current CI `50786409716`: 29 tests; Paper API compile, resource pack `cmp`, manifest check and package ZIP integrity all passed.
-- Current JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Current JAR SHA-256 is generated per exact build and is recorded in BUILD_VERIFICATION_R8.txt/SHA256SUMS.txt inside the matching install package.
 - Runtime tests still required: 64-block merging from mining and pickup, pending-journal restart, no duplicate AH items, BÜR boundaries, storage fallbacks, and fishing. Do not install on live until an independent backup-based Paper test passes.
 
 
@@ -212,7 +212,7 @@ Other limits:
 - Four unit tests cover not debited, debit committed, unexpected balance and invalid journal values. Total R8 CI tests now 29 (14 price/merge + 4 recovery + 5 geometry + 6 progression).
 - Latest run `50785822288` on head `5364aa4898600de1b64585fb879c4999c6f986d1` passed build, tests, resource pack reproducibility and plugin-only package assembly.
 - Package artifact `17429714931` includes `plugin/TerraMineCore-0.5.5-R8.jar`, `resource-pack/TerraMine-ResourcePack-R8.zip`, Russian safe install notes, checklist, handoff, README, generated BUILD_VERIFICATION and SHA256SUMS. No R7 installer/world replacement scripts included.
-- Plugin artifact `17431585704` SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`. Resource pack artifact `17431696227` SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a` / SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Per-build plugin artifact checksum must be read from the matching BUILD_VERIFICATION_R8.txt and SHA256SUMS.txt; do not reuse hashes across separately-created JAR archives.
 - Runtime validation, including true process interruption/file-system durability, must be performed on an isolated Paper 1.20.1 copy before live deployment. No live server was modified.
 
 
@@ -223,12 +223,12 @@ Other limits:
 - Warehouse AH purchase delivery reloads `players.yml` and returns success only if transaction marker is present.
 - AH debit/PAID write recovery reloads both `balances.yml` and `lost.yml`; no blind refund or lot reset on IOException. `AhPurchaseRecovery.inspect(before,after,persisted)` returns NOT_DEBITED, DEBITED, or CONFLICT. Conflict holds the transaction for admin review; repeat buy is blocked.
 - 4 JUnit tests cover the pure persisted-balance recovery decision. Full CI run `50785822288` passed 29 tests (14 pricing/merge, 4 recovery, 5 BÜR geometry, 6 progression), 0 failures/errors; Paper API 1.20.1 compilation and reproducible resource-pack `cmp` succeeded.
-- Current JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Current JAR SHA-256 is generated per exact build and is recorded in BUILD_VERIFICATION_R8.txt/SHA256SUMS.txt inside the matching install package.
 - Runtime file-I/O fault injection, power-loss simulation and Paper server crash/restart tests remain outstanding. CI unit tests cannot prove filesystem crash durability.
 
 
 ## Package rebuild after documentation synchronization — 21.12.2026
 - Documentation/package verification CI `50786409716` assembled the plugin-only ZIP; subsequent package rebuilds are self-identifying through BUILD_VERIFICATION_R8.txt.
 - Artifact IDs: plugin `17430858112`, resource pack `17431552547`, plugin-only package `17430883162`.
-- JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Exact JAR SHA-256 is recorded per package in BUILD_VERIFICATION_R8.txt and SHA256SUMS.txt.
 - Runtime Paper tests, true process-interruption durability tests and full anti-dupe QA have not been performed. No live server was modified.
