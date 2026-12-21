@@ -90,3 +90,15 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - Plugin artifact ID `17425617625`, SHA-256 JAR `6cddd4619fb88eea578b3f20afb9f74a5cf259983391f0487525ab791e8ab5da`.
 - Resource pack artifact ID `17425177662`, SHA-1 `bcd38536af5c1559d6858cb564ccb88e5c227b34`, SHA-256 `cbf24a32cf2e64a4524f716761d2109b4a1376a12704b4f10100c5683d12c544`.
 - Pack ZIP CRC OK, 128 entries, pack_format 15; bedrock item model and unknown-mine texture exist.
+
+
+## D.Mine / сайты — дополнительный этап
+- [x] Исправлены ссылки на стили, JS и favicon в сайте TerraMine Network; добавлена отдельная адаптивная таблица стилей `network.css`.
+- [x] Добавлены полноценные каталоги предпросмотра `websites/terramine-network` и `websites/terramine-store` (TerraMine Support) с index, CSS, JS, иконкой и site.json.
+- [x] Исправлены пути ассетов страницы TerraMine Support; вместо D.Mine app.js теперь подключается сайтный app.min.js.
+- [x] D.Mine автоматически загружает выбранный сайт в iframe предпросмотра при открытии/смене сайта; ширина предпросмотра увеличена.
+- [x] Добавлена кнопка включения/выключения локальной раздачи сайта в D.Mine: POST /api/sites/toggle и /site-live/<slug>/; выключенный локальный сайт отдаёт 404.
+- [x] Добавлены CI-проверки D.Mine: Python compile, Node syntax и наличие ассетов обоих сайтов. Actions run 50774162826 — success, commit 54c018f26c90aee8c296100fa2ca7dddb5399261.
+- [ ] Локальный D.Mine Flask UI ещё не запускался в Windows; iframe визуально в браузере владельца не проверен.
+- [ ] Toggle управляет локальной раздачей через D.Mine, но не отключает уже опубликованный Netlify-сайт. Публичный хостинг/туннель для /site-live/ и Netlify unpublish пока не подключены.
+- [ ] Оплата и автоматическая выдача привилегий не подключены; payments_enabled остаётся false.
