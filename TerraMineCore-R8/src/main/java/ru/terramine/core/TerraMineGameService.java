@@ -273,10 +273,34 @@ public final class TerraMineGameService implements Listener {
     private int upgrade(Player p,String key) { return hasPendingTransaction(p.getUniqueId())?0:Math.max(0,players.getInt(uid(p)+".upgrades."+key,0)); }
     private int warehouseLevel(Player p) { return Math.max(1,Math.min(cfg.getInt("warehouse.max-level",10),players.getInt(uid(p)+".warehouse.level",1))); }
 
+    private void migrateLegacyEarthTool(Player p) {
+        ItemStack replacement=createTool("earth");
+        if(replacement==null) return;
+        ItemStack[] storage=p.getInventory().getStorageContents();
+        boolean changed=false;
+        for(int i=0;i<storage.length;i++) {
+            ItemStack item=storage[i];
+            if(item!=null && item.getType()==Material.WOODEN_SHOVEL
+                && isSpecialTool(item) && "earth".equals(toolMine(item))) {
+                storage[i]=replacement.clone();
+                changed=true;
+            }
+        }
+        if(changed) p.getInventory().setStorageContents(storage);
+        ItemStack offhand=p.getInventory().getItemInOffHand();
+        if(offhand!=null && offhand.getType()==Material.WOODEN_SHOVEL
+            && isSpecialTool(offhand) && "earth".equals(toolMine(offhand))) {
+            p.getInventory().setItemInOffHand(replacement);
+            changed=true;
+        }
+        if(changed) p.saveData();
+    }
+
     public void afterAuthentication(Player p) {
         recoverPendingTransactions();
         restoreDeathProtectedItems(p);
         syncVanillaXp(p);
+        migrateLegacyEarthTool(p);
         ensureStarterTool(p);
         ensureCurrentTool(p);
         applyOwnedEffects(p);
