@@ -196,10 +196,16 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
      * in the stored stack, not 2x once per stack.
      * Returns -1 if the amount is invalid or the total overflows long.
      */
+    private long calculateAhUnitPrice(long basePrice) {
+        if(basePrice<=0) return -1L;
+        try { return Math.multiplyExact(basePrice,2L); }
+        catch(ArithmeticException ex) { return -1L; }
+    }
+
     private long calculateAhTotalPrice(long basePrice,ItemStack stack) {
         if(basePrice<=0 || stack==null || stack.getType().isAir() || stack.getAmount()<=0) return -1L;
         try {
-            return Math.multiplyExact(Math.multiplyExact(basePrice,(long)stack.getAmount()),2L);
+            return Math.multiplyExact(calculateAhUnitPrice(basePrice),(long)stack.getAmount());
         } catch(ArithmeticException ex) {
             return -1L;
         }
@@ -1297,7 +1303,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
             meta.setDisplayName("§f"+niceMaterial(stack.getType()));
             lore.add("§7Количество: §e"+stack.getAmount()+" шт.");
-            lore.add("§7Выкуп за 1 шт.: "+(unitPrice>0?"§e"+String.format(Locale.US,"%,d",unitPrice*2L)+" TM":"§cне рассчитано"));
+            lore.add("§7Выкуп за 1 шт.: "+(calculateAhUnitPrice(unitPrice)>0?"§e"+String.format(Locale.US,"%,d",calculateAhUnitPrice(unitPrice))+" TM":"§cне рассчитано"));
             lore.add("§7Цена всего лота: "+(totalPrice>0?"§e"+String.format(Locale.US,"%,d",totalPrice)+" TM":"§cслишком большая сумма"));
             lore.add("§7Нажми, чтобы выбрать лот.");
             meta.setLore(lore); shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
@@ -1314,7 +1320,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 meta.setDisplayName("§e" + niceMaterial(item.getType()));
                 meta.setLore(List.of("§7Количество: §e"+item.getAmount()+" шт.",
                     "§7Базовая цена за 1 шт.: §e"+String.format(Locale.US,"%,d",Math.max(0L,unitPrice))+" TM",
-                    "§7Выкуп за 1 шт.: "+(unitPrice>0?"§e"+String.format(Locale.US,"%,d",unitPrice*2L)+" TM":"§cне рассчитано"),
+                    "§7Выкуп за 1 шт.: "+(calculateAhUnitPrice(unitPrice)>0?"§e"+String.format(Locale.US,"%,d",calculateAhUnitPrice(unitPrice))+" TM":"§cне рассчитано"),
                     "§7Выкуп за весь стек: "+(totalPrice>0?"§e"+String.format(Locale.US,"%,d",totalPrice)+" TM":"§cсумма превышает лимит")));
                 detail.setItemMeta(meta); inv.setItem(14, detail);
                 inv.setItem(23, menuItem(Material.BOOK, "§6Личный лот", List.of(
