@@ -120,8 +120,8 @@ CustomModelData:
         "assets/minecraft/models/item/netherite_pickaxe.json": vanilla_handheld_model("netherite_pickaxe"),
         "assets/minecraft/models/item/netherite_hoe.json": vanilla_handheld_model("netherite_hoe"),
         "assets/minecraft/models/item/diamond_hoe.json": vanilla_handheld_model("diamond_hoe"),
-        "assets/minecraft/models/item/shears.json": generated_model("minecraft:item/shears"),
-        "assets/minecraft/models/item/fishing_rod.json": generated_model("minecraft:item/fishing_rod"),
+        "assets/minecraft/models/item/shears.json": vanilla_handheld_model("minecraft:item/shears"),
+        "assets/minecraft/models/item/fishing_rod.json": vanilla_handheld_model("minecraft:item/fishing_rod"),
         "assets/minecraft/models/item/bedrock.json": (
             json.dumps({
                 "parent": "minecraft:item/generated",
