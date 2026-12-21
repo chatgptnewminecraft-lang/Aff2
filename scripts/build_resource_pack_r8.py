@@ -53,7 +53,7 @@ def make_unknown_icon() -> bytes:
                     colour = bright if gy == 0 or gx == 1 else gold
                     pixels[offset:offset + 4] = bytes(colour)
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
-    return (b"\\x89PNG\\r\\n\\x1a\\n"
+    return (b"\x89PNG\r\n\x1a\n"
             + chunk(b"IHDR", ihdr)
             + chunk(b"IDAT", zlib.compress(bytes(pixels), level=9))
             + chunk(b"IEND", b""))
@@ -63,13 +63,13 @@ def item_model(base_item: str, cmd: int, target: str) -> bytes:
         "parent": "minecraft:item/handheld",
         "textures": {"layer0": base_item},
         "overrides": [{"predicate": {"custom_model_data": cmd}, "model": target}],
-    }, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+    }, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 def generated_model(texture: str) -> bytes:
     return (json.dumps({
         "parent": "minecraft:item/generated",
         "textures": {"layer0": texture},
-    }, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+    }, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 def main() -> None:
     if not SOURCE.is_file():
@@ -80,7 +80,7 @@ def main() -> None:
             "pack_format": 15,
             "description": "§6TerraMine V2 R8 — Medieval Gold GUI",
         },
-    }, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+    }, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     readme = """TERRAMINE V2 R8 — RESOURCE PACK 1.20.1
 
 Minecraft Java 1.20.1, pack_format 15. Стиль: тёмное дерево, старинное золото, синие кристаллы и фэнтези.
@@ -118,7 +118,7 @@ CustomModelData:
                     "predicate": {"custom_model_data": 20261268},
                     "model": "terramine:item/mine_unknown",
                 }],
-            }, ensure_ascii=False, indent=2) + "\\n"
+            }, ensure_ascii=False, indent=2) + "\n"
         ).encode("utf-8"),
         "assets/terramine/models/item/mine_unknown.json": generated_model(
             "terramine:item/mine_unknown"),
@@ -149,7 +149,7 @@ CustomModelData:
                 or name.startswith("assets/terramine/models/item/")
             ):
                 json.loads(check.read(name).decode("utf-8"))
-        if not check.read("assets/terramine/textures/item/mine_unknown.png").startswith(b"\\x89PNG\\r\\n"):
+        if not check.read("assets/terramine/textures/item/mine_unknown.png").startswith(b"\x89PNG\r\n"):
             raise SystemExit("Unknown-mine icon is not a PNG.")
     print(f"Built {OUTPUT} ({OUTPUT.stat().st_size:,} bytes).")
     print(f"Verified {len(members)} ZIP entries, pack_format 15, CRC and model JSON.")
