@@ -9,6 +9,7 @@ on:
       - "INSTALL_NOTES_R8_RU.txt"
       - "CHECKLIST_R8_RU.md"
       - "TERRAMINE_R10_ЦЕНЫ_И_УРОВНИ_НА_УТВЕРЖДЕНИЕ.txt"
+      - "TERRAMINE_R10_PRICE_AND_LEVEL_APPROVAL_RU.txt"
       - "AI_HANDOFF_R8_RU.md"
       - "README_R8_BUILD.md"
       - ".github/workflows/build-r8.yml"
@@ -54,7 +55,7 @@ jobs:
           cp INSTALL_NOTES_R8_RU.txt "$ROOT/docs/"
           cp CHECKLIST_R8_RU.md "$ROOT/docs/"
           cp AI_HANDOFF_R8_RU.md "$ROOT/docs/"
-          cp TERRAMINE_R10_ЦЕНЫ_И_УРОВНИ_НА_УТВЕРЖДЕНИЕ.txt "$ROOT/docs/"
+          cp TERRAMINE_R10_PRICE_AND_LEVEL_APPROVAL_RU.txt "$ROOT/docs/"
           cp README_R8_BUILD.md "$ROOT/docs/"
           cat > "$ROOT/SCREENSHOTS_PENDING.txt" <<'EOF'
           Скриншоты из Paper 1.20.1 пока не приложены.
