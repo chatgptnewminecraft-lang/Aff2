@@ -418,7 +418,16 @@ public final class TerraMineGameService implements Listener {
 
     private boolean isSpecialTool(ItemStack item) {
         if (item==null || item.getType().isAir() || !item.hasItemMeta()) return false;
-        return item.getItemMeta().getPersistentDataContainer().has(toolKey,PersistentDataType.STRING);
+        ItemMeta meta=item.getItemMeta();
+        if (meta.getPersistentDataContainer().has(toolKey,PersistentDataType.STRING)) return true;
+        // Backward compatibility: protect server-issued TerraMine tools created before the PDC marker
+        // was added, so a legacy starter shovel cannot be dropped or transferred.
+        String display=meta.hasDisplayName()?meta.getDisplayName():"";
+        if (display.startsWith("§bИнструмент TerraMine:") || display.startsWith("TerraMine Tool:")) return true;
+        List<String> lore=meta.getLore();
+        if (lore==null) return false;
+        return lore.stream().anyMatch(line -> line!=null &&
+            (line.contains("TerraMine tool id:") || line.contains("Нельзя выбросить или передать")));
     }
     private String toolMine(ItemStack item) {
         if (!isSpecialTool(item)) return "";
