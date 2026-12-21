@@ -14,7 +14,7 @@
 - Блок-листы каждой шахты и улов должны строго совпадать с последними TXT владельца. Текущие TXT не включены в R7 update ZIP, поэтому точная сверка остаётся отдельной задачей.
 - Кастомные улучшения покупаются через /menu, не через стол зачарований.
 - Следующая закрытая шахта показывается как barrier-вопрос ???; её имя/цена/уровень не раскрываются до открытия предыдущей.
-- /ah должен стать полноценной FunTime-подобной площадкой и overflow, не recovery меню.
+- `/ah` — личный FunTime-подобный список собственных потерянных предметов с выкупом; это не общий рынок между игроками. Все покупки по базовой цене за единицу × количество × 2.
 - D.Mine управляет сервером и публикует сайты; панель остаётся на localhost.
 - Не придумывать цены или выплаты. Неутверждённые значения остаются выключенными/нулевыми.
 
@@ -63,7 +63,7 @@ D.Mine source already has resource-pack upload/apply/status routes, HTTPS valida
 - Resource pack SHA-1: bcd38536af5c1559d6858cb564ccb88e5c227b34; SHA-256: cbf24a32cf2e64a4524f716761d2109b4a1376a12704b4f10100c5683d12c544.
 - Pack verified locally: 128 entries, ZIP CRC OK, pack_format 15, bedrock model + unknown icon texture exist.
 - The R8 pass reset, /tmgrant, portal wand selection/bind/automatic return, registration/login, starter tool issuance, warehouse, current-tool-only display, stats-on-click, price/level display, and next-mine unknown card were already present in source. Do not duplicate or overwrite them blindly.
-- Still incomplete: /ah FunTime-style auction and overflow routing when inventory is full; quest/reward implementation; fully configured economy prices; custom upgrade effects (BUR, absolute power, miner luck), D.Mine UI preview/site start-stop/payment-site integration, donation confirmation, real portal coordinates, spawn attractions, IP setup, runtime anti-dupe testing, and final install ZIP with screenshots/PDF/TXT.
+- Still incomplete: Paper runtime/crash tests of the private `/ah` flow; quests/rewards; approved economy prices; custom upgrade effects (BUR, absolute power, miner luck); D.Mine Windows visual preview, public website/payment-site integration; donation checkout and automatic rank grants; real portal coordinates; spawn attractions; IP setup; and final install ZIP with in-game screenshots.
 - Do not claim runtime tested: only GitHub Actions compilation and local ZIP structure/CRC/model checks have been done. No Paper 1.20.1 server was launched in this session.
 - Continue only on terramine-v2-r8-development. Never edit main. Do not deploy to the user's live server without backup and explicit approval.
 
@@ -89,7 +89,8 @@ D.Mine source already has resource-pack upload/apply/status routes, HTTPS valida
 - Redesigned existing personal lost-item queue as `/ah` buyback page: COMPASS rules header (base price x2), item cards on the left with name and price, selected item detail, one visible price per card, no repeated 'Цена восстановления' / 'Восстановление' labels.
 - On pickup: resources first go to Warehouse. If Warehouse full, the plugin simulates inventory capacity using cloned storage ItemStacks. If the stack does not fit, only mine resources with rarity VERY_RARE or above are eligible for private `/ah`; fishing materials and common/rare blocks are not listed. Base sale price must be > 0, otherwise item stays on ground (never create zero-price/free listing).
 - Core method `addOverflowToAh(Player, Item, long)` writes a pending journal atomically with source entity UUID/world/chunk, removes the entity, then finalizes. On startup, `reconcilePendingAhItems()` loads the source chunk and removes a still-existing entity before finalizing a pending listing. This closes the crash window that could duplicate an item.
-- `/ah` remains private owner-only buyback, not a public FunTime-style auction with other players' listings/bids/expiry. Purchase still debits TM and gives item; the existing cross-file purchase crash recovery is not fully journaled and needs dedicated tests before public economy activation.
+- `/ah` is deliberately private per-player buyback, not a shared market. Each player sees only their own lost items. Total price is `base unit price × ItemStack amount × 2`, with exact-overflow checks. A 64-stack costs 64 times the one-item price. Before payment, the complete stack must fit and the player must have at least two empty slots either in Warehouse or inventory; Warehouse is preferred, inventory is fallback. Otherwise show: `Инвентарь/склад забиты или заняты. Освободи 2 слота и попробуй снова.`
+- Purchase now writes a PREPARED/PAID/DELIVERED journal. TM debit uses atomic `setTMBalance`. Warehouse delivery records the transaction ID in the same atomic players.yml write, making retries idempotent. Inventory delivery puts a PDC claim token on the stack, checks for that token during recovery, and calls `saveData()` before finalizing. Runtime crash tests are still required.
 - Latest build after journal + Item import: Actions run 50774942274 success, commit 37c0331cdfb3e898294b8d8b603cd757d904048e.
 - Do not activate overflow buyback until positive sell prices are configured and runtime/crash tests are performed.
 
@@ -105,7 +106,7 @@ D.Mine source already has resource-pack upload/apply/status routes, HTTPS valida
 ## Owner's final 34-point source audit — 21.12.2026
 Read the latest code in TerraMineCore and TerraMineGameService before continuing; the latest checklist has a numbered status for all 34 original requests.
 
-Critical caveat: /ah overflow routing currently applies to EntityPickupItemEvent only. The direct mine-break path onMineBreak cancels a block break when Warehouse has no space. Therefore do NOT claim the user-requested Warehouse → inventory → /ah flow works for ordinary mine blocks yet. Next implementation must design a single safe path for mined resources and keep the no-resale rule for common blocks. It must not bypass the block whitelist, Silk Touch design, or anti-dupe transaction journal.
+The direct `onMineBreak` path was updated: when Warehouse has no room, it tries the player's inventory; if that also cannot fit, only Very Rare+ mine resources with a positive base price are added directly to the owner's private `/ah` journal. Common blocks are never put on `/ah`; if there is nowhere safe to store them, the block is restored. The entity-pickup path retains the same rare-only overflow rule. Paper runtime/crash tests are still mandatory.
 
 Other limits:
 - game.yml prices default to 0; mine/pass/tool/upgrades/warehouse/block-sale economy is not approved/configured. UI may show “не утверждена”; don't enable free purchases or invent costs.
@@ -118,4 +119,13 @@ Other limits:
 - Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
 - The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
 - No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
-- Latest source audit commit updates CHECKLIST_R8_RU.md with all 34 requirements. Latest CI plugin run 50775294782 success (9a50de145eab04abdd4471f68a57705384e8f4bd); site checks run 50775527051 and 50775521211 success. These are build/source checks, not Paper runtime QA.
+- Latest source audit and /ah updates are on `terramine-v2-r8-development`; check GitHub Actions run 50777983225 for the build result after the last source change. Site checks run 50775527051 and 50775521211 success. CI is not Paper runtime QA.
+
+
+## /ah follow-up — owner clarification and R8 implementation update (21.12.2026)
+- The owner clarified that `/ah` must NOT be a public player-to-player market. It is an individual recovery/buyback menu: the owner sees only their own lost items and decides which to buy back.
+- Price rule: `basePricePerUnit × stackAmount × 2`. Example: base 50,000 TM means one item costs 100,000 TM; a stack of 64 costs 6,400,000 TM. All multiplications use exact arithmetic and reject overflow.
+- Purchase capacity rule: minimum 2 empty slots in either Warehouse or the player's inventory, and the complete stack must fit. Warehouse first, inventory fallback. Otherwise the player sees the two-slot warning and no TM is charged.
+- Purchase journal stages: PREPARED → PAID → DELIVERED. Debit uses atomic balance save. Warehouse writes the transaction marker and item quantity atomically in `players.yml`; inventory delivery uses an item PDC claim token and checks for an existing token before retrying.
+- Direct mine-break overflow now mirrors the required flow: Warehouse → inventory → personal `/ah` for Very Rare+ only. Common resources never enter `/ah`; if there is nowhere safe to store them, the broken block is restored.
+- Do not claim runtime safety based on source/build alone. Must test 1 / 64 / 65 quantity prices, two-slot threshold in both storage types, full storage, 0-price resource, long overflow, repeated clicks, restart during PREPARED and PAID states, and no duplicates on Paper 1.20.1. Test only with a backup; do not install to live server until explicitly approved.
