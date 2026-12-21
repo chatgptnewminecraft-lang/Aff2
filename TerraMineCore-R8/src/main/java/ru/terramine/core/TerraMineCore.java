@@ -204,8 +204,10 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
 
     private long calculateAhTotalPrice(long basePrice,ItemStack stack) {
         if(basePrice<=0 || stack==null || stack.getType().isAir() || stack.getAmount()<=0) return -1L;
+        long unitPrice=calculateAhUnitPrice(basePrice);
+        if(unitPrice<=0) return -1L;
         try {
-            return Math.multiplyExact(calculateAhUnitPrice(basePrice),(long)stack.getAmount());
+            return Math.multiplyExact(unitPrice,(long)stack.getAmount());
         } catch(ArithmeticException ex) {
             return -1L;
         }
