@@ -1165,7 +1165,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             e.getPlayer().sendMessage(msg("Устанавливать командные блоки могут только OP."));
             return;
         }
-        if (inProtectedSpawn(e.getBlock().getLocation())) { e.setCancelled(true); return; }
+        if (inProtectedSpawn(e.getBlock().getLocation()) && !canAdminInteract(e.getPlayer())) { e.setCancelled(true); return; }
         if (!isWaterproofItem(e.getItemInHand())) return;
 
         Block placed = e.getBlockPlaced();
