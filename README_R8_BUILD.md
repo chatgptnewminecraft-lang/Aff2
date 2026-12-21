@@ -20,3 +20,12 @@ Do not run two Paper instances at once. Do not copy the plugin into the live ser
 
 ## Runtime caveat
 A successful GitHub Actions build checks compilation only. Portal regions, menu interactions, warehouse transfer, fishing, pass migration and anti-duplication still require live Paper 1.20.1 tests before replacing the current plugin.
+
+
+## Current final build (2026-12-21)
+- Actions run `50784685807`: success; 25 JUnit tests; Paper API 1.20.1 compile and resource-pack `cmp` reproducibility pass.
+- JAR SHA-256 `ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4`.
+- Pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Personal AH merges matching overflow blocks up to 64 items; first item = 2× base, later items carry progressive surcharge.
+- New mob spawning disabled by default (`mobs.enabled: false`).
+- Test on a backed-up Paper copy; do not use the older R7 world-replacement installer as a plugin-only update.
