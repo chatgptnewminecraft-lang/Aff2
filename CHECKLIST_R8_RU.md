@@ -177,7 +177,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 34. [~] В D.Mine есть локальная кнопка включения/выключения website route. Она не отключает уже опубликованный Netlify-сайт и не включает платёжный сайт публично; публичный туннель/платёжная интеграция не подключены.
 
 Обозначения: [x] сделано в исходниках/документации; [~] частично/ожидает runtime или данных владельца; [ ] не сделано.
-Последняя сборка плагина/ресурспака: Actions run `50783640049` — success, code commit `9b7f60155622c73dec9641264e619cfda3ebae64`; ветка затем получила только docs-коммиты. `cmp` проверки ресурспака успешны. JUnit: 21 tests (10 AhPricing + 5 BurGeometry + 6 ProgressionMath), 0 failures, 0 errors. SHA-1 ресурспака `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. JAR SHA-256 `c1c9d8cf417e74e47d25169214d785695e3cd58e854f259cf01185ba54d19a48`. В этой сборке есть блокировка оплаченного AH claim до DELIVERED, fallback рыбалки и Магнит IV. CI не заменяет тест на Paper 1.20.1.
+Последняя сборка плагина/ресурспака: Actions run `50784272773` — success, код-коммит `2345661e19c7e4ccfea89a730ba23f48d01b2c1d`; артефакты: JAR `17428764834`, ресурс-пак `17430526291`. Включён `mobs.enabled: false` для отмены новых CreatureSpawnEvent. `cmp` ресурспака успешно; JUnit 21 tests (10 AhPricing + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; компиляция Paper API 1.20.1 успешна. JAR SHA-256 `fd5e27034aa9212ba056cd427d519221475b547f3ce24a668273807356ff4596`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI не заменяет тест на живом Paper 1.20.1.
 
 
 
@@ -240,3 +240,14 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] Счётчики XP, total XP, earned XP и fish-caught используют насыщающее сложение без overflow `long`.
 - [x] Final JAR SHA-256: `c1c9d8cf417e74e47d25169214d785695e3cd58e854f259cf01185ba54d19a48`. Resource pack unchanged: SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
 - [ ] Paper runtime QA and restart/no-dupe tests still required. No live server data changed.
+
+
+## Отключение спавна мобов — 21.12.2026
+- [x] `mobs.enabled: false` добавлен в config.yml по умолчанию; глобальный `CreatureSpawnEvent` отменяется для всех новых мобов во всех мирах.
+- [x] Существующие сохранённые существа автоматически не удаляются.
+- [x] R8 build 50784272773 success; 21 unit tests, `cmp` ресурспака и компиляция Paper 1.20.1 прошли.
+- [ ] Runtime-проверить спавнеры, яйца призыва, пассивных/агрессивных существ и поведение уже существующих мобов в копии сервера.
+
+## Актуальный статус поставки — 21.12.2026
+- [x] ZIP поставки содержит JAR из run 50784272773 и воспроизводимый ресурс-пак; SHA256SUMS приложен.
+- [ ] Установку на live не выполнять до отдельной резервной копии и Paper runtime/crash QA. Одноразовая R8-миграция сбрасывает проходки.
