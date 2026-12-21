@@ -177,7 +177,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 34. [~] В D.Mine есть локальная кнопка включения/выключения website route. Она не отключает уже опубликованный Netlify-сайт и не включает платёжный сайт публично; публичный туннель/платёжная интеграция не подключены.
 
 Обозначения: [x] сделано в исходниках/документации; [~] частично/ожидает runtime или данных владельца; [ ] не сделано.
-- Последняя сборка плагина/ресурспака: Actions run `50785822288` — success, source commit `5364aa4898600de1b64585fb879c4999c6f986d1`; JAR artifact `17431585704`, pack artifact `17431696227`, install-package artifact `17429714931`. 29 JUnit tests (14 AhPricing + 4 AhPurchaseRecovery + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; `cmp` reproducibility и компиляция Paper API 1.20.1 успешны. JAR SHA-256 `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI не заменяет тест на живом Paper 1.20.1.
+- Последняя сборка плагина/ресурспака: Actions run `50786409716` — success, branch head `6dd5f36b068fa77883691697f10e52dddc925fdd`; JAR artifact `17430858112`, pack artifact `17431552547`, plugin-only package artifact `17430883162`. 29 JUnit tests (14 AhPricing + 4 AhPurchaseRecovery + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; resource-pack `cmp`, manifest `sha256sum -c`, final `unzip -t`, and Paper API 1.20.1 compilation all passed. JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI does not replace live Paper runtime QA.nstall-package artifact `17429714931`. 29 JUnit tests (14 AhPricing + 4 AhPurchaseRecovery + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; `cmp` reproducibility и компиляция Paper API 1.20.1 успешны. JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI не заменяет тест на живом Paper 1.20.1.
 
 
 
@@ -249,7 +249,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [ ] Runtime-проверить спавнеры, яйца призыва, пассивных/агрессивных существ и поведение уже существующих мобов в копии сервера.
 
 ## Актуальный статус поставки — 21.12.2026
-- [x] Финальный plugin-only ZIP поставки собран из JAR run 50785822288 и воспроизводимого ресурс-пака; SHA256SUMS приложен и проверен в CI. Установочные заметки запрещают запуск устаревшего R7-скрипта, который заменяет мир.
+- [x] Финальный plugin-only ZIP поставки собран из JAR run 50786409716 и воспроизводимого ресурс-пака; SHA256SUMS приложен и проверен в CI. Установочные заметки запрещают запуск устаревшего R7-скрипта, который заменяет мир.
 - [ ] Установку на live не выполнять до отдельной резервной копии и Paper runtime/crash QA. Одноразовая R8-миграция сбрасывает проходки.
 
 
@@ -259,7 +259,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] Pending-журнал entity сохраняется до удаления source entity; если финальная atomic write прервана, запись остаётся pending и будет повторно обработана на старте.
 - [x] По решению владельца выключен новый спавн CreatureSpawnEvent для всех Creature/мобов во всех мирах (`mobs.enabled: false`). Уже существующие сущности автоматически не удаляются.
 - [x] Историческая сборка `50784685807` проходила 25 тестов; последняя сборка `50785822288` прошла 29 тестов, включая 4 новых теста восстановления PREPARED AH. Ресурспак повторно собран побайтно одинаково.
-- [x] Финальный JAR из run `50785822288` SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; resource pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- [x] Финальный JAR из run `50786409716` SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; resource pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
 - [ ] Runtime Paper проверки, crash/restart тесты и визуальное подтверждение клиента ещё не выполнены. Не ставить на live без полной резервной копии и отдельного теста.
 
 
@@ -268,7 +268,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] `reconcileAhPurchases` использует этот helper. Если баланс равен before, PREPARED-журнал очищается без списания; если равен after — списание считается сохранённым и лот переводится в PAID/доставку; любая другая сумма блокирует повторную покупку и требует проверки.
 - [x] Добавлено 4 JUnit-теста PREPARED recovery; итоговый прогон 50785822288: 29 tests, 0 failures/errors.
 - [x] GitHub Actions собрал отдельный plugin-only `TerraMine-R8-Install-Package.zip` с JAR, ресурс-паком, инструкцией, handoff, чек-листом, SHA256SUMS и BUILD_VERIFICATION_R8.txt. Старые R7 world-replacement скрипты в пакет не включаются.
-- [x] JAR SHA-256 `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`; ресурс-пак SHA-1/256 прежние и подтверждены.
+- [x] JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; ресурс-пак SHA-1/256 прежние и подтверждены.
 - [ ] Paper runtime/restart tests остаются обязательными; GitHub unit tests не моделируют реальную файловую систему при обрыве питания и не заменяют тест в отдельной копии Paper.
 
 
@@ -280,3 +280,11 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] AH debit/PAID write recovery перечитывает balances.yml и lost.yml; нет слепого возврата TM или удаления журнала при IOException.
 - [x] `AhPurchaseRecovery` определяет NOT_DEBITED / DEBITED / CONFLICT по тройке balance-before / balance-after / persisted balance; добавлены 4 unit tests.
 - [ ] I/O fault injection и forced process-kill tests ещё не запускались на копии Paper; unit tests не подтверждают поведение файловой системы под аварийным выключением.
+
+
+## Последняя сборка пакета после синхронизации документов — 21.12.2026
+- [x] Run `50786409716` собран после обновления install notes/checklist/handoff/README; 29 unit tests passed.
+- [x] В том же CI проверены SHA256SUMS манифест (`sha256sum -c`) и целостность итогового ZIP (`unzip -t`).
+- [x] Plugin-only пакет artifact `17430883162`, standalone JAR `17430858112`, pack `17431552547`.
+- [x] JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- [ ] Runtime Paper 1.20.1 QA, аварийное завершение процесса и restart/no-dupe тесты остаются обязательными.
