@@ -83,3 +83,12 @@ D.Mine source already has resource-pack upload/apply/status routes, HTTPS valida
 - Added eight-rank menu (Медный, Железный, Золотой, Алмазный, Обсидиан, Кристалл, Титан, Терра), separate confirmation GUI, and clickable Adventure URL only after the player confirms.
 - URL is configured via `donate.url` in config.yml and defaults to empty. Empty URL blocks external navigation and explicitly says donation site is not configured. No checkout or rank grant is implemented.
 - CI run 50774397149 build job passed for commit 588c4082fdfaaa25bd36ba043875dd94aced0915.
+
+
+## /ah overflow queue and UI
+- Redesigned existing personal lost-item queue as `/ah` buyback page: COMPASS rules header (base price x2), item cards on the left with name and price, selected item detail, one visible price per card, no repeated 'Цена восстановления' / 'Восстановление' labels.
+- On pickup: resources first go to Warehouse. If Warehouse full, the plugin simulates inventory capacity using cloned storage ItemStacks. If the stack does not fit, only mine resources with rarity VERY_RARE or above are eligible for private `/ah`; fishing materials and common/rare blocks are not listed. Base sale price must be > 0, otherwise item stays on ground (never create zero-price/free listing).
+- Core method `addOverflowToAh(Player, Item, long)` writes a pending journal atomically with source entity UUID/world/chunk, removes the entity, then finalizes. On startup, `reconcilePendingAhItems()` loads the source chunk and removes a still-existing entity before finalizing a pending listing. This closes the crash window that could duplicate an item.
+- `/ah` remains private owner-only buyback, not a public FunTime-style auction with other players' listings/bids/expiry. Purchase still debits TM and gives item; the existing cross-file purchase crash recovery is not fully journaled and needs dedicated tests before public economy activation.
+- Latest build after journal + Item import: Actions run 50774942274 success, commit 37c0331cdfb3e898294b8d8b603cd757d904048e.
+- Do not activate overflow buyback until positive sell prices are configured and runtime/crash tests are performed.
