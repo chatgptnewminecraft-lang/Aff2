@@ -1075,6 +1075,10 @@ public final class TerraMineGameService implements Listener {
             inv.setItem(slots[i],menuItem(icons[i],"§d"+UPGRADE_NAMES[i],lore));
             holder.materialSlots.put(slots[i],Material.matchMaterial(key.toUpperCase(Locale.ROOT))==null?Material.PAPER:Material.matchMaterial(key.toUpperCase(Locale.ROOT)));
         }
+        if(upgrade(p,"bur")>0) inv.setItem(37,menuItem(Material.IRON_BLOCK,"§6Настройка БУРа",List.of(
+            "§7Текущий размер: §e"+selectedBurSize(p)+"×"+selectedBurSize(p),
+            "§7Выбрать купленный размер и включить БУР.",
+            "§eНажми, чтобы открыть настройку.")));
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         p.openInventory(inv);
@@ -1329,10 +1333,10 @@ public final class TerraMineGameService implements Listener {
                 else if (slot==53) p.closeInventory();
                 else {
                     int[] slots={10,12,14,16,19,21,23,25};
-                    for (int i=0;i<slots.length;i++) if (slot==slots[i]) {
-                        if ("bur".equals(UPGRADE_KEYS[i]) && upgrade(p,"bur")>0) openBurMenu(p);
-                        else buyUpgrade(p,UPGRADE_KEYS[i]);
-                        break;
+                    if (slot==37 && upgrade(p,"bur")>0) {
+                        openBurMenu(p);
+                    } else {
+                        for (int i=0;i<slots.length;i++) if (slot==slots[i]) { buyUpgrade(p,UPGRADE_KEYS[i]); break; }
                     }
                 }
             }
@@ -1389,7 +1393,7 @@ public final class TerraMineGameService implements Listener {
         if(owned<=0) return 0;
         int selected=players.getInt(uid(p)+".bur.size",burSizeForLevel(1));
         if(selected==5 && !hasUnlockedNinthMine(p)) selected=3;
-        if(selected!=2 && selected!=3 && selected!=5) selected=Math.min(owned,3);
+        if(selected!=2 && selected!=3 && selected!=5) selected=owned;
         if(selected>owned) selected=owned;
         return selected;
     }
