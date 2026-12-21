@@ -116,7 +116,10 @@ public final class TerraMineGameService implements Listener {
         setDefault("mining.quarry-min-y",0);
         setDefault("mining.bur-protected-border",1);
         for (int lv=2;lv<=10;lv++) setDefault("prices.warehouse."+lv,0L);
+        setDefault("requirements.mines.earth",1);
         setDefault("requirements.mines.stone",20);
+        for(String mineId:List.of("logging","wool","hoe","fishing"))
+            setDefault("requirements.mines."+mineId,-1);
         setDefault("requirements.upgrades.magnet.1",50);
         setDefault("requirements.upgrades.magnet.2",200);
         setDefault("requirements.upgrades.magnet.3",600);
@@ -313,8 +316,8 @@ public final class TerraMineGameService implements Listener {
             if (meta==null) continue;
             List<String> lore=meta.hasLore() && meta.getLore()!=null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
             lore.removeIf(line -> line.startsWith("§b✦ "));
-            String[] keys={"magnet","bur","exp_flow","miner_luck","finder","speed","efficiency"};
-            String[] labels={"Магнит","БУР","Поток опыта","Удача шахтёра","Искатель","Скорость","Эффективность"};
+            String[] keys={"magnet","bur","power","exp_flow","miner_luck","finder","speed","efficiency"};
+            String[] labels={"Магнит","БУР","Абсолютная мощь","Поток опыта","Удача шахтёра","Искатель","Скорость","Эффективность"};
             String[] roman={"","I","II","III","IV","V","VI","VII"};
             var pdc=meta.getPersistentDataContainer();
             for(int i=0;i<keys.length;i++) {
@@ -335,6 +338,16 @@ public final class TerraMineGameService implements Listener {
         }
     }
 
+    private int customEnchantLevel(Player player,String key) {
+        ItemStack held=player.getInventory().getItemInMainHand();
+        if(!isSpecialTool(held)) return 0;
+        if(!currentMineId(player).equals(toolMine(held))) return 0;
+        ItemMeta meta=held.getItemMeta();
+        if(meta==null) return 0;
+        Integer value=meta.getPersistentDataContainer().get(new NamespacedKey(core,"upgrade_"+key),PersistentDataType.INTEGER);
+        return value==null?0:Math.max(0,value);
+    }
+
     private void syncVanillaXp(Player p) {
         int lv=level(p), need=nextXp(lv);
         p.setLevel(lv);
@@ -343,7 +356,7 @@ public final class TerraMineGameService implements Listener {
 
     private void addXp(Player p,long baseAmount,String reason) {
         if (baseAmount<=0) return;
-        int flow=Math.min(7,upgrade(p,"exp_flow"));
+        int flow=Math.min(7,customEnchantLevel(p,"exp_flow"));
         double amount=baseAmount*XP_FLOW[flow];
         long gain=Math.max(1,Math.round(amount));
         String id=uid(p);
@@ -493,7 +506,7 @@ public final class TerraMineGameService implements Listener {
 
     private Material toolMaterial(String mine) {
         return switch(mine) {
-            case "earth" -> Material.WOODEN_SHOVEL;
+            case "earth" -> Material.IRON_SHOVEL;
             case "stone" -> Material.IRON_PICKAXE;
             case "depths" -> Material.BARRIER;
             case "logging" -> Material.WOODEN_AXE;
@@ -554,7 +567,7 @@ public final class TerraMineGameService implements Listener {
             ItemStack tool=createTool("earth");
             Map<Integer,ItemStack> overflow=p.getInventory().addItem(tool);
             if (!overflow.isEmpty()) {
-                p.sendMessage("§8[§bTerraMine§8] §eОсвободи слот — стартовая лопата ждёт выдачи.");
+                p.sendMessage("§8[§bTerraMine§8] §eОсвободи слот — стартовая железная лопата ждёт выдачи.");
                 return;
             }
         }
@@ -702,15 +715,20 @@ public final class TerraMineGameService implements Listener {
         return true;
     }
 
+    private List<String> approvedToolMines() {
+        // Only mine tools already defined for TerraMine are displayed/purchasable.
+        // "depths" remains hidden until its tool is explicitly approved.
+        return List.of("earth","stone","logging","wool","hoe","fishing");
+    }
+
     private boolean mineUnlocked(Player p,String mine) {
         if (p.isOp()) return true;
-        if (hasPendingTransaction(p.getUniqueId())) return false;
-        if (mine.equals("depths")) return false; // Инструмент шахты пока не утверждён.
-        if (mine.equals("earth")) return players.getBoolean(uid(p)+".tools.earth",false);
-        int index=new ArrayList<>(mines.keySet()).indexOf(mine);
-        if (index<=0) return true;
-        if (level(p)<cfg.getInt("requirements.mines."+mine,0)) return false;
-        String previous=new ArrayList<>(mines.keySet()).get(index-1);
+        if (hasPendingTransaction(p.getUniqueId()) || !approvedToolMines().contains(mine)) return false;
+        int index=approvedToolMines().indexOf(mine);
+        if(index==0) return players.getBoolean(uid(p)+".tools.earth",false);
+        int required=cfg.getInt("requirements.mines."+mine,-1);
+        if(required<0 || level(p)<required) return false;
+        String previous=approvedToolMines().get(index-1);
         return players.getBoolean(uid(p)+".tools."+previous,false)
             && players.getBoolean(uid(p)+".passes."+mine,false);
     }
@@ -980,7 +998,7 @@ public final class TerraMineGameService implements Listener {
         inv.setItem(21,menuItem(Material.BOOK,"§bЗадания",List.of("§7Задания открытых шахт","§8Каталог заданий ещё настраивается")));
         inv.setItem(28,menuItem(Material.FIREWORK_STAR,"§eНаграды",List.of("§7Награды и достижения","§8Таблица наград ещё настраивается")));
         inv.setItem(30,menuItem(Material.IRON_INGOT,"§bСтатистика",List.of("§7Нажми, чтобы открыть личную статистику.")));
-        inv.setItem(37,menuItem(Material.IRON_PICKAXE,"§aИнструменты",List.of("§7Только инструмент текущей шахты","§eОткрыть")));
+        inv.setItem(37,menuItem(Material.IRON_PICKAXE,"§aИнструменты",List.of("§7Все утверждённые инструменты","§7Стоимость и требуемый уровень","§eОткрыть")));
         inv.setItem(39,menuItem(Material.CLOCK,"§6История TM",List.of("§7Последние покупки и продажи","§eОткрыть историю")));
         inv.setItem(34,menuItem(Material.GOLDEN_HELMET,"§6Таблица лидеров",List.of("§7Время в игре • Баланс • Блоки","§eТоп-3 игроков")));
         inv.setItem(16,menuItem(Material.COMPARATOR,"§7Настройки",List.of("§7Настройки игрового интерфейса")));
@@ -1147,40 +1165,67 @@ public final class TerraMineGameService implements Listener {
         p.openInventory(inv);
     }
 
+    private void fillUpgradeFrame(Inventory inv) {
+        ItemStack dark=menuItem(Material.BLACK_STAINED_GLASS_PANE,"§8 ",List.of());
+        ItemStack purple=menuItem(Material.PURPLE_STAINED_GLASS_PANE,"§5 ",List.of());
+        for(int slot=0;slot<9;slot++){inv.setItem(slot,dark);inv.setItem(45+slot,dark);}
+        for(int row=1;row<5;row++){inv.setItem(row*9,dark);inv.setItem(row*9+8,dark);}
+        for(int slot:new int[]{1,7,9,17,36,44}) inv.setItem(slot,purple);
+    }
+
     private void openUpgrades(Player p) {
         MenuHolder holder=new MenuHolder("UPGRADES");
-        Inventory inv=Bukkit.createInventory(holder,54,"§dTerraMine • Прокачки");
-        fillFrame(inv);
+        Inventory inv=Bukkit.createInventory(holder,54,"§5TerraMine • Прокачки");
+        fillUpgradeFrame(inv);
+        inv.setItem(4,menuItem(Material.ENCHANTED_BOOK,"§d§lПРОКАЧКИ",List.of(
+            "§7Улучшения накладываются на активный",
+            "§7инструмент как кастомные зачарования.",
+            "§7Текущий инструмент: §f"+mines.get(currentMineId(p)).name,
+            "§8Стоимость не утверждена — покупка закрыта до настройки цен."
+        )));
         int[] slots={10,12,14,16,19,21,23,25};
         Material[] icons={Material.HOPPER,Material.PISTON,Material.BLAZE_POWDER,
-            Material.EXPERIENCE_BOTTLE,Material.RABBIT_FOOT,Material.COMPASS,Material.FEATHER,Material.ENCHANTED_BOOK};
-        for (int i=0;i<UPGRADE_KEYS.length;i++) {
-            String key=UPGRADE_KEYS[i]; int lv=upgrade(p,key);
-            long cost=price("prices.upgrades."+key+"."+(lv+1));
-            int nextRequiredLevel=cfg.getInt("requirements.upgrades."+key+"."+(lv+1),0);
+            Material.EXPERIENCE_BOTTLE,Material.RABBIT_FOOT,Material.SPYGLASS,
+            Material.FEATHER,Material.ENCHANTED_BOOK};
+        String[] roman={"0","I","II","III","IV","V","VI","VII"};
+        for(int i=0;i<UPGRADE_KEYS.length;i++) {
+            String key=UPGRADE_KEYS[i];
+            int lv=upgrade(p,key);
+            int next=lv+1;
+            long cost=price("prices.upgrades."+key+"."+next);
+            int required=cfg.getInt("requirements.upgrades."+key+"."+next,-1);
             List<String> lore=new ArrayList<>();
-            lore.add("§7Уровень улучшения: §e"+lv+"/"+UPGRADE_MAX[i]);
+            lore.add("§8━━━━━━━━━━━━━━━━");
+            lore.add("§7Текущий уровень: §d"+lv+"§7/§f"+UPGRADE_MAX[i]);
             if(lv<UPGRADE_MAX[i]) {
-                lore.add("§7Требуемый уровень игрока: "+(nextRequiredLevel>0?"§e"+nextRequiredLevel:(key.equals("bur")?"§cне утверждён":"§aбез ограничения")));
-                lore.add("§7Цена следующего уровня: "+(cost>0?"§e"+fmt(cost)+" TM":"§cне утверждена"));
-            } else {
-                lore.add("§aМаксимальный уровень");
-            }
+                lore.add("§7Следующий: §d"+roman[Math.min(7,next)]);
+                lore.add("§7Уровень игрока: "+(required>=0?"§e"+required:"§cне утверждён"));
+                lore.add("§7Стоимость: "+(cost>0?"§6"+fmt(cost)+" TM":"§cне утверждена"));
+            } else lore.add("§aМаксимальный уровень");
             lore.addAll(upgradeDescription(p,key,lv));
-            boolean effectConfigured=!(key.equals("power") || key.equals("miner_luck"))
-                || (key.equals("miner_luck") && cfg.getDouble("upgrades.miner-luck-chance."+(lv+1),0.0)>0.0);
-            boolean burMineLocked=key.equals("bur") && lv==2 && !hasUnlockedNinthMine(p);
-            if (lv>=UPGRADE_MAX[i]) lore.add("§aМаксимальный уровень");
-            else if (burMineLocked) lore.add("§cУровень III (5×5) закрыт до открытия 9-й шахты");
-            else if (!effectConfigured) lore.add("§cПока отключено: эффект/шанс не утверждён");
-            else lore.add("§eНажми для покупки");
-            inv.setItem(slots[i],menuItem(icons[i],"§d"+UPGRADE_NAMES[i],lore));
+            boolean configured=!(key.equals("power")||key.equals("miner_luck"))
+                || (key.equals("miner_luck") && cfg.getDouble("upgrades.miner-luck-chance."+next,0.0)>0.0);
+            boolean lockedBur=key.equals("bur") && next==3 && !hasUnlockedNinthMine(p);
+            if(lv>=UPGRADE_MAX[i]) lore.add("§aУлучшение полностью открыто");
+            else if(lockedBur) lore.add("§c5×5 откроется после 9-й шахты");
+            else if(!configured) lore.add("§cЭффект ещё не утверждён");
+            else if(cost<=0 || required<0) lore.add("§8Покупка ожидает утверждения цены/уровня");
+            else lore.add("§eНажми, чтобы улучшить");
+            String title="§d"+UPGRADE_NAMES[i]+" §8["+roman[Math.min(7,lv)]+"]";
+            inv.setItem(slots[i],menuItem(icons[i],title,lore));
             holder.materialSlots.put(slots[i],Material.matchMaterial(key.toUpperCase(Locale.ROOT))==null?Material.PAPER:Material.matchMaterial(key.toUpperCase(Locale.ROOT)));
         }
-        if(upgrade(p,"bur")>0) inv.setItem(37,menuItem(Material.IRON_BLOCK,"§6Настройка БУРа",List.of(
-            "§7Текущий размер: §e"+selectedBurSize(p)+"×"+selectedBurSize(p),
-            "§7Выбрать купленный размер и включить БУР.",
-            "§eНажми, чтобы открыть настройку.")));
+        if(upgrade(p,"bur")>0) inv.setItem(37,menuItem(Material.PISTON,"§6Настройка БУРа",List.of(
+            "§7Выбранная область: §e"+selectedBurSize(p)+"×"+selectedBurSize(p),
+            "§7Настройка режима и размера",
+            "§eОткрыть настройку"
+        )));
+        inv.setItem(40,menuItem(Material.DIAMOND_PICKAXE,"§bКастомные зачарования",List.of(
+            "§7Магнит • БУР • Поток опыта",
+            "§7Удача шахтёра • Искатель • Скорость",
+            "§7Эффективность • другие подтверждённые эффекты",
+            "§8Эффекты действуют на персональном инструменте."
+        )));
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         p.openInventory(inv);
@@ -1191,11 +1236,11 @@ public final class TerraMineGameService implements Listener {
             case "magnet" -> List.of("§7Собирает выпавшие ресурсы рядом с игроком.",
                 "§7I–III: радиус 2 / 4 / 6 блоков.",
                 "§7IV: отправляет подобранное сразу на склад.");
-            case "bur" -> List.of("§7Расширяет добычу перед игроком.",
-                "§7I: 2×2  •  II: 3×3  •  III: 5×5.",
-                "§7Работает только с блоками текущей шахты.",
-                "§7Защитная рамка карьера не затрагивается.",
-                "§8Размер и режим настраиваются через /bur menu.");
+            case "bur" -> List.of("§7Кастомное зачарование на инструменте.",
+                "§7I — 2×2  •  II — 3×3  •  III — 5×5.",
+                "§7Ломает плоскость перед игроком.",
+                "§7Не трогает границы и чужие блоки.",
+                "§8Размер и переключатель: /bur menu.");
             case "power" -> List.of("§cПокупка отключена: эффекты четырёх уровней не утверждены.");
             case "exp_flow" -> List.of("§7Множитель EXP: ×"+String.format(Locale.US,"%.2f",XP_FLOW[Math.min(7,lv)]));
             case "miner_luck" -> List.of("§7Даёт шанс получить дополнительный блок.",
@@ -1225,25 +1270,54 @@ public final class TerraMineGameService implements Listener {
         return mines.containsKey(id) ? id : "earth";
     }
 
+private String toolDisplayName(String mine) {
+        return switch(mine) {
+            case "earth" -> "Железная лопата";
+            case "stone" -> "Железная кирка";
+            case "logging" -> "Деревянный топор";
+            case "wool" -> "Ножницы";
+            case "hoe" -> "Незеритовая мотыга";
+            case "fishing" -> "Удочка";
+            default -> "Инструмент не утверждён";
+        };
+    }
+
     private void openTools(Player p) {
         MenuHolder holder=new MenuHolder("TOOLS");
-        Inventory inv=Bukkit.createInventory(holder,54,"§aTerraMine • Инструмент текущей шахты");
-        fillFrame(inv);
-        String id=currentMineId(p);
-        MineDef mine=mines.get(id);
-        boolean owned=players.getBoolean(uid(p)+".tools."+id,false);
-        long toolCost=price("prices.tools."+id);
-        long passCost=price("prices.passes."+id);
-        List<String> lore=new ArrayList<>();
-        lore.add("§7Шахта: §f"+mine.name);
-        lore.add(owned?"§aИнструмент уже куплен":"§cИнструмент ещё не куплен");
-        lore.add("§7Стоимость инструмента: "+(toolCost>0?"§e"+fmt(toolCost)+" TM":"§cне утверждена"));
-        if(!id.equals("earth") && !players.getBoolean(uid(p)+".passes."+id,false))
-            lore.add("§7Стоимость пропуска: "+(passCost>0?"§e"+fmt(passCost)+" TM":"§cне утверждена"));
-        if(id.equals("fishing")) lore.add("§7Персональная удочка: §e/tmfishroad");
-        lore.add("§8Показывается только инструмент текущей шахты.");
-        inv.setItem(22,menuItem(toolMaterial(id),"§bИнструмент: "+mine.name,lore));
-        holder.stringSlots.put(22,id);
+        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Инструменты");
+        fillUpgradeFrame(inv);
+        inv.setItem(4,menuItem(Material.IRON_PICKAXE,"§6§lКАТАЛОГ ИНСТРУМЕНТОВ",List.of(
+            "§7Показываются только утверждённые типы инструментов.",
+            "§7Для покупки нужны TM, уровень и предыдущая проходка.",
+            "§8Деревянная лопата удалена."
+        )));
+        int[] slots={10,12,14,16,19,21};
+        List<String> order=approvedToolMines();
+        for(int i=0;i<order.size();i++) {
+            String id=order.get(i);
+            MineDef mine=mines.get(id);
+            boolean owned=players.getBoolean(uid(p)+".tools."+id,false);
+            boolean current=id.equals(currentMineId(p));
+            long toolCost=price("prices.tools."+id);
+            long passCost=price("prices.passes."+id);
+            int required=cfg.getInt("requirements.mines."+id,id.equals("earth")?1:-1);
+            List<String> lore=new ArrayList<>();
+            lore.add("§7Локация: §f"+mine.name);
+            lore.add("§7Тип: §f"+toolDisplayName(id));
+            lore.add("§7Требуемый уровень: "+(required>=0?"§e"+required:"§cне утверждён"));
+            if(id.equals("earth")) lore.add("§7Стоимость: §aстартовый, выдаётся бесплатно");
+            else {
+                lore.add("§7Стоимость инструмента: "+(toolCost>0?"§6"+fmt(toolCost)+" TM":"§cне утверждена"));
+                lore.add("§7Стоимость пропуска: "+(passCost>0?"§6"+fmt(passCost)+" TM":"§cне утверждена"));
+            }
+            lore.add(owned?(current?"§aТекущий инструмент":"§aУже куплен"):
+                "§cПока не куплен");
+            if(!owned && required<0) lore.add("§8Покупка заблокирована до утверждения уровня.");
+            else if(!owned && id.equals("fishing")) lore.add("§eПосле покупки /tmfishroad");
+            else if(!owned) lore.add("§eНажми, чтобы открыть покупку.");
+            inv.setItem(slots[i],menuItem(toolMaterial(id),(current?"§a":"§b")+toolDisplayName(id),lore));
+            holder.stringSlots.put(slots[i],id);
+        }
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         p.openInventory(inv);
@@ -1312,7 +1386,7 @@ public final class TerraMineGameService implements Listener {
         MenuHolder holder=new MenuHolder("LEADERBOARD");
         Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Таблица лидеров");
         fillFrame(inv);
-        inv.setItem(4,menuItem(Material.GOLDEN_HELMET,"§6Топ игроков",List.of("§7Три независимых рейтинга","§7Обновляется при открытии")));
+        inv.setItem(4,menuItem(Material.GOLDEN_HELMET,"§6§lКОРОНА • ТАБЛИЦА ЛИДЕРОВ",List.of("§7Топ-3 по времени, балансу и добыче","§7Админ: /leaderboard reset <ник>")));
         addLeaderboardColumn(inv,10,"§eВремя в игре","playtime");
         addLeaderboardColumn(inv,19,"§aБаланс TM","money");
         addLeaderboardColumn(inv,28,"§bДобыто блоков","blocks");
@@ -1323,7 +1397,7 @@ public final class TerraMineGameService implements Listener {
 
     private void addLeaderboardColumn(Inventory inv,int firstSlot,String title,String metric) {
         List<String> ids=new ArrayList<>(players.getKeys(false));
-        ids.removeIf(id -> { try { UUID.fromString(id); return false; } catch (IllegalArgumentException ex) { return true; } });
+        ids.removeIf(id -> { try { UUID.fromString(id); return true==players.getBoolean(id+".leaderboard.hidden",false); } catch (IllegalArgumentException ex) { return true; } });
         ids.sort((a,b) -> Long.compare(leaderboardValue(b,metric),leaderboardValue(a,metric)));
         Material icon=metric.equals("money")?Material.GOLD_NUGGET:metric.equals("blocks")?Material.DIAMOND_PICKAXE:Material.CLOCK;
         inv.setItem(firstSlot-1,menuItem(icon,title,List.of("§7Топ-3")));
@@ -1640,7 +1714,7 @@ public final class TerraMineGameService implements Listener {
         addXp(p,xpGain,"БУР: добыча "+type.name());
         players.set(uid(p)+".stats.blocks-mined",players.getLong(uid(p)+".stats.blocks-mined",0L)+1L);
         players.set(uid(p)+".stats.mine."+mine.id,players.getLong(uid(p)+".stats.mine."+mine.id,0L)+1L);
-        int luck=upgrade(p,"miner_luck");
+        int luck=customEnchantLevel(p,"miner_luck");
         double chance=luck>0?cfg.getDouble("upgrades.miner-luck-chance."+luck,0.0):0.0;
         if(chance>0.0 && ThreadLocalRandom.current().nextDouble()<chance && hasWarehouseSpace(p,type,1)) addWarehouse(p,type,1);
         save(players,playersFile);
@@ -1652,7 +1726,7 @@ public final class TerraMineGameService implements Listener {
     }
 
     private void applyBurToFace(Player p,MineDef mine,Block origin) {
-        if(!players.getBoolean(uid(p)+".bur.enabled",false)) return;
+        if(customEnchantLevel(p,"bur")<=0 || !players.getBoolean(uid(p)+".bur.enabled",false)) return;
         int size=selectedBurSize(p);
         if(size<=0) return;
         if(size==5 && !hasUnlockedNinthMine(p)) return;
@@ -1728,11 +1802,13 @@ public final class TerraMineGameService implements Listener {
             p.sendMessage("§aЭтот инструмент уже куплен.");
             return;
         }
-        int index=new ArrayList<>(mines.keySet()).indexOf(mine);
-        if (index>0) {
-            int requiredLevel=cfg.getInt("requirements.mines."+mine,0);
-            if (level(p)<requiredLevel) { p.sendMessage("§cДля этой шахты нужен уровень "+requiredLevel+"."); return; }
-            String previous=new ArrayList<>(mines.keySet()).get(index-1);
+        int index=approvedToolMines().indexOf(mine);
+        if(index<0) { p.sendMessage("§cЭтот инструмент не утверждён."); return; }
+        if(index>0) {
+            int requiredLevel=cfg.getInt("requirements.mines."+mine,-1);
+            if(requiredLevel<0) { p.sendMessage("§eТребуемый уровень для этого инструмента ещё не утверждён."); return; }
+            if(level(p)<requiredLevel) { p.sendMessage("§cДля этого инструмента нужен уровень "+requiredLevel+"."); return; }
+            String previous=approvedToolMines().get(index-1);
             if (!players.getBoolean(uid(p)+".tools."+previous,false)) {
                 p.sendMessage("§cСначала нужен финальный инструмент предыдущей шахты.");
                 return;
@@ -1761,6 +1837,7 @@ public final class TerraMineGameService implements Listener {
     private void useFinder(Player p,int lv) {
         MineDef mine=mineAt(p.getLocation());
         if (mine==null) { p.sendMessage("§eИскатель работает только в шахте."); return; }
+        if(customEnchantLevel(p,"finder")<=0) { p.sendMessage("§cДержи в руке свой активный инструмент с зачарованием «Искатель»."); return; }
         int radius=Math.min(10,2+lv);
         List<String> found=new ArrayList<>();
         scan:
@@ -1841,8 +1918,9 @@ public final class TerraMineGameService implements Listener {
             return;
         }
         long xpGain=cfg.getLong("xp.blocks."+type.name(),cfg.getLong("xp.mine."+mine.id,0));
-        if (upgrade(p,"miner_luck")>0) {
-            double chance=cfg.getDouble("upgrades.miner-luck-chance." + upgrade(p,"miner_luck"),0.0);
+        int luckLevel=customEnchantLevel(p,"miner_luck");
+        if(luckLevel>0) {
+            double chance=cfg.getDouble("upgrades.miner-luck-chance."+luckLevel,0.0);
             if (chance>0 && ThreadLocalRandom.current().nextDouble()<chance && hasWarehouseSpace(p,type,1)) addWarehouse(p,type,1);
         }
         addXp(p,xpGain,"Добыча "+type.name());
@@ -2095,6 +2173,36 @@ public final class TerraMineGameService implements Listener {
         if (!e.getPlayer().isOp()) e.setAmount(0);
     }
 
+    public boolean handleLeaderboardCommand(org.bukkit.command.CommandSender sender,String[] args) {
+        if(!sender.hasPermission("terramine.admin")) {
+            sender.sendMessage("§cНедостаточно прав.");
+            return true;
+        }
+        if(args.length!=2 || !(args[0].equalsIgnoreCase("reset")||args[0].equalsIgnoreCase("restore"))) {
+            sender.sendMessage("§eИспользование: /leaderboard reset <ник> | /leaderboard restore <ник>");
+            return true;
+        }
+        String query=args[1];
+        String targetId=null;
+        for(String id:players.getKeys(false)) {
+            try {
+                UUID.fromString(id);
+                if(players.getString(id+".name","").equalsIgnoreCase(query)) { targetId=id; break; }
+            } catch(IllegalArgumentException ignored) {}
+        }
+        if(targetId==null) {
+            sender.sendMessage("§cИгрок не найден в базе TerraMine: "+query);
+            return true;
+        }
+        boolean hide=args[0].equalsIgnoreCase("reset");
+        players.set(targetId+".leaderboard.hidden",hide?true:null);
+        save(players,playersFile);
+        sender.sendMessage(hide
+            ?"§aИгрок "+query+" скрыт из всех трёх топов. Баланс, уровень и прогресс не изменены."
+            :"§aИгрок "+query+" снова отображается в таблице лидеров.");
+        return true;
+    }
+
     public boolean handleCommand(Player p,String command,String[] args) {
         if (command.equalsIgnoreCase("tmfishroad")) {
             if (!core.isAuthenticated(p)) { p.sendMessage("§cСначала войди в аккаунт."); return true; }
@@ -2325,8 +2433,8 @@ public final class TerraMineGameService implements Listener {
     private void tickMagnet() {
         for (Player p:Bukkit.getOnlinePlayers()) {
             if (!p.getWorld().getName().equalsIgnoreCase(MAP_WORLD) || !core.isAuthenticated(p)) continue;
-            int lv=upgrade(p,"magnet");
-            if (lv<=0) continue;
+            int lv=customEnchantLevel(p,"magnet");
+            if(lv<=0) continue;
             int radius=lv==1?2:lv==2?4:lv==3?6:8;
             for (Entity entity:p.getNearbyEntities(radius,radius,radius)) {
                 if (!(entity instanceof Item item) || item.isDead()) continue;
