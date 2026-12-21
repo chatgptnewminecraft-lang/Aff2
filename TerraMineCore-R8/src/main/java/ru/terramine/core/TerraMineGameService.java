@@ -1522,9 +1522,18 @@ public final class TerraMineGameService implements Listener {
         } else {
             ItemStack mined=new ItemStack(type,1);
             if (fitsInPlayerInventory(p,mined)) {
+                ItemStack[] before=p.getInventory().getStorageContents();
+                for(int i=0;i<before.length;i++) if(before[i]!=null) before[i]=before[i].clone();
                 Map<Integer,ItemStack> overflow=p.getInventory().addItem(mined);
                 stored=overflow.isEmpty();
-                if (stored) p.saveData();
+                if (stored) {
+                    p.saveData();
+                } else {
+                    // addItem may partially insert if inventory state differs from the
+                    // simulation. Roll back that insertion before restoring the block.
+                    p.getInventory().setStorageContents(before);
+                    p.saveData();
+                }
             }
             if (!stored && isAuctionableRareResource(type)) {
                 long unitPrice=salePrice(type);
