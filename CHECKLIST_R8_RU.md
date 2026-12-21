@@ -177,7 +177,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 34. [~] В D.Mine есть локальная кнопка включения/выключения website route. Она не отключает уже опубликованный Netlify-сайт и не включает платёжный сайт публично; публичный туннель/платёжная интеграция не подключены.
 
 Обозначения: [x] сделано в исходниках/документации; [~] частично/ожидает runtime или данных владельца; [ ] не сделано.
-Последняя сборка плагина/ресурспака: Actions run `50784685807` — success, source commits `2345661e19c7e4ccfea89a730ba23f48d01b2c1d` (выключение мобов), `48bbcb3e8c8a77cc2e9d83dac27b78d74130e9fa` (группировка лотов) и `02973be7d885b8bdfe6910b4d11c2297a66fb849` (тесты). Артефакты: JAR `17430396954`, ресурс-пак `17429493912`. `cmp` ресурспака успешно; JUnit 25 tests (14 AhPricing + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; компиляция Paper API 1.20.1 успешна. JAR SHA-256 `ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI не заменяет тест на живом Paper 1.20.1.
+Последняя сборка плагина/ресурспака: Actions run `50785822288` — success, HEAD `5364aa4898600de1b64585fb879c4999c6f986d1`; источник включает безопасное восстановление PREPARED `/ah` по фактически сохранённому балансу и тестируемое решение NOT_DEBITED/DEBITED/CONFLICT. Артефакты: JAR `17431585704`, ресурс-пак `17431696227`, полный plugin-only ZIP `17429714931`. JUnit: 29 tests (14 AhPricing + 4 AhPurchaseRecovery + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; `cmp` ресурспака и компиляция Paper API 1.20.1 успешны. JAR SHA-256 `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI не заменяет тест на живом Paper 1.20.1.nit 25 tests (14 AhPricing + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; компиляция Paper API 1.20.1 успешна. JAR SHA-256 `ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI не заменяет тест на живом Paper 1.20.1.
 
 
 
@@ -261,3 +261,12 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] Build `50784685807` SUCCESS: 25 tests (14 pricing/merge, 5 BÜR geometry, 6 progression), 0 failures/errors; resource-pack byte equality check passed.
 - [x] Финальный JAR SHA-256 `ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4`; resource pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
 - [ ] Runtime Paper проверки, crash/restart тесты и визуальное подтверждение клиента ещё не выполнены. Не ставить на live без полной резервной копии и отдельного теста.
+
+
+## Последняя проверка PREPARED recovery и plugin-only пакета — 21.12.2026
+- [x] Добавлен чистый помощник `AhPurchaseRecovery.inspect(before, after, persisted)` с результатами NOT_DEBITED, DEBITED, CONFLICT; запрещает отрицательные/неуменьшающиеся балансы и любую неожиданную сохранённую сумму.
+- [x] `reconcileAhPurchases` использует этот helper. Если баланс равен before, PREPARED-журнал очищается без списания; если равен after — списание считается сохранённым и лот переводится в PAID/доставку; любая другая сумма блокирует повторную покупку и требует проверки.
+- [x] Добавлено 4 JUnit-теста PREPARED recovery; итоговый прогон 50785822288: 29 tests, 0 failures/errors.
+- [x] GitHub Actions собрал отдельный plugin-only `TerraMine-R8-Install-Package.zip` с JAR, ресурс-паком, инструкцией, handoff, чек-листом, SHA256SUMS и BUILD_VERIFICATION_R8.txt. Старые R7 world-replacement скрипты в пакет не включаются.
+- [x] JAR SHA-256 `fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4`; ресурс-пак SHA-1/256 прежние и подтверждены.
+- [ ] Paper runtime/restart tests остаются обязательными; GitHub unit tests не моделируют реальную файловую систему при обрыве питания и не заменяют тест в отдельной копии Paper.
