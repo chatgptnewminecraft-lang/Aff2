@@ -1045,9 +1045,15 @@ public final class TerraMineGameService implements Listener {
         fillFrame(inv);
         long count=players.getLong(uid(p)+".warehouse.items."+m.name(),0);
         long price=salePrice(m);
+        long total=0L;
+        boolean totalValid=price>0;
+        if(totalValid) {
+            try { total=Math.multiplyExact(count,price); }
+            catch(ArithmeticException ex) { totalValid=false; }
+        }
         inv.setItem(22,menuItem(m,"§f"+pretty(m),List.of("§7Количество: §e"+fmt(count),
             "§7Цена за блок: "+(price>0?"§e"+fmt(price)+" TM":"§cне настроена"),
-            "§7Всего: "+(price>0?"§e"+fmt(count*price)+" TM":"§cне рассчитано"))));
+            "§7Всего: "+(totalValid?"§e"+fmt(total)+" TM":"§cне рассчитано/слишком большая сумма"))));
         inv.setItem(30,menuItem(Material.LIME_WOOL,"§aПродать этот ресурс",List.of("§7Продать весь запас этого блока")));
         inv.setItem(32,menuItem(Material.RED_WOOL,"§cОтмена",List.of("§7Вернуться на склад")));
         p.openInventory(inv);
