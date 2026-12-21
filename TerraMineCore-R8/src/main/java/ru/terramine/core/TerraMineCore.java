@@ -1,0 +1,1297 @@
+package ru.terramine.core;
+
+import org.bukkit.Bukkit;
+import org.bukkit.BanList;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.World;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Waterlogged;
+import org.bukkit.block.data.Openable;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.metadata.FixedMetadataValue;
+import org.bukkit.command.*;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Entity;
+import org.bukkit.event.*;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockGrowEvent;
+import org.bukkit.event.block.BlockSpreadEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.inventory.*;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.java.JavaPlugin;
+import com.sk89q.worldedit.EditSession;
+import com.sk89q.worldedit.WorldEdit;
+import com.sk89q.worldedit.bukkit.BukkitAdapter;
+import com.sk89q.worldedit.extent.clipboard.Clipboard;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
+import com.sk89q.worldedit.function.operation.Operations;
+import com.sk89q.worldedit.function.operation.ForwardExtentCopy;
+import com.sk89q.worldedit.regions.CuboidRegion;
+import com.sk89q.worldedit.regions.Region;
+import com.sk89q.worldedit.math.BlockVector3;
+import com.sk89q.worldedit.util.SideEffectSet;
+import com.sk89q.worldedit.session.ClipboardHolder;
+
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import java.io.File;
+import java.io.IOException;
+import java.io.FileInputStream;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.SecureRandom;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
+
+public final class TerraMineCore extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
+    private final Set<UUID> authenticated = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> god = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Long> loginExpiry = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> portalCooldown = new ConcurrentHashMap<>();
+    private final Map<UUID, String> selectedLost = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> lostPage = new ConcurrentHashMap<>();
+    private File usersFile, reportsFile, balancesFile, lostFile, mutedFile;
+    private YamlConfiguration users, reports, balances, lost, muted;
+    private final Map<UUID, Long> muteUntil = new ConcurrentHashMap<>();
+    private TerraMineWorldBuilder worldBuilder;
+    private TerraMineGameService gameService;
+    private boolean adminInteractEnabled = true;
+    private final Set<UUID> voidMode = ConcurrentHashMap.newKeySet();
+    private File waterBlocksFile;
+    private YamlConfiguration waterBlocks;
+    private File waterDisplaysFile;
+    private YamlConfiguration waterDisplays;
+    private NamespacedKey waterDisplayKey;
+    private NamespacedKey waterproofItemKey;
+    private NamespacedKey commandBlockItemKey;
+    private NamespacedKey doorWandKey;
+    private File doorZonesFile;
+    private YamlConfiguration doorZonesConfig;
+    private final Map<UUID, Location> doorPos1 = new ConcurrentHashMap<>();
+    private final Map<UUID, Location> doorPos2 = new ConcurrentHashMap<>();
+    private final Map<UUID, String> pendingAdminInput = new ConcurrentHashMap<>();
+    private static final String VOID_METADATA_KEY = "terramine:void_mode";
+    private final SecureRandom random = new SecureRandom();
+    private static final long AUTH_TIMEOUT_TICKS = 20L * 60L * 7L;
+    private static final long ABSOLUTE_POWER_COOLDOWN_MS = 30L * 60L * 1000L;
+    private static final String PREFIX = "§8[§bTerraMine§8] §f";
+
+    @Override public void onEnable() {
+        saveDefaultConfig();
+        adminInteractEnabled = getConfig().getBoolean("spawn-protection.admin-interact-enabled", true);
+        usersFile = new File(getDataFolder(), "users.yml");
+        reportsFile = new File(getDataFolder(), "reports.yml");
+        balancesFile = new File(getDataFolder(), "balances.yml");
+        lostFile = new File(getDataFolder(), "lost.yml");
+        mutedFile = new File(getDataFolder(), "muted.yml");
+        waterBlocksFile = new File(getDataFolder(), "water-blocks.yml");
+        waterBlocks = YamlConfiguration.loadConfiguration(waterBlocksFile);
+        waterDisplaysFile = new File(getDataFolder(), "water-displays.yml");
+        waterDisplays = YamlConfiguration.loadConfiguration(waterDisplaysFile);
+        waterDisplayKey = new NamespacedKey(this, "water_display_key");
+        waterproofItemKey = new NamespacedKey(this, "waterproof_item");
+        commandBlockItemKey = new NamespacedKey(this, "command_block_item");
+        doorWandKey = new NamespacedKey(this, "door_wand");
+        doorZonesFile = new File(getDataFolder(), "door-zones.yml");
+        doorZonesConfig = YamlConfiguration.loadConfiguration(doorZonesFile);
+        loadDoorZones();
+        users = YamlConfiguration.loadConfiguration(usersFile);
+        reports = YamlConfiguration.loadConfiguration(reportsFile);
+        balances = YamlConfiguration.loadConfiguration(balancesFile);
+        lost = YamlConfiguration.loadConfiguration(lostFile);
+        muted = YamlConfiguration.loadConfiguration(mutedFile);
+        ConfigurationSection muteSection = muted.getConfigurationSection("players");
+        if (muteSection != null) for (String id : muteSection.getKeys(false)) {
+            long until = muted.getLong("players." + id + ".until", 0L);
+            if (until == 0L || until > System.currentTimeMillis()) {
+                try { muteUntil.put(UUID.fromString(id), until); } catch (IllegalArgumentException ignored) {}
+            } else muted.set("players." + id, null);
+        }
+        Bukkit.getPluginManager().registerEvents(this, this);
+        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "ah", "ahadmin", "tmbalance", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
+            PluginCommand pc = Objects.requireNonNull(getCommand(cmd), "Missing command " + cmd);
+            pc.setExecutor(this);
+            pc.setTabCompleter(this);
+        }
+        worldBuilder = new TerraMineWorldBuilder(this);
+        gameService = new TerraMineGameService(this);
+        Bukkit.getScheduler().runTaskTimer(this, this::publishOnlineList, 20L, 20L);
+        publishOnlineList();
+        getLogger().info("TerraMineCore 0.5.3-R6 включён. Автоблокировка дверей включена по умолчанию; авторизация, модерация, карта и игровые команды подключены.");
+    }
+
+    @Override public void onDisable() {
+        save(users, usersFile); save(reports, reportsFile); save(balances, balancesFile); save(lost, lostFile); save(muted, mutedFile);
+        save(waterBlocks, waterBlocksFile); save(waterDisplays, waterDisplaysFile); save(doorZonesConfig, doorZonesFile);
+        publishOnlineList();
+    }
+
+    private void save(YamlConfiguration y, File f) {
+        try { if (f.getParentFile() != null) f.getParentFile().mkdirs(); y.save(f); }
+        catch (Exception e) { getLogger().severe("Не удалось сохранить " + f.getName() + ": " + e.getMessage()); }
+    }
+    private String msg(String s) { return PREFIX + s; }
+    private boolean admin(CommandSender s) { return s.hasPermission("terramine.admin"); }
+    private boolean logged(Player p) { return authenticated.contains(p.getUniqueId()); }
+
+    public boolean isAuthenticated(Player player) { return logged(player); }
+    public synchronized long getTMBalance(UUID playerId) {
+        return Math.max(0L, balances.getLong(playerId.toString(), 0L));
+    }
+    public synchronized boolean takeTMBalance(UUID playerId, long amount) {
+        if (amount <= 0) return false;
+        long current = getTMBalance(playerId);
+        if (current < amount) return false;
+        balances.set(playerId.toString(), current - amount);
+        save(balances, balancesFile);
+        return true;
+    }
+    public synchronized void addTMBalance(UUID playerId, long amount) {
+        if (amount <= 0) return;
+        long current = getTMBalance(playerId);
+        try {
+            balances.set(playerId.toString(), Math.addExact(current, amount));
+            save(balances, balancesFile);
+        } catch (ArithmeticException ex) {
+            getLogger().warning("TM balance overflow rejected for " + playerId);
+        }
+    }
+    public synchronized void setTMBalance(UUID playerId, long balance) throws IOException {
+        if (balance < 0) throw new IllegalArgumentException("TM balance cannot be negative");
+        long previous = getTMBalance(playerId);
+        balances.set(playerId.toString(), balance);
+        File temp = new File(balancesFile.getParentFile(), balancesFile.getName() + ".txn.tmp");
+        try {
+            balances.save(temp);
+            try {
+                Files.move(temp.toPath(), balancesFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(temp.toPath(), balancesFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException ex) {
+            balances.set(playerId.toString(), previous);
+            try { Files.deleteIfExists(temp.toPath()); } catch (IOException ignored) {}
+            throw ex;
+        }
+    }
+
+    private void publishOnlineList() {
+        List<String> names = Bukkit.getOnlinePlayers().stream().map(Player::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        StringBuilder json = new StringBuilder("{\"players\":[");
+        for (int i = 0; i < names.size(); i++) {
+            if (i > 0) json.append(',');
+            json.append('"').append(jsonEscape(names.get(i))).append('"');
+        }
+        json.append("],\"max\":").append(Bukkit.getMaxPlayers()).append(",\"count\":").append(names.size()).append('}');
+        Path target = new File(getDataFolder(), "online.json").toPath();
+        try {
+            Files.createDirectories(target.getParent());
+            Path temp = target.resolveSibling("online.json.tmp");
+            Files.writeString(temp, json.toString(), StandardCharsets.UTF_8);
+            try { Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+            catch (Exception ignored) { Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING); }
+        } catch (Exception e) { getLogger().warning("Не удалось обновить online.json: " + e.getMessage()); }
+    }
+    private String jsonEscape(String in) { return in.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r"); }
+
+    private String hash(String password, byte[] salt) throws Exception {
+        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, 160000, 256);
+        try { return Base64.getEncoder().encodeToString(SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded()); }
+        finally { spec.clearPassword(); }
+    }
+    private String salt() { byte[] b = new byte[16]; random.nextBytes(b); return Base64.getEncoder().encodeToString(b); }
+    private boolean verify(String pass, String salt, String expected) {
+        try { return java.security.MessageDigest.isEqual(hash(pass, Base64.getDecoder().decode(salt)).getBytes(StandardCharsets.UTF_8), expected.getBytes(StandardCharsets.UTF_8)); }
+        catch (Exception e) { return false; }
+    }
+    private void register(Player p, String pass) {
+        String id = p.getUniqueId().toString();
+        if (users.contains(id)) { p.sendMessage(msg("Ты уже зарегистрирован. Используй §e/login <пароль>§f.")); return; }
+        if (pass.length() < 8 || pass.length() > 64) { p.sendMessage(msg("Пароль должен содержать от 8 до 64 символов.")); return; }
+        String salt = salt();
+        try {
+            users.set(id + ".name", p.getName()); users.set(id + ".salt", salt); users.set(id + ".hash", hash(pass, Base64.getDecoder().decode(salt))); users.set(id + ".fails", 0);
+            save(users, usersFile); authenticated.add(p.getUniqueId());
+            if (gameService != null) gameService.afterAuthentication(p);
+            p.sendMessage(msg("Регистрация завершена. Добро пожаловать!"));
+        } catch (Exception e) { p.sendMessage(msg("Ошибка сохранения аккаунта. Сообщи администрации.")); getLogger().severe(e.toString()); }
+    }
+    private void login(Player p, String pass) {
+        String id = p.getUniqueId().toString();
+        if (!users.contains(id)) { p.sendMessage(msg("Сначала зарегистрируйся: §e/register <пароль> <повтор>§f.")); return; }
+        if (loginExpiry.getOrDefault(p.getUniqueId(), 0L) > System.currentTimeMillis()) { p.kickPlayer("Слишком много попыток входа. Попробуй позже."); return; }
+        if (verify(pass, users.getString(id + ".salt", ""), users.getString(id + ".hash", ""))) {
+            users.set(id + ".fails", 0); save(users, usersFile); authenticated.add(p.getUniqueId());
+            if (gameService != null) gameService.afterAuthentication(p);
+            p.sendMessage(msg("Вход выполнен! Приятной игры."));
+        } else {
+            int fails = users.getInt(id + ".fails", 0) + 1; users.set(id + ".fails", fails);
+            if (fails >= 5) { loginExpiry.put(p.getUniqueId(), System.currentTimeMillis() + 300000L); users.set(id + ".fails", 0); }
+            save(users, usersFile); p.sendMessage(msg("Неверный пароль. Попытка " + Math.min(fails, 5) + " из 5."));
+        }
+    }
+
+    @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
+        String cmd = c.getName().toLowerCase(Locale.ROOT);
+        if (cmd.equals("register") && s instanceof Player p) {
+            if (a.length != 2 || !a[0].equals(a[1])) { p.sendMessage(msg("Использование: §e/register <пароль> <повтор>")); return true; }
+            register(p, a[0]); return true;
+        }
+        if (cmd.equals("login") && s instanceof Player p) { if (a.length != 1) p.sendMessage(msg("Использование: §e/login <пароль>")); else login(p, a[0]); return true; }
+        if (cmd.equals("changepassword") && s instanceof Player p) {
+            if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; }
+            if (a.length != 2 || !a[0].equals(a[1]) || a[0].length() < 8 || a[0].length() > 64) { p.sendMessage(msg("Использование: §e/changepassword <новый> <повтор>, минимум 8 символов.")); return true; }
+            String id = p.getUniqueId().toString(), newSalt = salt();
+            try { users.set(id + ".salt", newSalt); users.set(id + ".hash", hash(a[0], Base64.getDecoder().decode(newSalt))); users.set(id + ".fails", 0); save(users, usersFile); p.sendMessage(msg("Пароль изменён.")); }
+            catch (Exception ex) { p.sendMessage(msg("Не удалось сменить пароль.")); }
+            return true;
+        }
+        if (cmd.equals("broadcast")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            if (a.length == 0) { s.sendMessage(msg("Использование: §e/broadcast <сообщение>")); return true; }
+            String text = String.join(" ", a).replaceAll("[\\r\\n\\x00-\\x1f]", " ");
+            Bukkit.broadcastMessage("§6§l[ОБЪЯВЛЕНИЕ] §f" + text); getLogger().info("BROADCAST: " + text); return true;
+        }
+        if (cmd.equals("flyspeed")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            Player target; String raw;
+            if (a.length == 1 && s instanceof Player p) { target = p; raw = a[0]; }
+            else if (a.length == 2) { target = Bukkit.getPlayerExact(a[0]); raw = a[1]; }
+            else { s.sendMessage(msg("Использование: §e/flyspeed <0.1–1.0> или /flyspeed <игрок> <0.1–1.0>")); return true; }
+            if (target == null) { s.sendMessage(msg("Игрок не найден онлайн.")); return true; }
+            try { float speed = Float.parseFloat(raw); if (speed < 0.1f || speed > 1.0f) throw new NumberFormatException(); target.setFlySpeed(speed); target.sendMessage(msg("Скорость полёта установлена: §e" + speed)); s.sendMessage(msg("Для " + target.getName() + " установлена скорость полёта " + speed + ".")); }
+            catch (NumberFormatException ex) { s.sendMessage(msg("Скорость должна быть числом от 0.1 до 1.0.")); }
+            return true;
+        }
+        if (cmd.equals("god") || cmd.equals("fly") || cmd.equals("invsee")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            if (cmd.equals("god") && s instanceof Player p) { if (god.remove(p.getUniqueId())) p.sendMessage(msg("Режим бога выключен.")); else { god.add(p.getUniqueId()); p.sendMessage(msg("Режим бога включён.")); } return true; }
+            if (cmd.equals("fly") && s instanceof Player p) { boolean on = !p.getAllowFlight(); p.setAllowFlight(on); p.setFlying(on); p.sendMessage(msg("Полёт " + (on ? "включён." : "выключен."))); return true; }
+            if (cmd.equals("invsee")) { if (a.length != 1) { s.sendMessage(msg("Использование: §e/invsee <игрок>")); return true; } Player t = Bukkit.getPlayerExact(a[0]); if (t == null) { s.sendMessage(msg("Игрок не найден или не в сети.")); return true; } if (s instanceof Player p) p.openInventory(t.getInventory()); else s.sendMessage(msg("Команда доступна в игре.")); return true; }
+        }
+        if (cmd.equals("report") && s instanceof Player p) {
+            if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; }
+            if (a.length < 2) { p.sendMessage(msg("Использование: §e/report <игрок> <причина>")); return true; }
+            String target = a[0], reason = String.join(" ", Arrays.copyOfRange(a, 1, a.length)); int next = reports.getInt("next-id", 1); String key = String.valueOf(next);
+            reports.set("next-id", next + 1); reports.set("items." + key + ".reporter", p.getName()); reports.set("items." + key + ".target", target); reports.set("items." + key + ".reason", reason); reports.set("items." + key + ".time", System.currentTimeMillis()); reports.set("items." + key + ".status", "Открыт"); save(reports, reportsFile);
+            p.sendMessage(msg("Жалоба №" + key + " отправлена администрации.")); for (Player staff : Bukkit.getOnlinePlayers()) if (admin(staff)) staff.sendMessage(msg("§cНовая жалоба №" + key + " §fна §e" + target + "§f: " + reason)); return true;
+        }
+        if (cmd.equals("reports")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            ConfigurationSection sec = reports.getConfigurationSection("items"); int open = 0;
+            if (sec != null) for (String key : sec.getKeys(false)) if ("Открыт".equals(reports.getString("items." + key + ".status"))) { open++; s.sendMessage("§e#" + key + " §f" + reports.getString("items." + key + ".reporter") + " → " + reports.getString("items." + key + ".target") + "§7: " + reports.getString("items." + key + ".reason")); }
+            s.sendMessage(msg("Открытых жалоб: §e" + open)); return true;
+        }
+        if (cmd.equals("reportresolve")) { if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; } if (a.length != 1 || !reports.contains("items." + a[0])) { s.sendMessage(msg("Использование: §e/reportresolve <номер>")); return true; } reports.set("items." + a[0] + ".status", "Решена"); save(reports, reportsFile); s.sendMessage(msg("Жалоба №" + a[0] + " закрыта.")); return true; }
+        if (cmd.equals("tmbalance")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            if (a.length != 3 || !(a[0].equalsIgnoreCase("set") || a[0].equalsIgnoreCase("add"))) { s.sendMessage(msg("Использование: §e/tmbalance <set|add> <игрок> <TM>")); return true; }
+            Player target = Bukkit.getPlayerExact(a[1]); if (target == null) { s.sendMessage(msg("Игрок должен быть онлайн.")); return true; }
+            try { long amount = Long.parseLong(a[2]); if (amount < 0 || amount > 9_000_000_000_000_000L) throw new NumberFormatException(); String id = target.getUniqueId().toString(); long current = balances.getLong(id, 0); balances.set(id, a[0].equalsIgnoreCase("set") ? amount : Math.addExact(current, amount)); save(balances, balancesFile); s.sendMessage(msg("Баланс " + target.getName() + ": " + balances.getLong(id) + " TM.")); target.sendMessage(msg("Твой баланс TM изменён: §e" + balances.getLong(id) + " TM.")); }
+            catch (Exception ex) { s.sendMessage(msg("Некорректная сумма или переполнение баланса.")); }
+            return true;
+        }
+        if (cmd.equals("mute")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            if (a.length < 2) { s.sendMessage(msg("Использование: /mute <игрок> [минуты] <причина>")); return true; }
+            OfflinePlayer target = Bukkit.getOfflinePlayer(a[0]);
+            if (!target.hasPlayedBefore() && !target.isOnline()) { s.sendMessage(msg("Игрок не найден в истории сервера.")); return true; }
+            int reasonIndex = 1; long until = 0L;
+            try {
+                long minutes = Long.parseLong(a[1]);
+                if (minutes < 1 || minutes > 525600) throw new NumberFormatException();
+                until = System.currentTimeMillis() + minutes * 60_000L; reasonIndex = 2;
+            } catch (NumberFormatException ignored) {}
+            if (a.length <= reasonIndex) { s.sendMessage(msg("Укажи причину мута.")); return true; }
+            String reason = String.join(" ", Arrays.copyOfRange(a, reasonIndex, a.length));
+            UUID id = target.getUniqueId();
+            muteUntil.put(id, until);
+            muted.set("players." + id + ".name", target.getName());
+            muted.set("players." + id + ".until", until);
+            muted.set("players." + id + ".reason", reason);
+            save(muted, mutedFile);
+            if (target.isOnline()) target.getPlayer().sendMessage(msg("Тебе запрещено писать в чат. Причина: " + reason));
+            s.sendMessage(msg("Игрок " + target.getName() + " заглушён" + (until == 0L ? " навсегда." : " до " + new Date(until) + ".")));
+            return true;
+        }
+        if (cmd.equals("unmute")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            if (a.length != 1) { s.sendMessage(msg("Использование: /unmute <игрок>")); return true; }
+            OfflinePlayer target = Bukkit.getOfflinePlayer(a[0]);
+            UUID id = target.getUniqueId();
+            muteUntil.remove(id); muted.set("players." + id, null); save(muted, mutedFile);
+            if (target.isOnline()) target.getPlayer().sendMessage(msg("Мут снят."));
+            s.sendMessage(msg("Мут снят для " + a[0] + "."));
+            return true;
+        }
+        if (cmd.equals("unban") || cmd.equals("unban-ip")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            if (a.length != 1) { s.sendMessage(msg("Использование: /" + cmd + " <ник или IP>")); return true; }
+            BanList.Type type = cmd.equals("unban-ip") ? BanList.Type.IP : BanList.Type.NAME;
+            Bukkit.getBanList(type).pardon(a[0]);
+            s.sendMessage(msg("Блокировка снята: " + a[0] + "."));
+            return true;
+        }
+        if (cmd.equals("banip")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            if (a.length < 2 || !a[0].matches("[0-9a-fA-F:.]+") || (!a[0].contains(".") && !a[0].contains(":"))) {
+                s.sendMessage(msg("Использование: /banip <IP> <причина>")); return true;
+            }
+            try {
+                String ip = InetAddress.getByName(a[0]).getHostAddress();
+                String reason = String.join(" ", Arrays.copyOfRange(a, 1, a.length));
+                Bukkit.getBanList(BanList.Type.IP).addBan(ip, reason, null, s.getName());
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    if (online.getAddress() != null && online.getAddress().getAddress().getHostAddress().equals(ip))
+                        online.kickPlayer("Доступ запрещён: " + reason);
+                }
+                s.sendMessage(msg("IP заблокирован: " + ip));
+            } catch (Exception ex) { s.sendMessage(msg("Некорректный IP-адрес.")); }
+            return true;
+        }
+        if (cmd.equals("tmvoid")) { handleVoidCommand(s, a); return true; }
+        if (cmd.equals("tmwater")) { handleWaterCommand(s, a); return true; }
+        if (cmd.equals("tmcmd")) { handleCommandBlockGive(s, a); return true; }
+        if (cmd.equals("tmdoor")) { handleDoorCommand(s, a); return true; }
+        if (cmd.equals("adminpanel")) {
+            if (!(s instanceof Player p) || !p.isOp()) { s.sendMessage(msg("Админ-панель доступна только OP.")); return true; }
+            if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; }
+            openAdminPanel(p); return true;
+        }
+        if (cmd.equals("tmfishroad") || cmd.equals("tmfinder") || cmd.equals("tmtool") || cmd.equals("tmgame")) {
+            if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; }
+            if (gameService == null) { p.sendMessage(msg("Игровая система ещё не загружена.")); return true; }
+            return gameService.handleCommand(p, cmd, a);
+        }
+        if (cmd.equals("tmportal")) { handlePortalCommand(s, a); return true; }
+        if (cmd.equals("menu")) { if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; } if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; } openMainMenu(p); return true; }
+        if (cmd.equals("tmimport")) { handleImportCommand(s, a); return true; }
+        if (cmd.equals("tmgen")) { handleGenerateCommand(s, a); return true; }
+        if (cmd.equals("tmadmininteract")) {
+            if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
+            if (a.length != 1 || !(a[0].equalsIgnoreCase("on") || a[0].equalsIgnoreCase("off"))) { s.sendMessage(msg("Использование: /tmadmininteract on|off")); return true; }
+            adminInteractEnabled = a[0].equalsIgnoreCase("on");
+            getConfig().set("spawn-protection.admin-interact-enabled", adminInteractEnabled); saveConfig();
+            s.sendMessage(msg("Доступ операторов к взаимодействию в защищённой зоне: " + (adminInteractEnabled ? "§aВКЛ" : "§cВЫКЛ")));
+            return true;
+        }
+        if (cmd.equals("ah")) { if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; } if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; } openLostMenu(p, 0); return true; }
+        if (cmd.equals("ahadmin")) { handleLostAdmin(s, a); return true; }
+        return false;
+    }
+
+    private boolean opOnly(CommandSender sender) {
+        if (!(sender instanceof Player p) || !p.isOp()) {
+            sender.sendMessage(msg("Команда доступна только оператору (OP) в игре."));
+            return false;
+        }
+        return true;
+    }
+
+    private void handleVoidCommand(CommandSender sender, String[] args) {
+        if (!opOnly(sender)) return;
+        Player player = (Player) sender;
+        if (args.length != 1 || !(args[0].equalsIgnoreCase("on") || args[0].equalsIgnoreCase("off"))) {
+            player.sendMessage(msg("Использование: /tmvoid on|off")); return;
+        }
+        if (args[0].equalsIgnoreCase("on")) {
+            voidMode.add(player.getUniqueId());
+            player.setMetadata(VOID_METADATA_KEY, new FixedMetadataValue(this, true));
+            player.sendMessage(msg("Режим пустоты включён. Автоматический возврат на спавн отключён; урон пустоты и обычная смерть остаются."));
+        } else {
+            voidMode.remove(player.getUniqueId());
+            player.removeMetadata(VOID_METADATA_KEY, this);
+            player.sendMessage(msg("Режим пустоты выключен. Автоматический возврат на спавн восстановлен."));
+        }
+    }
+
+    private void handleWaterCommand(CommandSender sender, String[] args) {
+        if (!opOnly(sender)) return;
+        if (args.length != 4 || !args[0].equalsIgnoreCase("give")) {
+            sender.sendMessage(msg("Использование: /tmwater give <игрок> <БЛОК> <количество>")); return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) { sender.sendMessage(msg("Игрок не найден онлайн.")); return; }
+        Material material = Material.matchMaterial(args[2]);
+        if (material == null || !material.isBlock() || material.isAir() || material == Material.WATER || material == Material.LAVA) {
+            sender.sendMessage(msg("Укажи существующий блок. Например: STONE_BUTTON.")); return;
+        }
+        // A real vanilla waterlogged block must expose the Waterlogged block-data
+        // interface. Moss blocks/carpets do not in Minecraft 1.20.1; allowing them
+        // here would replace the water with a solid block and create an air pocket.
+        if (!(material.createBlockData() instanceof Waterlogged) && !isWaterDisplayMaterial(material)) {
+            sender.sendMessage(msg("Блок " + material.name() + " не поддерживает Waterlogged в Minecraft 1.20.1. Выдача отменена: иначе вода исчезает и появляется воздушный карман. Поддерживаются блоки Waterlogged, а для декора в воде — MOSS_BLOCK и MOSS_CARPET."));
+            return;
+        }
+        int amount;
+        try { amount = Integer.parseInt(args[3]); if (amount < 1 || amount > 64) throw new NumberFormatException(); }
+        catch (NumberFormatException ex) { sender.sendMessage(msg("Количество должно быть от 1 до 64.")); return; }
+        ItemStack stack = new ItemStack(material, amount);
+        ItemMeta meta = stack.getItemMeta();
+        meta.getPersistentDataContainer().set(waterproofItemKey, PersistentDataType.BYTE, (byte) 1);
+        if (isWaterDisplayMaterial(material)) {
+            meta.setDisplayName("§b" + material.name() + " §7[§3TerraMine: подводный декор§7]");
+            meta.setLore(List.of("§7Декоративный BlockDisplay", "§7Вода остаётся на месте", "§7Без коллизии; ЛКМ по воде — убрать"));
+        } else {
+            meta.setDisplayName("§b" + material.name() + " §7[§3TerraMine: Waterlogged§7]");
+            meta.setLore(List.of("§7Специальный предмет TerraMine", "§7Метка NBT: waterproof_item", "§7Блок поддерживает Waterlogged"));
+        }
+        stack.setItemMeta(meta);
+        Map<Integer, ItemStack> overflow = target.getInventory().addItem(stack);
+        for (ItemStack extra : overflow.values()) target.getWorld().dropItemNaturally(target.getLocation(), extra);
+        sender.sendMessage(msg("Выдано " + amount + " × " + material.name() + " игроку " + target.getName() + "."));
+        target.sendMessage(msg(isWaterDisplayMaterial(material)
+            ? "Ты получил подводный декоративный предмет: " + material.name() + " (без коллизии)."
+            : "Ты получил Waterlogged-предмет: " + material.name() + "."));
+    }
+
+    private void handleCommandBlockGive(CommandSender sender, String[] args) {
+        if (!opOnly(sender)) return;
+        if ((args.length != 3 && args.length != 4) || !args[0].equalsIgnoreCase("give")) {
+            sender.sendMessage(msg("Использование: /tmcmd give <игрок> <normal|chain|repeating> [количество]")); return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) { sender.sendMessage(msg("Игрок не найден онлайн.")); return; }
+        if (!target.isOp()) { sender.sendMessage(msg("Командные блоки можно выдавать только игроку с OP.")); return; }
+        Material material = switch (args[2].toLowerCase(Locale.ROOT)) {
+            case "normal", "обычный" -> Material.COMMAND_BLOCK;
+            case "chain", "цепной" -> Material.CHAIN_COMMAND_BLOCK;
+            case "repeating", "повторяющийся", "повтор" -> Material.REPEATING_COMMAND_BLOCK;
+            default -> null;
+        };
+        if (material == null) { sender.sendMessage(msg("Тип: normal, chain или repeating.")); return; }
+        int amount;
+        try { amount = Integer.parseInt(args.length > 3 ? args[3] : "1"); if (amount < 1 || amount > 64) throw new NumberFormatException(); }
+        catch (NumberFormatException ex) { sender.sendMessage(msg("Количество должно быть от 1 до 64.")); return; }
+        ItemStack commandBlockItem = new ItemStack(material, amount);
+        ItemMeta commandBlockMeta = commandBlockItem.getItemMeta();
+        commandBlockMeta.getPersistentDataContainer().set(commandBlockItemKey, PersistentDataType.BYTE, (byte) 1);
+        commandBlockMeta.setDisplayName("§6" + material.name() + " §7[§cTerraMine OP§7]");
+        commandBlockMeta.setLore(List.of("§7Выдано системой TerraMine", "§7NBT: terraminecore:command_block_item", "§cТолько для OP"));
+        commandBlockItem.setItemMeta(commandBlockMeta);
+        Map<Integer, ItemStack> overflow = target.getInventory().addItem(commandBlockItem);
+        for (ItemStack extra : overflow.values()) target.getWorld().dropItemNaturally(target.getLocation(), extra);
+        sender.sendMessage(msg("Выдано " + amount + " командных блоков типа " + args[2] + " игроку " + target.getName() + "."));
+        target.sendMessage(msg("Тебе выданы командные блоки. Размещение в защищённом спавне по-прежнему запрещено."));
+    }
+
+    private ItemStack createDoorWand() {
+        // Golden Hoe is intentionally used instead of GOLDEN_AXE: WorldLoader's
+        // legacy /tmedit selector accepts any GOLDEN_AXE and would capture both tools.
+        ItemStack item = new ItemStack(Material.GOLDEN_HOE);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName("§6§lTerraMine • Door Wand");
+        meta.setLore(List.of("§7Отдельный золотой инструмент дверных зон", "§eЛКМ по блоку: точка 1", "§eПКМ по блоку: точка 2", "§8Не заменяет /tmedit"));
+        meta.setUnbreakable(true);
+        meta.getPersistentDataContainer().set(doorWandKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private boolean isDoorWand(ItemStack item) {
+        return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(doorWandKey, PersistentDataType.BYTE);
+    }
+
+    private void handleDoorCommand(CommandSender sender, String[] args) {
+        if (!opOnly(sender)) return;
+        Player player = (Player) sender;
+        if (args.length == 0 || args[0].equalsIgnoreCase("wand")) {
+            Map<Integer, ItemStack> overflow = player.getInventory().addItem(createDoorWand());
+            for (ItemStack extra : overflow.values()) player.getWorld().dropItemNaturally(player.getLocation(), extra);
+            player.sendMessage(msg("Автоблокировка включена: обычные игроки не могут открывать двери, люки и калитки вне разрешённых зон. ЛКМ — точка 1, ПКМ — точка 2; затем /tmdoor allow <имя>."));
+            return;
+        }
+        if (args[0].equalsIgnoreCase("allow") && args.length == 2) {
+            String name = args[1].toLowerCase(Locale.ROOT);
+            if (!name.matches("[a-z0-9_-]{1,32}")) { player.sendMessage(msg("Имя зоны: 1–32 символа a-z, 0-9, _ или -.")); return; }
+            Location first = doorPos1.get(player.getUniqueId());
+            Location second = doorPos2.get(player.getUniqueId());
+            if (first == null || second == null) { player.sendMessage(msg("Сначала выбери обе точки инструментом /tmdoor.")); return; }
+            if (first.getWorld() == null || second.getWorld() == null || !first.getWorld().equals(second.getWorld())) {
+                player.sendMessage(msg("Обе точки должны находиться в одном мире.")); return;
+            }
+            String base = "zones." + name;
+            doorZonesConfig.set(base + ".world", first.getWorld().getName());
+            doorZonesConfig.set(base + ".min-x", Math.min(first.getBlockX(), second.getBlockX()));
+            doorZonesConfig.set(base + ".max-x", Math.max(first.getBlockX(), second.getBlockX()));
+            doorZonesConfig.set(base + ".min-y", Math.min(first.getBlockY(), second.getBlockY()));
+            doorZonesConfig.set(base + ".max-y", Math.max(first.getBlockY(), second.getBlockY()));
+            doorZonesConfig.set(base + ".min-z", Math.min(first.getBlockZ(), second.getBlockZ()));
+            doorZonesConfig.set(base + ".max-z", Math.max(first.getBlockZ(), second.getBlockZ()));
+            save(doorZonesConfig, doorZonesFile);
+            player.sendMessage(msg("Зона дверей «" + name + "» сохранена в " + first.getWorld().getName() + ". Игрокам разрешено открывать/закрывать двери, люки и калитки только внутри этой зоны."));
+            return;
+        }
+        if (args[0].equalsIgnoreCase("remove") && args.length == 2) {
+            String name = args[1].toLowerCase(Locale.ROOT);
+            if (!doorZonesConfig.contains("zones." + name)) { player.sendMessage(msg("Зона не найдена: " + name)); return; }
+            doorZonesConfig.set("zones." + name, null); save(doorZonesConfig, doorZonesFile);
+            player.sendMessage(msg("Зона дверей удалена: " + name)); return;
+        }
+        if (args[0].equalsIgnoreCase("list") && args.length == 1) {
+            ConfigurationSection section = doorZonesConfig.getConfigurationSection("zones");
+            if (section == null || section.getKeys(false).isEmpty()) { player.sendMessage(msg("Разрешённых зон дверей пока нет.")); return; }
+            for (String name : section.getKeys(false)) player.sendMessage("§e" + name + " §7→ " + doorZonesConfig.getString("zones." + name + ".world", "?"));
+            return;
+        }
+        player.sendMessage(msg("Использование: /tmdoor [wand] | allow <имя> | remove <имя> | list"));
+    }
+
+    private void loadDoorZones() {
+        ConfigurationSection section = doorZonesConfig.getConfigurationSection("zones");
+        if (section == null) return;
+        for (String name : section.getKeys(false)) {
+            String base = "zones." + name;
+            String world = doorZonesConfig.getString(base + ".world", "");
+            if (world.isBlank()) doorZonesConfig.set(base, null);
+        }
+    }
+
+    private boolean isDoorBlock(Block block) {
+        if (block == null || !(block.getBlockData() instanceof Openable)) return false;
+        String material = block.getType().name();
+        return material.endsWith("_DOOR") || material.endsWith("_TRAPDOOR") || material.endsWith("_FENCE_GATE");
+    }
+
+    private boolean isDoorZoneAllowed(Location location) {
+        if (location == null || location.getWorld() == null) return false;
+        ConfigurationSection section = doorZonesConfig.getConfigurationSection("zones");
+        if (section == null) return false;
+        for (String name : section.getKeys(false)) {
+            String base = "zones." + name;
+            if (!location.getWorld().getName().equalsIgnoreCase(doorZonesConfig.getString(base + ".world", ""))) continue;
+            int x = location.getBlockX(), y = location.getBlockY(), z = location.getBlockZ();
+            if (x >= doorZonesConfig.getInt(base + ".min-x") && x <= doorZonesConfig.getInt(base + ".max-x")
+                && y >= doorZonesConfig.getInt(base + ".min-y") && y <= doorZonesConfig.getInt(base + ".max-y")
+                && z >= doorZonesConfig.getInt(base + ".min-z") && z <= doorZonesConfig.getInt(base + ".max-z")) return true;
+        }
+        return false;
+    }
+
+    private String waterBlockKey(Location loc) {
+        return loc.getWorld().getUID() + ":" + loc.getBlockX() + ":" + loc.getBlockY() + ":" + loc.getBlockZ();
+    }
+
+    private boolean isWaterproofItem(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return false;
+        return item.getItemMeta().getPersistentDataContainer().has(waterproofItemKey, PersistentDataType.BYTE);
+    }
+
+    // These two non-waterloggable blocks are offered only as visual underwater
+    // decorations. The real water block remains in the world; the display entity
+    // has no collision and does not displace water.
+    private boolean isWaterDisplayMaterial(Material material) {
+        return material == Material.MOSS_BLOCK || material == Material.MOSS_CARPET;
+    }
+
+    private void giveWaterDisplayItem(Player player, Material material) {
+        ItemStack item = new ItemStack(material, 1);
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(waterproofItemKey, PersistentDataType.BYTE, (byte) 1);
+        meta.setDisplayName("§b" + material.name() + " §7[§3TerraMine: декор под водой§7]");
+        meta.setLore(List.of("§7Декоративный BlockDisplay", "§7Вода остаётся на месте", "§7Без коллизии: только визуальный декор"));
+        item.setItemMeta(meta);
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(item);
+        for (ItemStack extra : overflow.values()) player.getWorld().dropItemNaturally(player.getLocation(), extra);
+    }
+
+    private void placeWaterDisplay(Player player, Block waterBlock, ItemStack held) {
+        if (inProtectedSpawn(waterBlock.getLocation()) && !canAdminInteract(player)) {
+            player.sendMessage(msg("В этой области установка декора запрещена защитой спавна."));
+            return;
+        }
+        String key = waterBlockKey(waterBlock.getLocation());
+        String base = "blocks." + key;
+        if (waterDisplays.contains(base)) {
+            String oldId = waterDisplays.getString(base + ".entity", "");
+            Entity oldEntity = null;
+            try { if (!oldId.isBlank()) oldEntity = Bukkit.getEntity(UUID.fromString(oldId)); }
+            catch (IllegalArgumentException ignored) {}
+            if (oldEntity == null) {
+                for (Entity candidate : waterBlock.getChunk().getEntities()) {
+                    String storedKey = candidate.getPersistentDataContainer().get(waterDisplayKey, PersistentDataType.STRING);
+                    if (key.equals(storedKey)) { oldEntity = candidate; break; }
+                }
+            }
+            if (oldEntity != null) {
+                player.sendMessage(msg("В этой водной ячейке уже есть декоративный блок."));
+                return;
+            }
+            // Clear stale bookkeeping if another plugin removed the display entity.
+            waterDisplays.set(base, null);
+        }
+        Material material = held.getType();
+        if (!isWaterDisplayMaterial(material)) return;
+        BlockDisplay display = waterBlock.getWorld().spawn(waterBlock.getLocation(), BlockDisplay.class, entity -> {
+            entity.setBlock(material.createBlockData());
+            entity.setPersistent(true);
+            entity.setInvulnerable(true);
+            entity.setGravity(false);
+            entity.setSilent(true);
+            entity.getPersistentDataContainer().set(waterDisplayKey, PersistentDataType.STRING, key);
+        });
+        waterDisplays.set(base + ".world", waterBlock.getWorld().getName());
+        waterDisplays.set(base + ".x", waterBlock.getX());
+        waterDisplays.set(base + ".y", waterBlock.getY());
+        waterDisplays.set(base + ".z", waterBlock.getZ());
+        waterDisplays.set(base + ".material", material.name());
+        waterDisplays.set(base + ".entity", display.getUniqueId().toString());
+        save(waterDisplays, waterDisplaysFile);
+        if (player.getGameMode() != GameMode.CREATIVE) {
+            ItemStack mainHand = player.getInventory().getItemInMainHand();
+            if (mainHand != null && mainHand.getType() == material && mainHand.getAmount() > 1) {
+                mainHand.setAmount(mainHand.getAmount() - 1);
+                player.getInventory().setItemInMainHand(mainHand);
+            } else player.getInventory().setItemInMainHand(null);
+        }
+        player.playSound(waterBlock.getLocation(), org.bukkit.Sound.BLOCK_MOSS_PLACE, 0.8f, 1.0f);
+        player.sendMessage(msg("Декор установлен под водой. Вода сохранена; блок декоративный и не имеет коллизии."));
+    }
+
+    private boolean removeWaterDisplay(Player player, Block waterBlock) {
+        String key = waterBlockKey(waterBlock.getLocation());
+        String base = "blocks." + key;
+        if (!waterDisplays.contains(base)) return false;
+        String materialName = waterDisplays.getString(base + ".material", "MOSS_BLOCK");
+        String entityId = waterDisplays.getString(base + ".entity", "");
+        Entity entity = null;
+        try { if (!entityId.isBlank()) entity = Bukkit.getEntity(UUID.fromString(entityId)); }
+        catch (IllegalArgumentException ignored) {}
+        if (entity == null) {
+            for (Entity candidate : waterBlock.getChunk().getEntities()) {
+                String storedKey = candidate.getPersistentDataContainer().get(waterDisplayKey, PersistentDataType.STRING);
+                if (key.equals(storedKey)) { entity = candidate; break; }
+            }
+        }
+        if (entity != null) entity.remove();
+        waterDisplays.set(base, null);
+        save(waterDisplays, waterDisplaysFile);
+        Material material = Material.matchMaterial(materialName);
+        if (material != null && isWaterDisplayMaterial(material)) giveWaterDisplayItem(player, material);
+        player.playSound(waterBlock.getLocation(), org.bukkit.Sound.BLOCK_MOSS_BREAK, 0.8f, 1.0f);
+        player.sendMessage(msg("Подводный декор убран. Предмет возвращён."));
+        return true;
+    }
+
+    private void handlePortalCommand(CommandSender s, String[] a) {
+        if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return; }
+        if (a.length == 0) { s.sendMessage(msg("/tmportal set <id> <мир> <x> <y> <z> | delete <id> | list")); return; }
+        if (a[0].equalsIgnoreCase("set")) {
+            if (!(s instanceof Player p) || a.length != 6) { s.sendMessage(msg("Использование: /tmportal set <id> <мир> <x> <y> <z> (встань на блок портала)")); return; }
+            World destination = Bukkit.getWorld(a[2]); if (destination == null) { s.sendMessage(msg("Мир назначения не загружен.")); return; }
+            try {
+                String id = a[1].toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", ""); if (id.isBlank()) throw new IllegalArgumentException();
+                double x = Double.parseDouble(a[3]), y = Double.parseDouble(a[4]), z = Double.parseDouble(a[5]);
+                Location src = p.getLocation(); String base = "portals." + id;
+                getConfig().set(base + ".source-world", src.getWorld().getName()); getConfig().set(base + ".source-x", src.getX()); getConfig().set(base + ".source-y", src.getY()); getConfig().set(base + ".source-z", src.getZ());
+                getConfig().set(base + ".target-world", destination.getName()); getConfig().set(base + ".target-x", x); getConfig().set(base + ".target-y", y); getConfig().set(base + ".target-z", z); getConfig().set(base + ".radius", 1.8); saveConfig();
+                s.sendMessage(msg("Портал «" + id + "» сохранён: " + src.getWorld().getName() + " → " + destination.getName() + "."));
+            } catch (Exception ex) { s.sendMessage(msg("Неверные координаты или ID портала.")); }
+            return;
+        }
+        if (a[0].equalsIgnoreCase("delete") && a.length == 2) { getConfig().set("portals." + a[1], null); saveConfig(); s.sendMessage(msg("Портал удалён.")); return; }
+        if (a[0].equalsIgnoreCase("list")) { ConfigurationSection sec = getConfig().getConfigurationSection("portals"); if (sec == null || sec.getKeys(false).isEmpty()) { s.sendMessage(msg("Порталов пока нет.")); return; } for (String id : sec.getKeys(false)) s.sendMessage("§e" + id + " §7→ " + getConfig().getString("portals." + id + ".target-world")); return; }
+        s.sendMessage(msg("Использование: /tmportal set|delete|list ..."));
+    }
+
+    @EventHandler public void onPortalMove(PlayerMoveEvent e) {
+        Player p = e.getPlayer(); if (!logged(p)) return;
+        if (e.getTo() == null || (e.getFrom().getBlockX() == e.getTo().getBlockX() && e.getFrom().getBlockY() == e.getTo().getBlockY() && e.getFrom().getBlockZ() == e.getTo().getBlockZ())) return;
+        if (portalCooldown.getOrDefault(p.getUniqueId(), 0L) > System.currentTimeMillis()) return;
+        ConfigurationSection sec = getConfig().getConfigurationSection("portals"); if (sec == null) return;
+        Location at = e.getTo();
+        for (String id : sec.getKeys(false)) {
+            String base = "portals." + id; String sourceWorld = getConfig().getString(base + ".source-world", "");
+            if (!at.getWorld().getName().equals(sourceWorld)) continue;
+            double x = getConfig().getDouble(base + ".source-x"), y = getConfig().getDouble(base + ".source-y"), z = getConfig().getDouble(base + ".source-z");
+            double r = getConfig().getDouble(base + ".radius", 1.8);
+            if (Math.abs(at.getX() - x) <= r && Math.abs(at.getY() - y) <= 3 && Math.abs(at.getZ() - z) <= r) {
+                World world = Bukkit.getWorld(getConfig().getString(base + ".target-world", "")); if (world == null) { p.sendMessage(msg("Мир портала временно недоступен.")); return; }
+                Location dest = new Location(world, getConfig().getDouble(base + ".target-x"), getConfig().getDouble(base + ".target-y"), getConfig().getDouble(base + ".target-z"));
+                portalCooldown.put(p.getUniqueId(), System.currentTimeMillis() + 2500L); p.teleport(dest); p.sendMessage(msg("Перемещение через портал: §e" + id)); return;
+            }
+        }
+    }
+
+
+    private void handleImportCommand(CommandSender sender, String[] args) {
+        if (!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
+        if (args.length != 5) { sender.sendMessage(msg("Использование: /tmimport <файл.schem> <мир> <x> <y> <z>")); return; }
+        String fileName = new File(args[0]).getName();
+        if (!fileName.toLowerCase(Locale.ROOT).endsWith(".schem")) { sender.sendMessage(msg("Разрешены только файлы .schem из plugins/TerraMineCore/schematics.")); return; }
+        World world = Bukkit.getWorld(args[1]);
+        if (world == null) { sender.sendMessage(msg("Мир не загружен: " + args[1])); return; }
+        try {
+            int x = Integer.parseInt(args[2]), y = Integer.parseInt(args[3]), z = Integer.parseInt(args[4]);
+            File folder = new File(getDataFolder(), "schematics"); folder.mkdirs(); File file = new File(folder, fileName);
+            if (!file.isFile()) { sender.sendMessage(msg("Файл не найден: plugins/TerraMineCore/schematics/" + fileName)); return; }
+            ClipboardFormat format = ClipboardFormats.findByFile(file); if (format == null) { sender.sendMessage(msg("WorldEdit не распознал формат схемы.")); return; }
+            Clipboard clipboard;
+            try (ClipboardReader reader = format.getReader(new FileInputStream(file))) { clipboard = reader.read(); }
+            Region fullRegion = clipboard.getRegion();
+            BlockVector3 min = fullRegion.getMinimumPoint();
+            BlockVector3 max = fullRegion.getMaximumPoint();
+            List<Region> pieces = new ArrayList<>();
+            int minChunkX = Math.floorDiv(min.getBlockX(), 16), maxChunkX = Math.floorDiv(max.getBlockX(), 16);
+            int minChunkZ = Math.floorDiv(min.getBlockZ(), 16), maxChunkZ = Math.floorDiv(max.getBlockZ(), 16);
+            for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+                for (int cx = minChunkX; cx <= maxChunkX; cx++) {
+                    int x1 = Math.max(min.getBlockX(), cx * 16);
+                    int x2 = Math.min(max.getBlockX(), cx * 16 + 15);
+                    int z1 = Math.max(min.getBlockZ(), cz * 16);
+                    int z2 = Math.min(max.getBlockZ(), cz * 16 + 15);
+                    pieces.add(new CuboidRegion(BlockVector3.at(x1, min.getBlockY(), z1), BlockVector3.at(x2, max.getBlockY(), z2)));
+                }
+            }
+            sender.sendMessage(msg("Схема прочитана: " + clipboard.getDimensions().getX() + "×" + clipboard.getDimensions().getY() + "×" + clipboard.getDimensions().getZ() + ". Разбиваю вставку на " + pieces.size() + " чанковых участков, чтобы не блокировать сервер."));
+            EditSession edit = WorldEdit.getInstance().newEditSessionBuilder().world(BukkitAdapter.adapt(world)).maxBlocks(-1).build();
+            edit.setFastMode(true);
+            edit.setSideEffectApplier(SideEffectSet.none());
+            final int[] cursor = {0};
+            final int[] affected = {0};
+            final int[] lastProgress = {0};
+            Bukkit.getScheduler().runTaskTimer(this, task -> {
+                try {
+                    int batch = 1;
+                    for (int n = 0; n < batch && cursor[0] < pieces.size(); n++) {
+                        Region part = pieces.get(cursor[0]++);
+                        ForwardExtentCopy copy = new ForwardExtentCopy(clipboard, part, clipboard.getOrigin(), edit, BlockVector3.at(x, y, z));
+                        Operations.complete(copy);
+                        affected[0] += copy.getAffected();
+                    }
+                    int percent = (int) (cursor[0] * 100.0 / pieces.size());
+                    if (percent >= lastProgress[0] + 10) {
+                        lastProgress[0] = percent;
+                        sender.sendMessage(msg("Вставка «" + fileName + ": " + percent + "%"));
+                    }
+                    if (cursor[0] >= pieces.size()) {
+                        task.cancel();
+                        edit.close();
+                        world.save();
+                        if (fileName.equalsIgnoreCase("TerraMine-World-1.0.schem")) {
+                            world.setSpawnLocation(x + 160, y + 32, z + 184);
+                            sender.sendMessage(msg("Точка появления установлена на площади TerraMine."));
+                        }
+                        sender.sendMessage(msg("Схема «" + fileName + "» вставлена в " + world.getName() + ". Затронуто блоков: " + affected[0] + "."));
+                    }
+                } catch (Exception ex) {
+                    task.cancel();
+                    try { edit.close(); } catch (Exception ignored) {}
+                    sender.sendMessage(msg("Ошибка вставки схемы: " + ex.getMessage()));
+                    getLogger().severe("Schematic paste failed: " + ex);
+                }
+            }, 1L, 1L);
+        } catch (NumberFormatException ex) { sender.sendMessage(msg("Координаты должны быть целыми числами.")); }
+        catch (Exception ex) { sender.sendMessage(msg("Не удалось прочитать схему: " + ex.getMessage())); getLogger().severe("Schematic read failed: " + ex); }
+    }
+
+    private void handleGenerateCommand(CommandSender sender, String[] args) {
+        if (!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
+        if (args.length != 2) { sender.sendMessage(msg("Использование: /tmgen <мир> <радиус_в_чанках до 96>")); return; }
+        World world = Bukkit.getWorld(args[0]);
+        if (world == null) { sender.sendMessage(msg("Мир не загружен.")); return; }
+        final int radius;
+        try { radius = Integer.parseInt(args[1]); if (radius < 1 || radius > 96) throw new NumberFormatException(); }
+        catch (NumberFormatException ex) { sender.sendMessage(msg("Радиус должен быть от 1 до 96 чанков.")); return; }
+        List<int[]> coordinates = new ArrayList<>((radius * 2 + 1) * (radius * 2 + 1));
+        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) coordinates.add(new int[]{x, z});
+        sender.sendMessage(msg("Запущена предварительная генерация " + coordinates.size() + " чанков в мире " + world.getName() + ". Это может занять продолжительное время."));
+        final int[] cursor = {0}; final int[] completed = {0}; final int[] failed = {0};
+        Bukkit.getScheduler().runTaskTimer(this, task -> {
+            int batch = 48;
+            for (int n = 0; n < batch && cursor[0] < coordinates.size(); n++) {
+                int[] pos = coordinates.get(cursor[0]++);
+                world.getChunkAtAsync(pos[0], pos[1], true, false).whenComplete((chunk, error) -> {
+                    if (error != null) failed[0]++; else completed[0]++;
+                    if ((completed[0] + failed[0]) % 4096 == 0) getLogger().info("Chunk pregen " + (completed[0] + failed[0]) + "/" + coordinates.size());
+                });
+            }
+            if (cursor[0] >= coordinates.size() && completed[0] + failed[0] >= coordinates.size()) {
+                task.cancel(); world.save(); sender.sendMessage(msg("Генерация завершена. Успешно: " + completed[0] + ", ошибок: " + failed[0] + "."));
+            }
+        }, 1L, 1L);
+    }
+
+    public void recordLostItem(Player player, ItemStack stack, long basePrice) {
+        if (player == null || stack == null || stack.getType().isAir() || stack.getAmount() < 1 || basePrice < 0) return;
+        String owner = player.getUniqueId().toString(); String itemId = UUID.randomUUID().toString();
+        lost.set(owner + ".items." + itemId + ".stack", stack.clone()); lost.set(owner + ".items." + itemId + ".base-price", basePrice); lost.set(owner + ".items." + itemId + ".created", System.currentTimeMillis()); save(lost, lostFile);
+        player.sendMessage(msg("Предмет помещён в /ah, восстановление стоит в 2 раза дороже."));
+    }
+
+    private void handleLostAdmin(CommandSender s, String[] a) {
+        if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return; }
+        if (a.length == 0 || !a[0].equalsIgnoreCase("add") || a.length != 5) { s.sendMessage(msg("Использование: /ahadmin add <игрок> <MATERIAL> <количество> <обычная_цена>")); return; }
+        Player target = Bukkit.getPlayerExact(a[1]); if (target == null) { s.sendMessage(msg("Игрок должен быть онлайн.")); return; }
+        Material material = Material.matchMaterial(a[2]);
+        try {
+            int amount = Integer.parseInt(a[3]); long price = Long.parseLong(a[4]);
+            if (material == null || material.isAir() || amount < 1 || amount > material.getMaxStackSize() || price < 0) throw new IllegalArgumentException();
+            recordLostItem(target, new ItemStack(material, amount), price); s.sendMessage(msg("Предмет добавлен в /ah игрока " + target.getName() + "."));
+        } catch (Exception ex) { s.sendMessage(msg("Проверь материал, количество и цену.")); }
+    }
+
+    private static class MainMenuHolder implements InventoryHolder {
+        @Override public Inventory getInventory() { return null; }
+    }
+    private ItemStack menuCustomItem(Material material, int model, String name, List<String> lore) {
+        ItemStack item = menuItem(material, name, lore);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) { meta.setCustomModelData(model); item.setItemMeta(meta); }
+        return item;
+    }
+    private void openMainMenu(Player p) {
+        if (gameService != null) gameService.openMainMenu(p);
+    }
+    @EventHandler public void onMainMenuClick(InventoryClickEvent e) {
+        if (!(e.getView().getTopInventory().getHolder() instanceof MainMenuHolder)) return;
+        e.setCancelled(true); if (!(e.getWhoClicked() instanceof Player p)) return;
+        int raw = e.getRawSlot();
+        if (raw == 40) { p.closeInventory(); return; }
+        if (raw == 4) { p.sendMessage(msg("Твой баланс: §e" + String.format(Locale.US, "%,d", balances.getLong(p.getUniqueId().toString(), 0)) + " TM§f.")); return; }
+        if (raw == 13) { p.sendMessage(msg("Уровень: §b" + p.getLevel() + " §f| прогресс: §b" + Math.round(p.getExp()*100) + "%")); return; }
+        if (raw == 31 || raw == 33) { p.sendMessage(msg(raw == 31 ? "Личное хранилище будет подключено отдельной системой." : "Справка TerraMine: /menu, /tmfishroad.")); return; }
+        String section = switch (raw) { case 10 -> "Склад"; case 12 -> "Шахты"; case 19 -> "Прокачки"; case 21 -> "Задания"; case 28 -> "Награды"; case 30 -> "Статистика"; case 37 -> "Инструменты"; case 39 -> "История операций"; case 16 -> "Настройки"; default -> null; };
+        if (section != null) p.sendMessage(msg("Раздел «" + section + "» будет открываться в тематическом интерфейсе TerraMine. Сейчас его игровая система подключается отдельно."));
+    }
+    private static class AdminPanelHolder implements InventoryHolder {
+        @Override public Inventory getInventory() { return null; }
+    }
+
+    private void openAdminPanel(Player player) {
+        if (!player.isOp()) { player.sendMessage(msg("Админ-панель доступна только OP.")); return; }
+        Inventory inv = Bukkit.createInventory(new AdminPanelHolder(), 54, "§4TerraMine • Админ-панель");
+        inv.setItem(4, menuItem(Material.NETHER_STAR, "§c§lАДМИНИСТРАТОР", List.of("§7Доступ: §aOP подтверждён", "§8Все команды запускаются от твоего имени")));
+        inv.setItem(10, menuItem(Material.GOLDEN_AXE, "§6Выдать топорик добычи", List.of("§7Выдаёт штатный инструмент /tmedit", "§eНажми для получения")));
+        inv.setItem(12, menuItem(Material.EMERALD_BLOCK, "§aРазрешить добычу", List.of("§7Выполнит /tmzone allow <имя>", "§eЗапросит имя зоны в чате")));
+        inv.setItem(14, menuItem(Material.REDSTONE_BLOCK, "§cУбрать разрешение", List.of("§7Выполнит /tmzone remove <имя>", "§eЗапросит имя зоны в чате")));
+        inv.setItem(16, menuItem(Material.IRON_DOOR, "§6Инструмент дверей", List.of("§7Отдельный инструмент /tmdoor", "§7Двери, люки, калитки", "§eОткрыть настройки зон")));
+        inv.setItem(19, menuItem(Material.MAP, "§bСписок зон добычи", List.of("§7Команда /tmzone list")));
+        inv.setItem(21, menuItem(Material.ENDER_PEARL, "§dРежим пустоты", List.of("§7Сейчас: " + (voidMode.contains(player.getUniqueId()) ? "§aВКЛ" : "§cВЫКЛ"), "§eПереключить /tmvoid")));
+        inv.setItem(23, menuItem(Material.REDSTONE_LAMP, "§eВзаимодействие в спавне", List.of("§7Сейчас: " + (adminInteractEnabled ? "§aВКЛ" : "§cВЫКЛ"), "§eПереключить /tmadmininteract")));
+        inv.setItem(25, menuItem(Material.SHIELD, "§cПанель наказаний", List.of("§7Открыть штатную /paneladm")));
+        inv.setItem(28, menuItem(Material.COMMAND_BLOCK, "§cКомандный блок", List.of("§7Выдать себе 1 обычный", "§8Только если у тебя OP")));
+        inv.setItem(29, menuItem(Material.CHAIN_COMMAND_BLOCK, "§cЦепной командный блок", List.of("§7Выдать себе 1 цепной")));
+        inv.setItem(30, menuItem(Material.REPEATING_COMMAND_BLOCK, "§cПовторяющийся командный блок", List.of("§7Выдать себе 1 повторяющийся")));
+        inv.setItem(32, menuItem(Material.STONE_BUTTON, "§bВодостойкая кнопка", List.of("§7Выдать себе 8 кнопок с NBT", "§7Waterlogged поддерживается ванильно")));
+        inv.setItem(33, menuItem(Material.MOSS_BLOCK, "§aМох под водой (декор)", List.of("§7Сохраняет воду через BlockDisplay", "§7Декоративный: без коллизии")));
+        inv.setItem(34, menuItem(Material.MOSS_CARPET, "§aМоховой ковёр под водой", List.of("§7Сохраняет воду через BlockDisplay", "§7Декоративный: без коллизии")));
+        inv.setItem(37, menuItem(Material.TOTEM_OF_UNDYING, "§eРежим бога", List.of("§7Переключить /god")));
+        inv.setItem(39, menuItem(Material.FEATHER, "§bПолёт", List.of("§7Переключить /fly")));
+        inv.setItem(43, menuItem(Material.COMPASS, "§bСтатус карты", List.of("§7Выполнить /tmmap")));
+        inv.setItem(49, menuItem(Material.BARRIER, "§cЗакрыть", List.of("§7Закрыть админ-панель")));
+        for (int i = 45; i < 54; i++) if (i != 49) inv.setItem(i, menuItem(Material.BLACK_STAINED_GLASS_PANE, "§8TerraMine Admin", List.of("§7Только OP")));
+        player.openInventory(inv);
+    }
+
+    private void askForZoneName(Player player, String action) {
+        pendingAdminInput.put(player.getUniqueId(), action);
+        player.closeInventory();
+        player.sendMessage(msg(action.equals("zone_allow")
+            ? "Введи имя зоны для /tmzone allow. Напиши cancel для отмены."
+            : "Введи имя зоны для /tmzone remove. Напиши cancel для отмены."));
+    }
+
+    @EventHandler public void onAdminPanelClick(InventoryClickEvent event) {
+        if (!(event.getView().getTopInventory().getHolder() instanceof AdminPanelHolder)) return;
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (!player.isOp()) { player.closeInventory(); player.sendMessage(msg("OP-права не обнаружены. Панель закрыта.")); return; }
+        int slot = event.getRawSlot();
+        switch (slot) {
+            case 10 -> { player.closeInventory(); player.performCommand("tmedit"); }
+            case 12 -> askForZoneName(player, "zone_allow");
+            case 14 -> askForZoneName(player, "zone_remove");
+            case 16 -> { player.closeInventory(); player.performCommand("tmdoor"); }
+            case 19 -> { player.closeInventory(); player.performCommand("tmzone list"); }
+            case 21 -> { player.closeInventory(); player.performCommand("tmvoid " + (voidMode.contains(player.getUniqueId()) ? "off" : "on")); }
+            case 23 -> { player.closeInventory(); player.performCommand("tmadmininteract " + (adminInteractEnabled ? "off" : "on")); }
+            case 25 -> { player.closeInventory(); player.performCommand("paneladm"); }
+            case 28 -> { player.closeInventory(); player.performCommand("tmcmd give " + player.getName() + " normal 1"); }
+            case 29 -> { player.closeInventory(); player.performCommand("tmcmd give " + player.getName() + " chain 1"); }
+            case 30 -> { player.closeInventory(); player.performCommand("tmcmd give " + player.getName() + " repeating 1"); }
+            case 32 -> { player.closeInventory(); player.performCommand("tmwater give " + player.getName() + " STONE_BUTTON 8"); }
+            case 33 -> { player.closeInventory(); player.performCommand("tmwater give " + player.getName() + " MOSS_BLOCK 16"); }
+            case 34 -> { player.closeInventory(); player.performCommand("tmwater give " + player.getName() + " MOSS_CARPET 16"); }
+            case 37 -> { player.closeInventory(); player.performCommand("god"); }
+            case 39 -> { player.closeInventory(); player.performCommand("fly"); }
+            case 43 -> { player.closeInventory(); player.performCommand("tmmap"); }
+            case 49 -> player.closeInventory();
+            default -> { }
+        }
+    }
+
+    private static class LostMenuHolder implements InventoryHolder {
+        @Override public Inventory getInventory() { return null; }
+    }
+    private ItemStack menuItem(Material material, String name, List<String> lore) {
+        ItemStack item = new ItemStack(material); ItemMeta meta = item.getItemMeta(); meta.setDisplayName(name); meta.setLore(lore); item.setItemMeta(meta); return item;
+    }
+    private List<String> lostIds(UUID player) {
+        ConfigurationSection sec = lost.getConfigurationSection(player + ".items"); if (sec == null) return new ArrayList<>();
+        return sec.getKeys(false).stream().sorted(Comparator.comparingLong(id -> lost.getLong(player + ".items." + id + ".created"))).toList();
+    }
+    private void openLostMenu(Player p, int requestedPage) {
+        List<String> ids = lostIds(p.getUniqueId()); int page = Math.max(0, Math.min(requestedPage, Math.max(0, (ids.size() - 1) / 16))); lostPage.put(p.getUniqueId(), page);
+        Inventory inv = Bukkit.createInventory(new LostMenuHolder(), 54, "Утерянные предметы");
+        ItemStack info = menuItem(Material.WRITABLE_BOOK, "§6Восстановление предметов", List.of("§7Здесь находятся твои потерянные предметы.", "§eЦена покупки — в 2 раза выше обычной.", "§8Страница " + (page + 1) + "/" + Math.max(1, (ids.size() + 15) / 16)));
+        inv.setItem(4, info);
+        for (int i = 0; i < 16; i++) {
+            int idx = page * 16 + i; if (idx >= ids.size()) break;
+            String id = ids.get(idx); ItemStack stack = lost.getItemStack(p.getUniqueId() + ".items." + id + ".stack"); if (stack == null) continue;
+            ItemStack shown = stack.clone(); ItemMeta meta = shown.getItemMeta(); long price = lost.getLong(p.getUniqueId() + ".items." + id + ".base-price") * 2L;
+            List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>(); lore.add("§7Цена восстановления: §e" + String.format(Locale.US, "%,d", price) + " TM"); lore.add("§aНажми, чтобы посмотреть подробнее."); meta.setLore(lore); shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
+        }
+        String selected = selectedLost.get(p.getUniqueId());
+        if (selected == null || !lost.contains(p.getUniqueId() + ".items." + selected)) selected = ids.isEmpty() ? null : ids.get(Math.min(page * 16, ids.size() - 1));
+        if (selected != null) {
+            selectedLost.put(p.getUniqueId(), selected); ItemStack item = lost.getItemStack(p.getUniqueId() + ".items." + selected + ".stack");
+            if (item != null) {
+                ItemStack detail = item.clone(); ItemMeta meta = detail.getItemMeta(); long price = lost.getLong(p.getUniqueId() + ".items." + selected + ".base-price") * 2L;
+                meta.setDisplayName("§e" + niceMaterial(item.getType())); meta.setLore(List.of("§7Оригинальный предмет, который ты потерял.", "", "§6Цена покупки:", "§e" + String.format(Locale.US, "%,d", price) + " TM")); detail.setItemMeta(meta); inv.setItem(14, detail);
+                inv.setItem(23, menuItem(Material.WRITABLE_BOOK, "§6Описание", List.of("§7Оригинальный предмет, который ты потерял.", "§7Он доступен только тебе.")));
+                inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена восстановления", List.of("§e" + String.format(Locale.US, "%,d", price) + " TM", "§7Обычная стоимость × 2")));
+                inv.setItem(41, menuItem(Material.LIME_STAINED_GLASS_PANE, "§aКупить", List.of("§7Нажми, чтобы восстановить предмет.", "§e" + String.format(Locale.US, "%,d", price) + " TM")));
+            }
+        } else { inv.setItem(14, menuItem(Material.BARRIER, "§cПредметов пока нет", List.of("§7Когда предметы будут потеряны, они появятся здесь.")));
+            inv.setItem(23, menuItem(Material.WRITABLE_BOOK, "§6Восстановление", List.of("§7Выбирай потерянный предмет слева.")));
+            inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена", List.of("§7Стоимость восстановления — x2."))); }
+        inv.setItem(45, menuItem(Material.ARROW, "§eНазад", List.of("§7Предыдущая страница")));
+        inv.setItem(47, menuItem(Material.PAPER, "§7Баланс", List.of("§e" + String.format(Locale.US, "%,d", balances.getLong(p.getUniqueId().toString(), 0)) + " TM")));
+        inv.setItem(51, menuItem(Material.ARROW, "§eВперёд", List.of("§7Следующая страница")));
+        inv.setItem(48, menuItem(Material.BARRIER, "§cЗакрыть", List.of("§7Закрыть меню")));
+        p.openInventory(inv);
+    }
+    private int slotForLostIndex(int i) { int row = i / 4, col = i % 4; return (row + 1) * 9 + col; }
+    private String niceMaterial(Material m) { String[] parts = m.name().toLowerCase(Locale.ROOT).split("_"); StringJoiner j = new StringJoiner(" "); for (String part : parts) j.add(Character.toUpperCase(part.charAt(0)) + part.substring(1)); return j.toString(); }
+    @EventHandler public void onLostMenuClick(InventoryClickEvent e) {
+        if (!(e.getView().getTopInventory().getHolder() instanceof LostMenuHolder)) return;
+        e.setCancelled(true); if (!(e.getWhoClicked() instanceof Player p)) return;
+        int raw = e.getRawSlot();
+        if (raw == 48) { p.closeInventory(); return; }
+        if (raw == 45) { openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0) - 1); return; }
+        if (raw == 51) { openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0) + 1); return; }
+        if (raw == 41) { purchaseLostItem(p); return; }
+        if (raw >= 9 && raw <= 39 && (raw % 9) < 4) {
+            ItemStack clicked = e.getCurrentItem(); if (clicked == null || clicked.getType().isAir()) return;
+            int index = (raw / 9 - 1) * 4 + (raw % 9); List<String> ids = lostIds(p.getUniqueId()); int idx = lostPage.getOrDefault(p.getUniqueId(), 0) * 16 + index;
+            if (idx >= 0 && idx < ids.size()) { selectedLost.put(p.getUniqueId(), ids.get(idx)); openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0)); }
+        }
+    }
+    private void purchaseLostItem(Player p) {
+        String id = selectedLost.get(p.getUniqueId()); if (id == null) { p.sendMessage(msg("Сначала выбери предмет.")); return; }
+        String base = p.getUniqueId() + ".items." + id; ItemStack stack = lost.getItemStack(base + ".stack"); if (stack == null) { p.sendMessage(msg("Предмет больше недоступен.")); openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0)); return; }
+        long price; try { price = Math.multiplyExact(lost.getLong(base + ".base-price"), 2L); } catch (Exception ex) { p.sendMessage(msg("Ошибка цены предмета.")); return; }
+        String uid = p.getUniqueId().toString(); long balance = balances.getLong(uid, 0);
+        if (balance < price) { p.sendMessage(msg("Недостаточно TM. Нужно " + String.format(Locale.US, "%,d", price) + " TM.")); return; }
+        if (p.getInventory().firstEmpty() == -1) { p.sendMessage(msg("Освободи слот в инвентаре перед покупкой.")); return; }
+        balances.set(uid, balance - price); lost.set(base, null); save(balances, balancesFile); save(lost, lostFile);
+        Map<Integer, ItemStack> overflow = p.getInventory().addItem(stack.clone());
+        if (!overflow.isEmpty()) { // Roll back if inventory unexpectedly filled between the check and insertion.
+            balances.set(uid, balance); lost.set(base + ".stack", stack); lost.set(base + ".base-price", price / 2L); lost.set(base + ".created", System.currentTimeMillis()); save(balances, balancesFile); save(lost, lostFile);
+            p.sendMessage(msg("Инвентарь заполнен. Покупка отменена.")); return;
+        }
+        p.sendMessage(msg("Предмет восстановлен за " + String.format(Locale.US, "%,d", price) + " TM.")); openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBedEnter(PlayerBedEnterEvent event) {
+        if (event.getPlayer().isOp()) return;
+        event.setCancelled(true);
+        event.getPlayer().sendMessage(msg("Спать на кроватях нельзя. Точка возрождения остаётся на спавне."));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRespawn(PlayerRespawnEvent event) {
+        if (event.getPlayer().isOp()) return;
+        String spawnName = getConfig().getString("spawn-protection.world", "TerraMineSpawn");
+        World spawnWorld = Bukkit.getWorld(spawnName);
+        if (spawnWorld != null) event.setRespawnLocation(spawnWorld.getSpawnLocation());
+    }
+
+    private boolean isVine(Material material) {
+        return material == Material.VINE || material == Material.CAVE_VINES || material == Material.CAVE_VINES_PLANT
+            || material == Material.WEEPING_VINES || material == Material.TWISTING_VINES;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onVineGrow(BlockGrowEvent event) {
+        if (isVine(event.getNewState().getType())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onVineSpread(BlockSpreadEvent event) {
+        if (isVine(event.getNewState().getType())) event.setCancelled(true);
+    }
+
+    @EventHandler public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer(); authenticated.remove(p.getUniqueId()); voidMode.remove(p.getUniqueId()); pendingAdminInput.remove(p.getUniqueId()); doorPos1.remove(p.getUniqueId()); doorPos2.remove(p.getUniqueId()); p.removeMetadata(VOID_METADATA_KEY, this); publishOnlineList();
+        if (users.contains(p.getUniqueId().toString())) p.sendMessage(msg("Войди: §e/login <пароль>§f.")); else p.sendMessage(msg("Создай аккаунт: §e/register <пароль> <повтор>§f."));
+        p.sendMessage(msg("На авторизацию отведено 7 минут."));
+        String packSite = getConfig().getString("resource-pack.site-url", "").trim();
+        if (!packSite.isEmpty() && (packSite.startsWith("https://") || packSite.startsWith("http://"))) {
+            p.sendMessage(Component.text("TerraMine: ").color(NamedTextColor.AQUA)
+                .append(Component.text("открыть страницу ресурспака").color(NamedTextColor.GOLD)
+                .clickEvent(ClickEvent.openUrl(packSite))));
+        }
+        Bukkit.getScheduler().runTaskLater(this, () -> { if (p.isOnline() && !logged(p)) p.kickPlayer("Время на авторизацию истекло. На вход отводится 7 минут."); }, AUTH_TIMEOUT_TICKS);
+    }
+    @EventHandler public void onQuit(PlayerQuitEvent e) { authenticated.remove(e.getPlayer().getUniqueId()); god.remove(e.getPlayer().getUniqueId()); voidMode.remove(e.getPlayer().getUniqueId()); pendingAdminInput.remove(e.getPlayer().getUniqueId()); doorPos1.remove(e.getPlayer().getUniqueId()); doorPos2.remove(e.getPlayer().getUniqueId()); e.getPlayer().removeMetadata(VOID_METADATA_KEY, this); portalCooldown.remove(e.getPlayer().getUniqueId()); publishOnlineList(); }
+    @EventHandler public void onMove(PlayerMoveEvent e) {
+        Player p = e.getPlayer(); if (!users.contains(p.getUniqueId().toString()) || !logged(p)) {
+            Location f = e.getFrom(), t = e.getTo(); if (t != null && (f.getBlockX() != t.getBlockX() || f.getBlockZ() != t.getBlockZ() || f.getBlockY() != t.getBlockY())) e.setTo(f);
+        }
+    }
+    @EventHandler public void onChat(AsyncPlayerChatEvent e) {
+        Player player = e.getPlayer();
+        if (!logged(player)) {
+            e.setCancelled(true);
+            Bukkit.getScheduler().runTask(this, () -> player.sendMessage(msg("Сначала войди в аккаунт.")));
+            return;
+        }
+        String pending = pendingAdminInput.remove(player.getUniqueId());
+        if (pending != null) {
+            e.setCancelled(true);
+            String input = e.getMessage().trim();
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (!player.isOnline()) return;
+                if (!player.isOp()) { player.sendMessage(msg("OP-права отсутствуют. Команда не выполнена.")); return; }
+                if (input.equalsIgnoreCase("cancel")) { player.sendMessage(msg("Действие отменено.")); return; }
+                if (!input.matches("[A-Za-z0-9_-]{1,32}")) { player.sendMessage(msg("Неверное имя зоны. Разрешены A-Z, 0-9, _ и -.")); return; }
+                String sub = pending.equals("zone_allow") ? "allow" : "remove";
+                player.performCommand("tmzone " + sub + " " + input);
+            });
+            return;
+        }
+        Long until = muteUntil.get(player.getUniqueId());
+        if (until != null && (until == 0L || until > System.currentTimeMillis())) {
+            e.setCancelled(true);
+            Bukkit.getScheduler().runTask(this, () -> player.sendMessage(msg("Тебе запрещено писать в чат до окончания мута.")));
+        } else if (until != null) {
+            muteUntil.remove(player.getUniqueId());
+            Bukkit.getScheduler().runTask(this, () -> { muted.set("players." + player.getUniqueId(), null); save(muted, mutedFile); });
+        }
+    }
+    private boolean inProtectedSpawn(Location loc) {
+        if (!getConfig().getBoolean("spawn-protection.enabled", true)) return false;
+        String worldName = getConfig().getString("spawn-protection.world", "TerraMineSpawn");
+        if (loc.getWorld() == null || !loc.getWorld().getName().equalsIgnoreCase(worldName)) return false;
+        Location spawn = loc.getWorld().getSpawnLocation();
+        int radius = Math.max(16, getConfig().getInt("spawn-protection.radius", 96));
+        return Math.abs(loc.getBlockX() - spawn.getBlockX()) <= radius && Math.abs(loc.getBlockZ() - spawn.getBlockZ()) <= radius;
+    }
+    private boolean canAdminInteract(Player p) { return p.isOp() && adminInteractEnabled; }
+    @EventHandler public void onBreak(BlockBreakEvent e) {
+        if (!logged(e.getPlayer())) { e.setCancelled(true); return; }
+        Material brokenType = e.getBlock().getType();
+        if (!e.getPlayer().isOp() && isCommandBlockMaterial(brokenType)) {
+            e.setCancelled(true);
+            e.getPlayer().sendMessage(msg("Командные блоки доступны только OP."));
+            return;
+        }
+        if (inProtectedSpawn(e.getBlock().getLocation())) { e.setCancelled(true); return; }
+        String key = waterBlockKey(e.getBlock().getLocation());
+        if (waterBlocks.contains("blocks." + key)) { waterBlocks.set("blocks." + key, null); save(waterBlocks, waterBlocksFile); }
+    }
+    private boolean isCommandBlockMaterial(Material material) {
+        return material == Material.COMMAND_BLOCK || material == Material.CHAIN_COMMAND_BLOCK
+            || material == Material.REPEATING_COMMAND_BLOCK;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBucketFill(PlayerBucketFillEvent e) {
+        Block clicked = e.getBlockClicked();
+        if (clicked == null) return;
+        String path = "blocks." + waterBlockKey(clicked.getLocation());
+        if (waterDisplays.contains(path)) {
+            e.setCancelled(true);
+            e.getPlayer().sendMessage(msg("Сначала убери декоративный блок ЛКМ по воде, затем забирай воду ведром."));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent e) {
+        if (!logged(e.getPlayer())) { e.setCancelled(true); return; }
+        if (!e.getPlayer().isOp() && isCommandBlockMaterial(e.getBlockPlaced().getType())) {
+            e.setCancelled(true);
+            e.getPlayer().sendMessage(msg("Устанавливать командные блоки могут только OP."));
+            return;
+        }
+        if (inProtectedSpawn(e.getBlock().getLocation())) { e.setCancelled(true); return; }
+        if (!isWaterproofItem(e.getItemInHand())) return;
+
+        Block placed = e.getBlockPlaced();
+        boolean replacedWater = e.getBlockReplacedState().getType() == Material.WATER;
+        if (replacedWater) {
+            BlockData data = placed.getBlockData();
+            if (!(data instanceof Waterlogged waterlogged)) {
+                // Safety net for old already-issued items: cancel the vanilla place
+                // event so the original water block is restored instead of leaving
+                // an air pocket or a non-waterlogged solid block.
+                e.setCancelled(true);
+                e.getPlayer().sendMessage(msg("Этот предмет не поддерживает Waterlogged. Вода не будет заменена; предмет не установлен."));
+                return;
+            }
+            waterlogged.setWaterlogged(true);
+            placed.setBlockData(data, false);
+
+            // Re-assert the state one tick later in case another listener applies
+            // physics immediately after BlockPlaceEvent. Never overwrite a changed block.
+            Material expectedType = placed.getType();
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (placed.getType() != expectedType) return;
+                BlockData current = placed.getBlockData();
+                if (current instanceof Waterlogged currentWaterlogged && !currentWaterlogged.isWaterlogged()) {
+                    currentWaterlogged.setWaterlogged(true);
+                    placed.setBlockData(current, false);
+                }
+            });
+        }
+
+        String key = waterBlockKey(placed.getLocation());
+        waterBlocks.set("blocks." + key + ".world", placed.getWorld().getName());
+        waterBlocks.set("blocks." + key + ".x", placed.getX());
+        waterBlocks.set("blocks." + key + ".y", placed.getY());
+        waterBlocks.set("blocks." + key + ".z", placed.getZ());
+        waterBlocks.set("blocks." + key + ".material", placed.getType().name());
+        waterBlocks.set("blocks." + key + ".nbt", "terraminecore:waterproof_item");
+        save(waterBlocks, waterBlocksFile);
+    }
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onInteract(PlayerInteractEvent e) {
+        Player player = e.getPlayer();
+        if (!logged(player)) { e.setCancelled(true); return; }
+        if (e.getHand() == EquipmentSlot.OFF_HAND) return;
+
+        // Preserve the water block for moss decorations: vanilla moss blocks are not
+        // waterloggable, so render them as persistent, non-colliding BlockDisplay entities.
+        if (e.getAction() == Action.LEFT_CLICK_BLOCK && e.getClickedBlock() != null
+            && e.getClickedBlock().getType() == Material.WATER) {
+            String displayPath = "blocks." + waterBlockKey(e.getClickedBlock().getLocation());
+            if (waterDisplays.contains(displayPath)) {
+                e.setCancelled(true);
+                if (inProtectedSpawn(e.getClickedBlock().getLocation()) && !canAdminInteract(player)) {
+                    player.sendMessage(msg("Удаление декора в этой области запрещено защитой спавна."));
+                    return;
+                }
+                removeWaterDisplay(player, e.getClickedBlock());
+                return;
+            }
+        }
+        if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null
+            && e.getClickedBlock().getType() == Material.WATER && isWaterproofItem(e.getItem())) {
+            Material heldType = e.getItem().getType();
+            if (isWaterDisplayMaterial(heldType)) {
+                e.setCancelled(true);
+                placeWaterDisplay(player, e.getClickedBlock(), e.getItem());
+                return;
+            }
+            if (!(heldType.createBlockData() instanceof Waterlogged)) {
+                e.setCancelled(true);
+                player.sendMessage(msg("Этот предмет нельзя установить в воду: блок не поддерживает Waterlogged. Вода сохранена."));
+                return;
+            }
+        }
+
+        // Separate custom wand: it never changes the /tmedit selection or block permissions.
+        if (isDoorWand(e.getItem()) && e.getClickedBlock() != null) {
+            if (!player.isOp()) { e.setCancelled(true); player.sendMessage(msg("Door Wand доступен только OP.")); return; }
+            if (e.getAction() == Action.LEFT_CLICK_BLOCK) {
+                doorPos1.put(player.getUniqueId(), e.getClickedBlock().getLocation().clone());
+                e.setCancelled(true); player.sendMessage(msg("Первая точка дверной зоны: " + formatLocation(e.getClickedBlock().getLocation()))); return;
+            }
+            if (e.getAction() == Action.RIGHT_CLICK_BLOCK) {
+                doorPos2.put(player.getUniqueId(), e.getClickedBlock().getLocation().clone());
+                e.setCancelled(true); player.sendMessage(msg("Вторая точка дверной зоны: " + formatLocation(e.getClickedBlock().getLocation()) + ". Теперь /tmdoor allow <имя>.")); return;
+            }
+        }
+
+        Block clicked = e.getClickedBlock();
+        boolean doorBlock = isDoorBlock(clicked);
+        boolean explicitlyAllowedDoor = doorBlock && isDoorZoneAllowed(clicked.getLocation());
+        if (clicked != null && inProtectedSpawn(clicked.getLocation()) && !canAdminInteract(player) && !explicitlyAllowedDoor) {
+            e.setCancelled(true); return;
+        }
+        if (e.getAction() == Action.RIGHT_CLICK_BLOCK && doorBlock) {
+            // Default policy: normal players are locked out on every world unless the clicked block is inside a named /tmdoor zone.
+            // OP may operate doors outside spawn; inside protected spawn the existing
+            // admin-interact switch still controls staff interaction. Named door zones
+            // are the sole narrow exception for ordinary players.
+            boolean staffAllowedHere = player.isOp() && (!inProtectedSpawn(clicked.getLocation()) || adminInteractEnabled);
+            if (!staffAllowedHere && !explicitlyAllowedDoor) {
+                e.setCancelled(true);
+                player.sendMessage(msg("Эту дверь можно открыть только в разрешённой зоне. Обратись к администрации."));
+                return;
+            }
+        }
+        if (e.getAction() == Action.RIGHT_CLICK_BLOCK && clicked != null) {
+            Material type = clicked.getType();
+            // Grindstones are intentionally not blocked. They work as vanilla blocks.
+            if (Set.of(Material.CRAFTING_TABLE, Material.STONECUTTER, Material.SMITHING_TABLE,
+                Material.ANVIL, Material.CHIPPED_ANVIL, Material.DAMAGED_ANVIL).contains(type)) {
+                e.setCancelled(true);
+                player.sendMessage(msg("Для этого верстака используй личный интерфейс TerraMine."));
+            }
+        }
+    }
+
+    private String formatLocation(Location location) {
+        return location.getWorld().getName() + " " + location.getBlockX() + ", " + location.getBlockY() + ", " + location.getBlockZ();
+    }
+    @EventHandler public void onInventoryClick(InventoryClickEvent e) {
+        if (e.getView().getTopInventory().getHolder() instanceof LostMenuHolder
+            || e.getView().getTopInventory().getHolder() instanceof MainMenuHolder
+            || e.getView().getTopInventory().getHolder() instanceof AdminPanelHolder) return;
+        if (e.getWhoClicked() instanceof Player p && !logged(p)) e.setCancelled(true);
+        // Ordinary inventory clicks, item movement, shift-click and drag are allowed.
+    }
+
+    @EventHandler public void onInventoryDrag(InventoryDragEvent e) {
+        InventoryHolder holder = e.getView().getTopInventory().getHolder();
+        if (holder instanceof LostMenuHolder || holder instanceof MainMenuHolder || holder instanceof AdminPanelHolder) {
+            e.setCancelled(true); return;
+        }
+        if (e.getWhoClicked() instanceof Player p && !logged(p)) e.setCancelled(true);
+        // Do not block normal player inventory drag-and-drop.
+    }
+    @EventHandler public void onDamage(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player p)) return;
+        if (e.getCause() == EntityDamageEvent.DamageCause.VOID && voidMode.contains(p.getUniqueId())) return;
+        if (god.contains(p.getUniqueId())) e.setCancelled(true);
+    }
+    @Override public List<String> onTabComplete(CommandSender s, Command c, String alias, String[] args) {
+        String name = c.getName().toLowerCase(Locale.ROOT);
+        if (name.equals("tmportal") && args.length == 1) return List.of("set", "delete", "list").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if (name.equals("tmvoid") && args.length == 1) return List.of("on", "off").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if (name.equals("tmdoor") && args.length == 1) return List.of("wand", "allow", "remove", "list").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if (name.equals("tmwater") && args.length == 1) return List.of("give");
+        if (name.equals("tmcmd") && args.length == 1) return List.of("give");
+        if ((name.equals("tmwater") || name.equals("tmcmd")) && args.length == 2) return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+        if ((name.equals("flyspeed") || name.equals("invsee") || name.equals("ahadmin") || name.equals("tmbalance") || name.equals("mute") || name.equals("unmute") || name.equals("unban")) && args.length == 1) return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+        return Collections.emptyList();
+    }
+}

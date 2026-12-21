@@ -1,0 +1,126 @@
+name: TerraMineCore
+version: 0.5.5-R8
+main: ru.terramine.core.TerraMineCore
+api-version: '1.20'
+author: TerraMine
+description: "Авторизация, валюта TM, восстановление предметов, порталы, модерация и мир TerraMine"
+depend:
+  - WorldEdit
+commands:
+  register:
+    description: "Регистрация"
+    usage: "/register <пароль> <повтор>"
+  login:
+    description: "Вход"
+    usage: "/login <пароль>"
+  changepassword:
+    description: "Смена пароля"
+    usage: "/changepassword <новый> <повтор>"
+  god:
+    description: "Режим бога"
+    usage: "/god"
+  fly:
+    description: "Полёт"
+    usage: "/fly"
+  flyspeed:
+    description: "Настройка скорости полёта"
+    usage: "/flyspeed <0.1–1.0> или /flyspeed <игрок> <0.1–1.0>"
+  broadcast:
+    description: "Объявление игрокам"
+    usage: "/broadcast <сообщение>"
+  invsee:
+    description: "Просмотр инвентаря"
+    usage: "/invsee <игрок>"
+  report:
+    description: "Жалоба на игрока"
+    usage: "/report <игрок> <причина>"
+  reports:
+    description: "Список открытых жалоб"
+    usage: "/reports"
+  reportresolve:
+    description: "Закрыть жалобу"
+    usage: "/reportresolve <номер>"
+  tmportal:
+    description: "Настройка порталов TerraMine"
+    usage: "/tmportal set|delete|list"
+  menu:
+    description: "Главное меню TerraMine"
+    usage: "/menu"
+    aliases: [меню]
+  ah:
+    description: "Восстановление потерянных предметов"
+    usage: "/ah"
+  ahadmin:
+    description: "Администрирование восстановления предметов"
+    usage: "/ahadmin add <игрок> <MATERIAL> <количество> <обычная_цена>"
+  tmbalance:
+    description: "Управление балансом TM"
+    usage: "/tmbalance <set|add> <игрок> <TM>"
+  tmimport:
+    description: "Вставка схемы WorldEdit"
+    usage: "/tmimport <файл.schem> <мир> <x> <y> <z>"
+  tmgen:
+    description: "Предварительная генерация чанков"
+    usage: "/tmgen <мир> <радиус_в_чанках>"
+  mute:
+    description: "Заглушить игрока"
+    usage: "/mute <игрок> [минуты] <причина>"
+  unmute:
+    description: "Снять мут"
+    usage: "/unmute <игрок>"
+  banip:
+    description: "Заблокировать IP"
+    usage: "/banip <IP> <причина>"
+  unban:
+    description: "Снять бан игрока"
+    usage: "/unban <игрок>"
+  unban-ip:
+    description: "Снять IP-бан"
+    usage: "/unban-ip <IP>"
+  tmworld:
+    description: "Создание отдельного пустотного мира TerraMine"
+    usage: "/tmworld <build|status|cancel|register>"
+    permission: terramine.admin
+  tmadmininteract:
+    description: "Включить или выключить взаимодействие операторов в защищённой зоне"
+    usage: "/tmadmininteract <on|off>"
+    permission: terramine.admin
+  tmvoid:
+    description: "Индивидуальный режим падения в пустоту"
+    usage: "/tmvoid <on|off>"
+    permission: terramine.admin
+  tmwater:
+    description: "Выдача блоков с NBT-меткой водостойкости"
+    usage: "/tmwater give <игрок> <БЛОК> <количество>"
+    permission: terramine.admin
+  tmcmd:
+    description: "Выдача командных блоков операторам"
+    usage: "/tmcmd give <игрок> <normal|chain|repeating> [количество]"
+    permission: terramine.admin
+  tmdoor:
+    description: "Инструмент и зоны разрешённого открытия дверей"
+    usage: "/tmdoor [wand|allow <имя>|remove <имя>|list]"
+    permission: terramine.admin
+  adminpanel:
+    description: "Внутриигровая административная панель TerraMine"
+    usage: "/adminpanel"
+    aliases: [admin, админпанель]
+    permission: terramine.admin
+  tmfishroad:
+    description: "Режим разрешённой рыбалки TerraMine"
+    usage: "/tmfishroad [on|off|status]"
+  tmfinder:
+    description: "Запуск улучшения Искатель"
+    usage: "/tmfinder"
+  tmtool:
+    description: "Административная выдача персональных инструментов TerraMine"
+    usage: "/tmtool give <игрок> <earth|stone|logging|wool|hoe|fishing>"
+    permission: terramine.admin
+  tmgame:
+    description: "Перезагрузка конфигурации игровой экономики TerraMine"
+    usage: "/tmgame reload"
+    permission: terramine.admin
+permissions:
+  terramine.admin:
+    default: op
+    description: "Доступ к административным командам TerraMine"

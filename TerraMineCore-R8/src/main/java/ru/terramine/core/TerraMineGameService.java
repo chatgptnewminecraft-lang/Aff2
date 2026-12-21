@@ -1,0 +1,1569 @@
+package ru.terramine.core;
+
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.Player;
+import org.bukkit.event.*;
+import org.bukkit.event.block.*;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.*;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.*;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionData;
+import org.bukkit.potion.PotionType;
+import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.Plugin;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+
+public final class TerraMineGameService implements Listener {
+    private static final String MAP_WORLD = "world";
+    private static final String[] UPGRADE_KEYS = {
+        "magnet", "bur", "power", "exp_flow", "miner_luck", "finder", "speed", "efficiency"
+    };
+    private static final String[] UPGRADE_NAMES = {
+        "Магнит", "БУР", "Абсолютная мощь", "Поток опыта",
+        "Удача шахтёра", "Искатель", "Скорость", "Эффективность"
+    };
+    private static final int[] UPGRADE_MAX = {4, 3, 4, 7, 5, 7, 5, 7};
+    private static final double[] XP_FLOW = {1.0, 1.2, 1.5, 2.0, 2.2, 2.5, 3.1, 3.5};
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM HH:mm").withZone(ZoneId.systemDefault());
+
+    private final TerraMineCore core;
+    private final Plugin plugin;
+    private final NamespacedKey toolKey;
+    private final File gameFile, playersFile, historyFile;
+    private YamlConfiguration cfg, players, history;
+    private final Map<UUID, Boolean> fishingMode = new HashMap<>();
+    private final Map<String, MineDef> mines = new LinkedHashMap<>();
+    private final Set<Material> resourceMaterials = EnumSet.noneOf(Material.class);
+    private final Set<Material> fishingMaterials = EnumSet.noneOf(Material.class);
+
+    private enum Rarity { COMMON, UNCOMMON, RARE, VERY_RARE, LEGENDARY, MYTHIC, SECRET }
+    private enum TxResult { SUCCESS, INSUFFICIENT, OVERFLOW, FAILED, PENDING }
+
+    private static final class MineDef {
+        final String id, name, tool;
+        final int minX, maxX, minY, maxY, minZ, maxZ;
+        final EnumMap<Material, Rarity> blocks = new EnumMap<>(Material.class);
+        MineDef(String id, String name, String tool, int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
+            this.id=id; this.name=name; this.tool=tool;
+            this.minX=minX; this.maxX=maxX; this.minY=minY; this.maxY=maxY; this.minZ=minZ; this.maxZ=maxZ;
+        }
+        boolean contains(Location l) {
+            return l.getWorld()!=null && l.getWorld().getName().equalsIgnoreCase(MAP_WORLD)
+                && l.getBlockX()>=minX && l.getBlockX()<=maxX
+                && l.getBlockY()>=minY && l.getBlockY()<=maxY
+                && l.getBlockZ()>=minZ && l.getBlockZ()<=maxZ;
+        }
+        boolean inQuarry(Location l) {
+            return contains(l) && l.getBlockY() >= 0 && l.getBlockY() <= 97;
+        }
+    }
+
+    private static final class MenuHolder implements InventoryHolder {
+        final String page;
+        int pageIndex=0;
+        final Map<Integer, Material> materialSlots = new HashMap<>();
+        final Map<Integer, String> stringSlots = new HashMap<>();
+        MenuHolder(String page) { this(page,0); }
+        MenuHolder(String page,int pageIndex) { this.page=page; this.pageIndex=pageIndex; }
+        @Override public Inventory getInventory() { return null; }
+    }
+
+    public TerraMineGameService(TerraMineCore core) {
+        this.core=core;
+        this.plugin=core;
+        this.toolKey=new NamespacedKey(core,"mine_tool");
+        this.gameFile=new File(core.getDataFolder(),"game.yml");
+        this.playersFile=new File(core.getDataFolder(),"players.yml");
+        this.historyFile=new File(core.getDataFolder(),"transactions.yml");
+        buildMines();
+        loadFiles();
+        recoverPendingTransactions();
+        Bukkit.getPluginManager().registerEvents(this,core);
+        Bukkit.getScheduler().runTaskTimer(core,this::tickMagnet,5L,5L);
+        core.getLogger().info("TerraMineGameService: склад, прогрессия, ограничения добычи и рыбалка загружены.");
+    }
+
+    private void loadFiles() {
+        cfg=YamlConfiguration.loadConfiguration(gameFile);
+        setDefault("map-world",MAP_WORLD);
+        setDefault("warehouse.base-slots",18);
+        setDefault("warehouse.slots-per-level",9);
+        setDefault("warehouse.max-level",10);
+        setDefault("warehouse.regen-ticks",6000);
+        setDefault("mining.quarry-max-y",97);
+        setDefault("mining.quarry-min-y",0);
+        for (int lv=2;lv<=10;lv++) setDefault("prices.warehouse."+lv,0L);
+        setDefault("requirements.mines.stone",20);
+        setDefault("requirements.upgrades.magnet.1",50);
+        setDefault("requirements.upgrades.magnet.2",200);
+        setDefault("requirements.upgrades.magnet.3",600);
+        setDefault("requirements.upgrades.magnet.4",1200);
+        setDefault("progression.base-xp",100);
+        setDefault("progression.linear-xp",35);
+        setDefault("progression.quadratic-xp",5);
+        setDefault("progression.xp-formula-status","рабочее предложение; можно изменить в game.yml");
+        setDefault("fishing.trash-tm",0L);
+        setDefault("fishing.rarity-chances.common",65.0);
+        setDefault("fishing.rarity-chances.uncommon",20.0);
+        setDefault("fishing.rarity-chances.rare",9.0);
+        setDefault("fishing.rarity-chances.very_rare",4.0);
+        setDefault("fishing.rarity-chances.legendary",1.5);
+        setDefault("fishing.rarity-chances.mythic",0.49);
+        setDefault("fishing.rarity-chances.secret",0.01);
+        for (String key:UPGRADE_KEYS) {
+            for (int lv=1;lv<=UPGRADE_MAX[Arrays.asList(UPGRADE_KEYS).indexOf(key)];lv++)
+                setDefault("prices.upgrades."+key+"."+lv,0L);
+        }
+        for (String id:List.of("earth","stone","depths","logging","wool","hoe","fishing")) {
+            setDefault("prices.tools."+id,0L);
+            setDefault("prices.passes."+id,0L);
+            setDefault("xp.mine."+id,0);
+        }
+        // Sale prices are deliberately zero until the owner approves the economy table.
+        for (Material m:allMineMaterials()) setDefault("prices.blocks."+m.name(),0L);
+        // Temporary XP values are configurable and are not TM prices.
+        setDefault("xp.blocks.DIRT",1); setDefault("xp.blocks.GRASS_BLOCK",1);
+        setDefault("xp.blocks.COARSE_DIRT",1); setDefault("xp.blocks.PODZOL",3);
+        setDefault("xp.blocks.ROOTED_DIRT",3); setDefault("xp.blocks.MYCELIUM",5);
+        setDefault("xp.blocks.MUD",5); setDefault("xp.blocks.CLAY",10);
+        setDefault("xp.blocks.PACKED_MUD",10);
+        setDefault("xp.blocks.STONE",20); setDefault("xp.blocks.COBBLESTONE",20);
+        setDefault("xp.blocks.GRANITE",20); setDefault("xp.blocks.DIORITE",25);
+        setDefault("xp.blocks.ANDESITE",25); setDefault("xp.blocks.TUFF",40);
+        setDefault("xp.blocks.CALCITE",40); setDefault("xp.blocks.COPPER_ORE",60);
+        setDefault("xp.blocks.COAL_ORE",60); setDefault("xp.blocks.IRON_ORE",80);
+        setDefault("xp.blocks.DIAMOND_ORE",150); setDefault("xp.blocks.LAPIS_ORE",200);
+        setDefault("xp.blocks.EMERALD_ORE",250); setDefault("xp.blocks.DEEPSLATE_DIAMOND_ORE",250);
+        try { cfg.save(gameFile); } catch (IOException e) { core.getLogger().severe("Не удалось сохранить game.yml: "+e.getMessage()); }
+        players=YamlConfiguration.loadConfiguration(playersFile);
+        history=YamlConfiguration.loadConfiguration(historyFile);
+    }
+
+    private void setDefault(String path,Object value) { if (!cfg.contains(path)) cfg.set(path,value); }
+
+    private void save(YamlConfiguration yaml,File file) {
+        try { yaml.save(file); } catch (IOException e) { core.getLogger().severe("Не удалось сохранить "+file.getName()+": "+e.getMessage()); }
+    }
+
+    private void buildMines() {
+        MineDef earth=new MineDef("earth","Земля","лопата",0,20,0,97,22,48);
+        add(earth,Rarity.COMMON,Material.DIRT,Material.COARSE_DIRT);
+        add(earth,Rarity.UNCOMMON,Material.PODZOL,Material.ROOTED_DIRT);
+        add(earth,Rarity.RARE,Material.MYCELIUM,Material.MUD);
+        add(earth,Rarity.VERY_RARE,Material.CLAY,Material.PACKED_MUD);
+        mines.put(earth.id,earth);
+
+        MineDef stone=new MineDef("stone","Камень","кирка",29,55,0,97,13,47);
+        add(stone,Rarity.COMMON,Material.STONE,Material.COBBLESTONE,Material.GRANITE);
+        add(stone,Rarity.UNCOMMON,Material.DIORITE,Material.ANDESITE);
+        add(stone,Rarity.RARE,Material.TUFF,Material.CALCITE);
+        add(stone,Rarity.VERY_RARE,Material.COPPER_ORE,Material.COAL_ORE,Material.IRON_ORE);
+        add(stone,Rarity.LEGENDARY,Material.DIAMOND_ORE);
+        add(stone,Rarity.MYTHIC,Material.LAPIS_ORE);
+        add(stone,Rarity.SECRET,Material.EMERALD_ORE);
+        mines.put(stone.id,stone);
+
+        MineDef depths=new MineDef("depths","Глубины","инструмент не утверждён",64,104,0,97,7,47);
+        add(depths,Rarity.SECRET,Material.DEEPSLATE_DIAMOND_ORE); // Единственный утверждённый блок этой шахты.
+        mines.put(depths.id,depths);
+
+        MineDef logging=new MineDef("logging","Лесорубка","топор",113,153,0,97,8,48);
+        add(logging,Rarity.COMMON,Material.OAK_LOG,Material.BIRCH_LOG);
+        add(logging,Rarity.UNCOMMON,Material.SPRUCE_LOG,Material.ACACIA_LOG);
+        add(logging,Rarity.RARE,Material.BAMBOO_PLANKS);
+        add(logging,Rarity.VERY_RARE,Material.JUNGLE_LOG);
+        add(logging,Rarity.MYTHIC,Material.MANGROVE_LOG);
+        add(logging,Rarity.SECRET,Material.CHERRY_LOG);
+        // Азалия не добавлена: в TXT не определён точный добываемый block state.
+        mines.put(logging.id,logging);
+
+        MineDef wool=new MineDef("wool","Шерстяной рай","ножницы",162,210,0,97,0,48);
+        add(wool,Rarity.COMMON,Material.WHITE_WOOL,Material.BROWN_WOOL);
+        add(wool,Rarity.UNCOMMON,Material.BLACK_WOOL,Material.GREEN_WOOL);
+        add(wool,Rarity.RARE,Material.BLUE_WOOL,Material.PURPLE_WOOL);
+        add(wool,Rarity.VERY_RARE,Material.GRAY_WOOL);
+        add(wool,Rarity.LEGENDARY,Material.YELLOW_WOOL);
+        add(wool,Rarity.MYTHIC,Material.RED_WOOL);
+        add(wool,Rarity.SECRET,Material.CYAN_WOOL); // Выбран новый цвет для секретной шерсти.
+        mines.put(wool.id,wool);
+
+        MineDef hoe=new MineDef("hoe","Мотыга","мотыга",219,267,0,97,0,48);
+        add(hoe,Rarity.COMMON,Material.HAY_BLOCK);
+        add(hoe,Rarity.UNCOMMON,Material.MOSS_BLOCK);
+        add(hoe,Rarity.RARE,Material.TARGET);
+        add(hoe,Rarity.VERY_RARE,Material.SPONGE);
+        add(hoe,Rarity.LEGENDARY,Material.DRIED_KELP_BLOCK);
+        add(hoe,Rarity.MYTHIC,Material.SCULK);
+        add(hoe,Rarity.SECRET,Material.SHROOMLIGHT);
+        mines.put(hoe.id,hoe);
+
+        MineDef fishing=new MineDef("fishing","Рыбалка","удочка",276,324,98,134,0,48);
+        mines.put(fishing.id,fishing);
+        for (MineDef mine:mines.values()) resourceMaterials.addAll(mine.blocks.keySet());
+        fishingMaterials.addAll(List.of(Material.COD,Material.SALMON,Material.PUFFERFISH,Material.LEATHER,
+            Material.BOWL,Material.STRING,Material.STICK,Material.POTION,Material.BONE,Material.SADDLE,
+            Material.TROPICAL_FISH,Material.LEATHER_BOOTS,Material.ROTTEN_FLESH));
+        resourceMaterials.addAll(fishingMaterials);
+    }
+
+    private void add(MineDef mine,Rarity rarity,Material... materials) {
+        for (Material material:materials) {
+            mine.blocks.put(material,rarity);
+            resourceMaterials.add(material);
+        }
+    }
+
+    private Set<Material> allMineMaterials() { return EnumSet.copyOf(resourceMaterials.isEmpty()?EnumSet.of(Material.DIRT):resourceMaterials); }
+
+    private String uid(Player p) { return p.getUniqueId().toString(); }
+    private int level(Player p) { return Math.max(1,players.getInt(uid(p)+".level",1)); }
+    private long xp(Player p) { return Math.max(0,players.getLong(uid(p)+".xp",0)); }
+    private long totalXp(Player p) { return Math.max(0,players.getLong(uid(p)+".total-xp",0)); }
+    private int nextXp(int lv) {
+        long value=cfg.getLong("progression.base-xp",100)
+            + cfg.getLong("progression.linear-xp",35)*Math.max(1,lv)
+            + cfg.getLong("progression.quadratic-xp",5)*(long)Math.max(0,lv-1)*Math.max(0,lv-1);
+        return (int)Math.min(Integer.MAX_VALUE,Math.max(1,value));
+    }
+    private int upgrade(Player p,String key) { return hasPendingTransaction(p.getUniqueId())?0:Math.max(0,players.getInt(uid(p)+".upgrades."+key,0)); }
+    private int warehouseLevel(Player p) { return Math.max(1,Math.min(cfg.getInt("warehouse.max-level",10),players.getInt(uid(p)+".warehouse.level",1))); }
+
+    public void afterAuthentication(Player p) {
+        recoverPendingTransactions();
+        restoreDeathProtectedItems(p);
+        syncVanillaXp(p);
+        ensureStarterTool(p);
+        ensureCurrentTool(p);
+        applyOwnedEffects(p);
+    }
+
+    private void ensureCurrentTool(Player p) {
+        String id=uid(p);
+        String mine=players.getString(id+".current-tool","");
+        if (mine.isBlank() || !mines.containsKey(mine) || !players.getBoolean(id+".tools."+mine,false) || hasTool(p,mine)) return;
+        ItemStack tool=createTool(mine);
+        if (tool==null) return;
+        Map<Integer,ItemStack> overflow=p.getInventory().addItem(tool);
+        if (!overflow.isEmpty()) p.sendMessage("§eОсвободи слот: купленный инструмент будет выдан при следующем входе.");
+    }
+
+    private void applyOwnedEffects(Player p) {
+        int speed=upgrade(p,"speed");
+        if (speed>0) p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED,36000,Math.max(0,speed-1),true,false,true));
+        int efficiency=upgrade(p,"efficiency");
+        if (efficiency<=0 || !"stone".equals(players.getString(uid(p)+".current-tool",""))) return;
+        for (ItemStack item:p.getInventory().getContents()) {
+            if (isSpecialTool(item) && "stone".equals(toolMine(item))) {
+                item.removeEnchantment(Enchantment.DIG_SPEED);
+                item.addUnsafeEnchantment(Enchantment.DIG_SPEED,Math.min(7,efficiency));
+            }
+        }
+    }
+
+    private void syncVanillaXp(Player p) {
+        int lv=level(p), need=nextXp(lv);
+        p.setLevel(lv);
+        p.setExp((float)Math.max(0,Math.min(0.999999,xp(p)/(double)need)));
+    }
+
+    private void addXp(Player p,long baseAmount,String reason) {
+        if (baseAmount<=0) return;
+        int flow=Math.min(7,upgrade(p,"exp_flow"));
+        double amount=baseAmount*XP_FLOW[flow];
+        long gain=Math.max(1,Math.round(amount));
+        String id=uid(p);
+        long current=xp(p);
+        long total=totalXp(p);
+        current=Math.min(Long.MAX_VALUE/2,current+gain);
+        total=Math.min(Long.MAX_VALUE/2,total+gain);
+        int lv=level(p);
+        boolean levelled=false;
+        while (current>=nextXp(lv) && lv<10000) {
+            current-=nextXp(lv);
+            lv++;
+            levelled=true;
+        }
+        players.set(id+".xp",current);
+        players.set(id+".total-xp",total);
+        players.set(id+".level",lv);
+        players.set(id+".stats.xp-earned",players.getLong(id+".stats.xp-earned",0)+gain);
+        save(players,playersFile);
+        syncVanillaXp(p);
+        if (levelled) p.sendMessage("§8[§bTerraMine§8] §aНовый уровень: §b"+lv+"§a! Получено EXP: §e"+gain+".");
+    }
+
+    private int capacitySlots(Player p) {
+        return cfg.getInt("warehouse.base-slots",54)+(warehouseLevel(p)-1)*cfg.getInt("warehouse.slots-per-level",9);
+    }
+    private int stackSlots(long amount) {
+        if (amount<=0) return 0;
+        long slots=1L+(amount-1L)/64L;
+        return (int)Math.min(Integer.MAX_VALUE,slots);
+    }
+    private int usedSlots(Player p) {
+        ConfigurationSection section=players.getConfigurationSection(uid(p)+".warehouse.items");
+        if (section==null) return 0;
+        long slots=0;
+        for (String key:section.getKeys(false)) {
+            long amount=Math.max(0,players.getLong(uid(p)+".warehouse.items."+key,0));
+            slots=Math.min(Integer.MAX_VALUE,slots+stackSlots(amount));
+        }
+        return (int)slots;
+    }
+    private boolean hasWarehouseSpace(Player p,Material material,long amount) {
+        long old=players.getLong(uid(p)+".warehouse.items."+material.name(),0);
+        long total;
+        try { total=Math.addExact(old,amount); } catch (ArithmeticException ex) { return false; }
+        int before=stackSlots(old);
+        int after=stackSlots(total);
+        return (long)usedSlots(p)-before+after<=capacitySlots(p);
+    }
+    private boolean addWarehouse(Player p,Material material,long amount) {
+        String path=uid(p)+".warehouse.items."+material.name();
+        long next;
+        try { next=Math.addExact(players.getLong(path,0),amount); } catch (ArithmeticException ex) { return false; }
+        players.set(path,next);
+        if (fishingMaterials.contains(material)) {
+            players.set(uid(p)+".stats.fish-items-collected",players.getLong(uid(p)+".stats.fish-items-collected",0)+amount);
+        } else {
+            players.set(uid(p)+".stats.blocks-mined",players.getLong(uid(p)+".stats.blocks-mined",0)+amount);
+        }
+        try {
+            saveAtomic(players,playersFile);
+            return true;
+        } catch (IOException ex) {
+            players=YamlConfiguration.loadConfiguration(playersFile);
+            core.getLogger().severe("Warehouse save failed for "+p.getUniqueId()+": "+ex.getMessage());
+            return false;
+        }
+    }
+    private Map<Material,Long> warehouseItems(Player p) {
+        Map<Material,Long> out=new TreeMap<>(Comparator.comparing(Enum::name));
+        ConfigurationSection sec=players.getConfigurationSection(uid(p)+".warehouse.items");
+        if (sec!=null) for (String key:sec.getKeys(false)) {
+            Material m=Material.matchMaterial(key);
+            long count=Math.max(0,players.getLong(uid(p)+".warehouse.items."+key,0));
+            if (m!=null && count>0) out.put(m,count);
+        }
+        return out;
+    }
+
+    private boolean isSpecialTool(ItemStack item) {
+        if (item==null || item.getType().isAir() || !item.hasItemMeta()) return false;
+        return item.getItemMeta().getPersistentDataContainer().has(toolKey,PersistentDataType.STRING);
+    }
+    private String toolMine(ItemStack item) {
+        if (!isSpecialTool(item)) return "";
+        return item.getItemMeta().getPersistentDataContainer().get(toolKey,PersistentDataType.STRING);
+    }
+    private boolean hasTool(Player p,String mine) {
+        for (ItemStack item:p.getInventory().getContents()) if (mine.equals(toolMine(item))) return true;
+        return mine.equals(toolMine(p.getInventory().getItemInOffHand()));
+    }
+    private boolean holdingTool(Player p,String mine) {
+        return mine.equals(toolMine(p.getInventory().getItemInMainHand()));
+    }
+
+    private Material toolMaterial(String mine) {
+        return switch(mine) {
+            case "earth" -> Material.WOODEN_SHOVEL;
+            case "stone" -> Material.IRON_PICKAXE;
+            case "depths" -> Material.BARRIER;
+            case "logging" -> Material.WOODEN_AXE;
+            case "wool" -> Material.SHEARS;
+            case "hoe" -> Material.NETHERITE_HOE;
+            case "fishing" -> Material.FISHING_ROD;
+            default -> Material.STICK;
+        };
+    }
+
+    private ItemStack createTool(String mine) {
+        MineDef def=mines.get(mine);
+        if (def==null) return null;
+        if (mine.equals("depths")) return null; // Инструмент шахты ещё не утверждён.
+        Material material=toolMaterial(mine);
+        ItemStack item=new ItemStack(material);
+        ItemMeta meta=item.getItemMeta();
+        meta.setDisplayName("§bИнструмент TerraMine: §f"+def.name);
+        meta.setLore(List.of("§7Персональный инструмент шахты","§7Шахта: §f"+def.name,
+            "§7Нельзя выбросить или передать","§8TerraMine tool id: "+mine));
+        meta.getPersistentDataContainer().set(toolKey,PersistentDataType.STRING,mine);
+        meta.setUnbreakable(true);
+        item.setItemMeta(meta);
+        if (material.getMaxDurability()>0) item.addUnsafeEnchantment(Enchantment.DURABILITY,3);
+        if (Enchantment.SILK_TOUCH.canEnchantItem(item))
+            item.addUnsafeEnchantment(Enchantment.SILK_TOUCH,1);
+        if (mine.equals("stone")) {
+            int eff=Math.min(7,players.getInt("tool-default-efficiency.stone",0));
+            if (eff>0) item.addUnsafeEnchantment(Enchantment.DIG_SPEED,eff);
+        }
+        return item;
+    }
+
+    private void giveTool(Player p,String mine) {
+        ItemStack tool=createTool(mine);
+        if (tool==null) return;
+        Map<Integer,ItemStack> overflow=p.getInventory().addItem(tool);
+        if (!overflow.isEmpty()) {
+            p.sendMessage("§cОсвободи слот в инвентаре, чтобы получить инструмент.");
+            return;
+        }
+        players.set(uid(p)+".tools."+mine,true);
+        players.set(uid(p)+".passes."+mine,true);
+        players.set(uid(p)+".current-tool",mine);
+        players.set(uid(p)+".current-tool-efficiency",0);
+        players.set(uid(p)+".upgrades.efficiency",0);
+        save(players,playersFile);
+        p.sendMessage("§8[§bTerraMine§8] §aПолучен персональный инструмент: §f"+mines.get(mine).name+".");
+    }
+
+    private void ensureStarterTool(Player p) {
+        String id=uid(p);
+        if (players.getBoolean(id+".starter-tool-issued",false)) return;
+        if (!hasTool(p,"earth")) {
+            ItemStack tool=createTool("earth");
+            Map<Integer,ItemStack> overflow=p.getInventory().addItem(tool);
+            if (!overflow.isEmpty()) {
+                p.sendMessage("§8[§bTerraMine§8] §eОсвободи слот — стартовая лопата ждёт выдачи.");
+                return;
+            }
+        }
+        players.set(id+".starter-tool-issued",true);
+        players.set(id+".tools.earth",true);
+        players.set(id+".current-tool","earth");
+        save(players,playersFile);
+    }
+
+    private MineDef mineAt(Location loc) {
+        for (MineDef mine:mines.values()) if (mine.contains(loc)) return mine;
+        return null;
+    }
+    private boolean mineUnlocked(Player p,String mine) {
+        if (p.isOp()) return true;
+        if (hasPendingTransaction(p.getUniqueId())) return false;
+        if (mine.equals("depths")) return false; // Инструмент шахты пока не утверждён.
+        if (mine.equals("earth")) return players.getBoolean(uid(p)+".tools.earth",false);
+        int index=new ArrayList<>(mines.keySet()).indexOf(mine);
+        if (index<=0) return true;
+        if (level(p)<cfg.getInt("requirements.mines."+mine,0)) return false;
+        String previous=new ArrayList<>(mines.keySet()).get(index-1);
+        return players.getBoolean(uid(p)+".tools."+previous,false)
+            && players.getBoolean(uid(p)+".passes."+mine,false);
+    }
+
+    private boolean isAllowedResource(Material m) { return resourceMaterials.contains(m) && !fishingMaterials.contains(m); }
+    private long salePrice(Material m) { return Math.max(0,cfg.getLong("prices.blocks."+m.name(),0)); }
+    private long price(String path) { return Math.max(0,cfg.getLong(path,0)); }
+    private String fmt(long value) { return String.format(Locale.US,"%,d",value); }
+
+    private void saveAtomic(YamlConfiguration yaml,File file) throws IOException {
+        File parent=file.getParentFile();
+        if (parent!=null && !parent.exists() && !parent.mkdirs()) throw new IOException("Cannot create "+parent);
+        File temp=new File(parent,file.getName()+".txn.tmp");
+        try {
+            yaml.save(temp);
+            try {
+                Files.move(temp.toPath(),file.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(temp.toPath(),file.toPath(),StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException ex) {
+            try { Files.deleteIfExists(temp.toPath()); } catch (IOException ignored) {}
+            throw ex;
+        }
+    }
+
+    private void appendHistory(UUID playerId,String reason,long amount,long balance,String txid) {
+        String root=playerId.toString();
+        ConfigurationSection entries=history.getConfigurationSection(root+".entries");
+        if (txid!=null && entries!=null) {
+            for (String key:entries.getKeys(false)) {
+                if (txid.equals(history.getString(root+".entries."+key+".txid"))) return;
+            }
+        }
+        int next=history.getInt(root+".next-id",1);
+        if (entries!=null) {
+            for (String key:entries.getKeys(false)) {
+                try { next=Math.max(next,Integer.parseInt(key)+1); } catch (NumberFormatException ignored) {}
+            }
+        }
+        String path=root+".entries."+next;
+        history.set(root+".next-id",next+1);
+        history.set(path+".time",System.currentTimeMillis());
+        history.set(path+".reason",reason);
+        history.set(path+".amount",amount);
+        history.set(path+".balance",balance);
+        if (txid!=null) history.set(path+".txid",txid);
+    }
+
+    private void applyJournalUpdates(UUID playerId,String txid) {
+        String base="pending."+txid;
+        List<Map<?,?>> updates=history.getMapList(base+".updates");
+        String prefix=playerId.toString()+".";
+        for (Map<?,?> update:updates) {
+            Object rawPath=update.get("path");
+            if (!(rawPath instanceof String path) || !path.startsWith(prefix))
+                throw new IllegalStateException("Invalid transaction update path");
+            if (Boolean.TRUE.equals(update.get("remove"))) players.set(path,null);
+            else players.set(path,update.get("value"));
+        }
+    }
+
+    private synchronized boolean recoverPendingTransaction(String txid) throws IOException {
+        String base="pending."+txid;
+        if (!"PREPARED".equalsIgnoreCase(history.getString(base+".status",""))) return false;
+        UUID playerId=UUID.fromString(history.getString(base+".uuid"));
+        long after=history.getLong(base+".balance-after");
+        long delta=history.getLong(base+".delta");
+        String reason=history.getString(base+".reason","Операция");
+        applyJournalUpdates(playerId,txid);
+        saveAtomic(players,playersFile);
+        core.setTMBalance(playerId,after);
+        appendHistory(playerId,reason,delta,after,txid);
+        history.set(base+".status","COMMITTED");
+        saveAtomic(history,historyFile);
+        return true;
+    }
+
+    private synchronized void recoverPendingTransactions() {
+        ConfigurationSection pending=history.getConfigurationSection("pending");
+        if (pending==null) return;
+        for (String txid:new ArrayList<>(pending.getKeys(false))) {
+            if (!"PREPARED".equalsIgnoreCase(history.getString("pending."+txid+".status",""))) continue;
+            try {
+                if (recoverPendingTransaction(txid))
+                    core.getLogger().warning("Recovered pending TerraMine transaction "+txid);
+            } catch (Exception ex) {
+                core.getLogger().severe("Transaction recovery pending for "+txid+": "+ex.getMessage());
+            }
+        }
+    }
+
+    private boolean hasPendingTransaction(UUID playerId) {
+        ConfigurationSection pending=history.getConfigurationSection("pending");
+        if (pending==null) return false;
+        for (String txid:pending.getKeys(false)) {
+            String base="pending."+txid;
+            if ("PREPARED".equalsIgnoreCase(history.getString(base+".status",""))
+                && playerId.toString().equals(history.getString(base+".uuid",""))) return true;
+        }
+        return false;
+    }
+
+    private synchronized TxResult transact(Player p,String reason,long delta,Map<String,Object> updates) {
+        if (hasPendingTransaction(p.getUniqueId())) return TxResult.PENDING;
+        long before=core.getTMBalance(p.getUniqueId());
+        long after;
+        try { after=Math.addExact(before,delta); }
+        catch (ArithmeticException ex) { return TxResult.OVERFLOW; }
+        if (after<0) return TxResult.INSUFFICIENT;
+        String txid=UUID.randomUUID().toString();
+        List<Map<String,Object>> journalUpdates=new ArrayList<>();
+        for (Map.Entry<String,Object> entry:updates.entrySet()) {
+            Map<String,Object> update=new LinkedHashMap<>();
+            update.put("path",entry.getKey());
+            update.put("remove",entry.getValue()==null);
+            if (entry.getValue()!=null) update.put("value",entry.getValue());
+            journalUpdates.add(update);
+        }
+        String base="pending."+txid;
+        history.set(base+".status","PREPARED");
+        history.set(base+".uuid",p.getUniqueId().toString());
+        history.set(base+".balance-before",before);
+        history.set(base+".balance-after",after);
+        history.set(base+".delta",delta);
+        history.set(base+".reason",reason);
+        history.set(base+".time",System.currentTimeMillis());
+        history.set(base+".updates",journalUpdates);
+        try {
+            saveAtomic(history,historyFile);
+        } catch (IOException ex) {
+            history.set(base,null);
+            core.getLogger().severe("Could not write transaction journal: "+ex.getMessage());
+            return TxResult.FAILED;
+        }
+        try {
+            if (!recoverPendingTransaction(txid)) return TxResult.PENDING;
+            return TxResult.SUCCESS;
+        } catch (Exception ex) {
+            core.getLogger().severe("Transaction "+txid+" is journaled and awaits recovery: "+ex.getMessage());
+            return TxResult.PENDING;
+        }
+    }
+
+    private boolean txSucceeded(Player p,TxResult result) {
+        switch (result) {
+            case SUCCESS -> { return true; }
+            case INSUFFICIENT -> p.sendMessage("§cНедостаточно TM.");
+            case OVERFLOW -> p.sendMessage("§cСумма операции превышает допустимый баланс TM.");
+            case FAILED -> p.sendMessage("§cНе удалось записать операцию. Ничего не изменено.");
+            case PENDING -> p.sendMessage("§eОперация записана в журнал восстановления. Не повторяй её; система завершит её при следующем входе/запуске.");
+        }
+        return false;
+    }
+
+    private void buyWarehouseLevel(Player p) {
+        int current=warehouseLevel(p), max=cfg.getInt("warehouse.max-level",10);
+        if (current>=max) { p.sendMessage("§aСклад уже максимального уровня."); return; }
+        int next=current+1;
+        long cost=price("prices.warehouse."+next);
+        if (cost<=0) { p.sendMessage("§eЦена расширения склада ещё не утверждена. TM не списаны."); return; }
+        Map<String,Object> updates=new LinkedHashMap<>();
+        updates.put(uid(p)+".warehouse.level",next);
+        if (!txSucceeded(p,transact(p,"Расширение склада до уровня "+next,-cost,updates))) return;
+        p.sendMessage("§aСклад расширен до уровня "+next+".");
+        openWarehouse(p);
+    }
+
+    private boolean sellOne(Player p,Material material) {
+        String path=uid(p)+".warehouse.items."+material.name();
+        long amount=players.getLong(path,0);
+        long unit=salePrice(material);
+        if (amount<=0) { p.sendMessage("§cЭтого ресурса нет на складе."); return false; }
+        if (unit<=0) { p.sendMessage("§eЦена "+material.name()+" ещё не утверждена. Продажа отключена."); return false; }
+        long total;
+        try { total=Math.multiplyExact(amount,unit); } catch (ArithmeticException ex) { p.sendMessage("§cСумма слишком большая."); return false; }
+        try { Math.addExact(core.getTMBalance(p.getUniqueId()),total); }
+        catch (ArithmeticException ex) { p.sendMessage("§cБаланс TM переполнен. Продажа отменена."); return false; }
+        Map<String,Object> updates=new LinkedHashMap<>();
+        updates.put(path,null);
+        if (!txSucceeded(p,transact(p,"Продажа "+material.name()+" × "+amount,total,updates))) return false;
+        p.sendMessage("§aПродано "+amount+" × "+material.name()+" за §e"+fmt(total)+" TM§a.");
+        openWarehouse(p);
+        return true;
+    }
+
+    private void sellAll(Player p) {
+        Map<Material,Long> items=warehouseItems(p);
+        if (items.isEmpty()) { p.sendMessage("§eСклад пуст."); openWarehouse(p); return; }
+        long total=0;
+        List<String> missing=new ArrayList<>();
+        try {
+            for (Map.Entry<Material,Long> entry:items.entrySet()) {
+                long unit=salePrice(entry.getKey());
+                if (unit<=0) { missing.add(entry.getKey().name()); continue; }
+                total=Math.addExact(total,Math.multiplyExact(unit,entry.getValue()));
+            }
+        } catch (ArithmeticException ex) {
+            p.sendMessage("§cСумма продажи слишком большая. Операция отменена."); return;
+        }
+        if (!missing.isEmpty()) {
+            p.sendMessage("§eПродажа отменена: не заданы цены для "+String.join(", ",missing)+". Ничего не списано.");
+            return;
+        }
+        if (total<=0) { p.sendMessage("§eЦены продажи ещё не утверждены. Ничего не продано."); return; }
+        try { Math.addExact(core.getTMBalance(p.getUniqueId()),total); }
+        catch (ArithmeticException ex) { p.sendMessage("§cБаланс TM переполнен. Продажа отменена."); return; }
+        Map<String,Object> updates=new LinkedHashMap<>();
+        updates.put(uid(p)+".warehouse.items",null);
+        if (!txSucceeded(p,transact(p,"Продажа всего склада",total,updates))) return;
+        p.sendMessage("§aВесь склад продан за §e"+fmt(total)+" TM§a.");
+        openWarehouse(p);
+    }
+
+    private void open(Player p,String page,String title) {
+        MenuHolder holder=new MenuHolder(page);
+        Inventory inv=Bukkit.createInventory(holder,54,title);
+        fillFrame(inv);
+        p.openInventory(inv);
+    }
+
+    private void fillFrame(Inventory inv) {
+        ItemStack pane=new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
+        ItemMeta meta=pane.getItemMeta(); meta.setDisplayName("§8TerraMine"); pane.setItemMeta(meta);
+        for (int i=0;i<9;i++) { inv.setItem(i,pane); inv.setItem(45+i,pane); }
+        for (int row=1;row<5;row++) { inv.setItem(row*9,pane); inv.setItem(row*9+8,pane); }
+    }
+
+    private ItemStack menuItem(Material material,String name,List<String> lore) {
+        ItemStack item=new ItemStack(material);
+        ItemMeta meta=item.getItemMeta(); meta.setDisplayName(name); meta.setLore(lore); item.setItemMeta(meta); return item;
+    }
+
+    public void openMainMenu(Player p) {
+        MenuHolder holder=new MenuHolder("MAIN");
+        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Главное меню");
+        fillFrame(inv);
+        inv.setItem(4,menuItem(Material.GOLD_NUGGET,"§6Баланс TM",List.of("§e"+fmt(core.getTMBalance(p.getUniqueId()))+" TM","§7Единая валюта TerraMine")));
+        inv.setItem(10,menuItem(Material.CHEST,"§6Склад",List.of("§7Уровень: "+warehouseLevel(p)+"/10","§7Ячейки: "+usedSlots(p)+"/"+capacitySlots(p),"§eОткрыть и продать ресурсы")));
+        inv.setItem(12,menuItem(Material.END_PORTAL_FRAME,"§aШахты",List.of("§77 доступных направлений","§eДоступы и инструменты")));
+        inv.setItem(19,menuItem(Material.EMERALD,"§dПрокачки",List.of("§78 направлений улучшений","§eОткрыть прокачки")));
+        inv.setItem(21,menuItem(Material.WRITABLE_BOOK,"§bЗадания",List.of("§7Задания открытых шахт","§8Каталог заданий ещё настраивается")));
+        inv.setItem(28,menuItem(Material.FIREWORK_STAR,"§eНаграды",List.of("§7Награды и достижения","§8Таблица наград ещё настраивается")));
+        inv.setItem(30,menuItem(Material.IRON_INGOT,"§bСтатистика",List.of("§7Добыто блоков: "+players.getLong(uid(p)+".stats.blocks-mined",0),"§7Получено EXP: "+fmt(totalXp(p)))));
+        inv.setItem(37,menuItem(Material.DIAMOND_PICKAXE,"§aИнструменты",List.of("§7Текущий: "+players.getString(uid(p)+".current-tool","нет"),"§eОткрыть инструменты и пропуски")));
+        inv.setItem(39,menuItem(Material.CLOCK,"§6История TM",List.of("§7Последние покупки и продажи","§eОткрыть историю")));
+        inv.setItem(16,menuItem(Material.COMPARATOR,"§7Настройки",List.of("§7Настройки игрового интерфейса")));
+        inv.setItem(13,menuItem(Material.EXPERIENCE_BOTTLE,"§bУровень "+level(p),List.of("§7EXP: "+fmt(xp(p))+"/"+fmt(nextXp(level(p))),"§7Всего EXP: "+fmt(totalXp(p)))));
+        inv.setItem(40,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        p.openInventory(inv);
+    }
+
+    private void openWarehouse(Player p) { openWarehouse(p,0); }
+
+    private void openWarehouse(Player p,int requestedPage) {
+        MenuHolder holder=new MenuHolder("WAREHOUSE",requestedPage);
+        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Склад");
+        fillFrame(inv);
+        inv.setItem(4,menuItem(Material.CHEST,"§6Личный склад",List.of("§7Уровень: "+warehouseLevel(p)+"/10",
+            "§7Ячейки: "+usedSlots(p)+"/"+capacitySlots(p),"§7Сохраняется после выхода и рестарта")));
+        List<Map.Entry<Material,Long>> entries=new ArrayList<>(warehouseItems(p).entrySet());
+        int pages=Math.max(1,(entries.size()+24)/25);
+        holder.pageIndex=Math.max(0,Math.min(requestedPage,pages-1));
+        int start=holder.pageIndex*25;
+        int end=Math.min(entries.size(),start+25);
+        int slot=10;
+        for (int i=start;i<end;i++) {
+            Map.Entry<Material,Long> entry=entries.get(i);
+            Material m=entry.getKey();
+            ItemStack item=new ItemStack(m);
+            ItemMeta meta=item.getItemMeta();
+            meta.setDisplayName("§f"+pretty(m));
+            meta.setLore(List.of("§7Количество: §e"+fmt(entry.getValue()),
+                "§7Цена за блок: "+(salePrice(m)>0?"§e"+fmt(salePrice(m))+" TM":"§cне настроена"),
+                "§eНажми для продажи этого ресурса"));
+            item.setItemMeta(meta);
+            inv.setItem(slot,item);
+            holder.materialSlots.put(slot,m);
+            slot++;
+        }
+        inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
+        inv.setItem(46,menuItem(Material.PAPER,"§7Страница "+(holder.pageIndex+1)+"/"+pages,List.of("§7Ресурсов: "+entries.size())));
+        if (holder.pageIndex>0) inv.setItem(47,menuItem(Material.SPECTRAL_ARROW,"§eПредыдущая страница",List.of()));
+        inv.setItem(49,menuItem(Material.GOLD_INGOT,"§aПродать всё",List.of("§7Продать только добываемые ресурсы","§eПеред продажей будет подтверждение")));
+        if (holder.pageIndex<pages-1) inv.setItem(52,menuItem(Material.SPECTRAL_ARROW,"§eСледующая страница",List.of()));
+        int nextLevel=warehouseLevel(p)+1;
+        long upgradeCost=nextLevel<=cfg.getInt("warehouse.max-level",10)?price("prices.warehouse."+nextLevel):0;
+        inv.setItem(51,menuItem(Material.ANVIL,"§bРасширить склад",List.of("§7Следующий уровень: "+Math.min(10,nextLevel)+"/10",
+            "§7Цена: "+(upgradeCost>0?"§e"+fmt(upgradeCost)+" TM":"§cне утверждена"))));
+        inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        p.openInventory(inv);
+    }
+
+    private String pretty(Material m) {
+        return switch(m) {
+            case DIRT -> "Земля";
+            case GRASS_BLOCK -> "Дёрн";
+            case COARSE_DIRT -> "Каменистая земля";
+            case PODZOL -> "Подзол";
+            case ROOTED_DIRT -> "Корнистая земля";
+            case MYCELIUM -> "Мицелий";
+            case MUD -> "Грязь";
+            case CLAY -> "Глина";
+            case PACKED_MUD -> "Плотная грязь";
+            case STONE -> "Камень";
+            case COBBLESTONE -> "Булыжник";
+            case GRANITE -> "Гранит";
+            case DIORITE -> "Диорит";
+            case ANDESITE -> "Андезит";
+            case TUFF -> "Туф";
+            case CALCITE -> "Кальцит";
+            case COPPER_ORE -> "Медная руда";
+            case COAL_ORE -> "Угольная руда";
+            case IRON_ORE -> "Железная руда";
+            case DIAMOND_ORE -> "Алмазная руда";
+            case LAPIS_ORE -> "Лазуритовая руда";
+            case EMERALD_ORE -> "Изумрудная руда";
+            case DEEPSLATE_DIAMOND_ORE -> "Глубинная алмазная руда";
+            case OAK_LOG -> "Дубовое бревно";
+            case BIRCH_LOG -> "Берёзовое бревно";
+            case SPRUCE_LOG -> "Еловое бревно";
+            case ACACIA_LOG -> "Акациевое бревно";
+            case BAMBOO_PLANKS -> "Бамбуковые доски";
+            case JUNGLE_LOG -> "Тропическое дерево";
+            case MANGROVE_LOG -> "Мангровое дерево";
+            case CHERRY_LOG -> "Вишнёвое дерево";
+            case WHITE_WOOL -> "Белая шерсть";
+            case BROWN_WOOL -> "Коричневая шерсть";
+            case BLACK_WOOL -> "Чёрная шерсть";
+            case GREEN_WOOL -> "Зелёная шерсть";
+            case BLUE_WOOL -> "Синяя шерсть";
+            case PURPLE_WOOL -> "Фиолетовая шерсть";
+            case GRAY_WOOL -> "Серая шерсть";
+            case YELLOW_WOOL -> "Жёлтая шерсть";
+            case RED_WOOL -> "Красная шерсть";
+            case CYAN_WOOL -> "Бирюзовая шерсть";
+            case HAY_BLOCK -> "Сноп сена";
+            case MOSS_BLOCK -> "Блок мха";
+            case TARGET -> "Мишень";
+            case SPONGE -> "Губка";
+            case DRIED_KELP_BLOCK -> "Блок сушёной ламинарии";
+            case SCULK -> "Скалк";
+            case SHROOMLIGHT -> "Грибосвет";
+            case COD -> "Сырая треска";
+            case SALMON -> "Сырой лосось";
+            case PUFFERFISH -> "Иглобрюх";
+            case LEATHER -> "Кожа";
+            case BOWL -> "Миска";
+            case STRING -> "Нить";
+            case STICK -> "Палка";
+            case POTION -> "Колба воды";
+            case BONE -> "Кость";
+            case SADDLE -> "Седло";
+            case TROPICAL_FISH -> "Тропическая рыба";
+            case LEATHER_BOOTS -> "Кожаные ботинки";
+            case ROTTEN_FLESH -> "Гнилая плоть";
+            default -> {
+                String s=m.name().toLowerCase(Locale.ROOT).replace('_',' ');
+                yield s.substring(0,1).toUpperCase(Locale.ROOT)+s.substring(1);
+            }
+        };
+    }
+
+    private void openSellItem(Player p,Material m) {
+        MenuHolder holder=new MenuHolder("SELL_ITEM");
+        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Продажа");
+        fillFrame(inv);
+        long count=players.getLong(uid(p)+".warehouse.items."+m.name(),0);
+        long price=salePrice(m);
+        inv.setItem(22,menuItem(m,"§f"+pretty(m),List.of("§7Количество: §e"+fmt(count),
+            "§7Цена за блок: "+(price>0?"§e"+fmt(price)+" TM":"§cне настроена"),
+            "§7Всего: "+(price>0?"§e"+fmt(count*price)+" TM":"§cне рассчитано"))));
+        inv.setItem(30,menuItem(Material.LIME_WOOL,"§aПродать этот ресурс",List.of("§7Продать весь запас этого блока")));
+        inv.setItem(32,menuItem(Material.RED_WOOL,"§cОтмена",List.of("§7Вернуться на склад")));
+        p.openInventory(inv);
+        holder.materialSlots.put(30,m);
+    }
+
+    private void openSellAllConfirm(Player p) {
+        MenuHolder holder=new MenuHolder("SELL_ALL");
+        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Подтверждение");
+        fillFrame(inv);
+        Map<Material,Long> items=warehouseItems(p);
+        long total=0; List<String> missing=new ArrayList<>();
+        try {
+            for (Map.Entry<Material,Long> e:items.entrySet()) {
+                long unit=salePrice(e.getKey());
+                if (unit<=0) missing.add(e.getKey().name());
+                else total=Math.addExact(total,Math.multiplyExact(unit,e.getValue()));
+            }
+        } catch (ArithmeticException ex) { missing.add("СЛИШКОМ_БОЛЬШАЯ_СУММА"); }
+        List<String> lore=new ArrayList<>();
+        lore.add("§7Ресурсов: §e"+items.size());
+        lore.add("§7Предварительная сумма: §e"+fmt(total)+" TM");
+        if (!missing.isEmpty()) {
+            lore.add("§cНе заданы цены: "+missing.size());
+            lore.add("§8Продажа не выполнится, пока все цены не заполнены.");
+        }
+        inv.setItem(22,menuItem(Material.PAPER,"§eВы уверены, что хотите продать всё?",lore));
+        inv.setItem(29,menuItem(Material.LIME_WOOL,"§aДА — продать всё",List.of("§7Подтвердить продажу")));
+        inv.setItem(33,menuItem(Material.RED_WOOL,"§cНЕТ — отмена",List.of("§7Вернуться на склад")));
+        p.openInventory(inv);
+    }
+
+    private void openUpgrades(Player p) {
+        MenuHolder holder=new MenuHolder("UPGRADES");
+        Inventory inv=Bukkit.createInventory(holder,54,"§dTerraMine • Прокачки");
+        fillFrame(inv);
+        int[] slots={10,12,14,16,19,21,23,25};
+        Material[] icons={Material.COMPASS,Material.IRON_PICKAXE,Material.NETHER_STAR,
+            Material.EXPERIENCE_BOTTLE,Material.GOLDEN_APPLE,Material.COMPASS,Material.FEATHER,Material.DIAMOND_PICKAXE};
+        for (int i=0;i<UPGRADE_KEYS.length;i++) {
+            String key=UPGRADE_KEYS[i]; int lv=upgrade(p,key);
+            long cost=price("prices.upgrades."+key+"."+(lv+1));
+            List<String> lore=new ArrayList<>();
+            lore.add("§7Уровень: §e"+lv+"/"+UPGRADE_MAX[i]);
+            lore.add("§7Следующая цена: "+(cost>0?"§e"+fmt(cost)+" TM":"§cне утверждена"));
+            lore.addAll(upgradeDescription(key,lv));
+            boolean effectConfigured=!(key.equals("bur") || key.equals("power") || key.equals("miner_luck"))
+                || (key.equals("miner_luck") && cfg.getDouble("upgrades.miner-luck-chance."+(lv+1),0.0)>0.0);
+            if (lv>=UPGRADE_MAX[i]) lore.add("§aМаксимальный уровень");
+            else if (!effectConfigured) lore.add("§cПока отключено: эффект/шанс не утверждён");
+            else lore.add("§eНажми для покупки");
+            inv.setItem(slots[i],menuItem(icons[i],"§d"+UPGRADE_NAMES[i],lore));
+            holder.materialSlots.put(slots[i],Material.matchMaterial(key.toUpperCase(Locale.ROOT))==null?Material.PAPER:Material.matchMaterial(key.toUpperCase(Locale.ROOT)));
+        }
+        inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
+        inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        p.openInventory(inv);
+    }
+
+    private List<String> upgradeDescription(String key,int lv) {
+        return switch(key) {
+            case "magnet" -> List.of("§7I–III: радиус 2 / 4 / 6","§7IV: автосбор сразу в склад",
+                "§8Требования уровней: 50 / 200 / 600 / 1200");
+            case "bur" -> List.of("§7Проект: I 2×2; II 3×3; III 5×5",
+                "§cПокупка отключена до реализации /bur и проверки границ шахт.",
+                "§8III — только после открытия шахты 9.");
+            case "power" -> List.of("§cПокупка отключена: эффекты четырёх уровней не утверждены.");
+            case "exp_flow" -> List.of("§7Множитель EXP: ×"+String.format(Locale.US,"%.2f",XP_FLOW[Math.min(7,lv)]));
+            case "miner_luck" -> List.of("§7Дополнительный блок в склад, не TM.","§cВключится только после настройки шансов в game.yml.");
+            case "finder" -> List.of("§7Показывает только редкость «Очень редкий» и выше.","§eПосле покупки используй /tmfinder.");
+            case "speed" -> List.of("§7Скорость I–V на 30 минут.");
+            case "efficiency" -> List.of("§7До Efficiency VII; только текущий инструмент Камня.");
+            default -> List.of();
+        };
+    }
+
+    private void openTools(Player p) {
+        MenuHolder holder=new MenuHolder("TOOLS");
+        Inventory inv=Bukkit.createInventory(holder,54,"§aTerraMine • Инструменты");
+        fillFrame(inv);
+        int[] slots={10,12,14,16,19,21,23};
+        for (int i=0;i<new ArrayList<>(mines.values()).size();i++) {
+            MineDef m=new ArrayList<>(mines.values()).get(i);
+            boolean owned=players.getBoolean(uid(p)+".tools."+m.id,false);
+            long cost=price("prices.tools."+m.id);
+            List<String> lore=new ArrayList<>();
+            lore.add("§7Инструмент: "+m.tool);
+            lore.add(owned?"§aУже куплен":"§cНе куплен");
+            long passCost=price("prices.passes."+m.id);
+            lore.add("§7Цена инструмента: "+(cost>0?"§e"+fmt(cost)+" TM":"§cне утверждена"));
+            if (!m.id.equals("earth") && !players.getBoolean(uid(p)+".passes."+m.id,false))
+                lore.add("§7Пропуск: "+(passCost>0?"§e"+fmt(passCost)+" TM":"§cне утверждён"));
+            if (m.id.equals("depths")) lore.add("§8В шахте пока утверждена только глубинная алмазная руда.");
+            if (m.id.equals("fishing")) lore.add("§7Команда режима: §e/tmfishroad");
+            inv.setItem(slots[i],menuItem(toolMaterial(m.id),"§b"+m.name,lore));
+            holder.stringSlots.put(slots[i],m.id);
+        }
+        inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
+        inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        p.openInventory(inv);
+    }
+
+    private void openMines(Player p) {
+        MenuHolder holder=new MenuHolder("MINES");
+        Inventory inv=Bukkit.createInventory(holder,54,"§aTerraMine • Шахты");
+        fillFrame(inv);
+        int[] slots={10,12,14,16,19,21,23};
+        int i=0;
+        for (MineDef m:mines.values()) {
+            boolean open=mineUnlocked(p,m.id);
+            inv.setItem(slots[i++],menuItem(open?Material.LIME_DYE:Material.GRAY_DYE,
+                (open?"§a":"§c")+m.name,List.of(open?"§aДоступ открыт":"§cНужен пропуск предыдущей шахты",
+                    "§7Инструмент: "+m.tool,"§7Координаты шахты: X "+m.minX+".."+m.maxX+", Z "+m.minZ+".."+m.maxZ,
+                    "§8Портал настроим отдельно.")));
+        }
+        inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
+        inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        p.openInventory(inv);
+    }
+
+    private void openProfile(Player p) {
+        open(p,"PROFILE","§bTerraMine • Профиль");
+        Inventory inv=p.getOpenInventory().getTopInventory();
+        inv.setItem(4,menuItem(Material.PLAYER_HEAD,"§b"+p.getName(),List.of(
+            "§7Уровень: §e"+level(p),
+            "§7EXP: §e"+fmt(xp(p))+"/"+fmt(nextXp(level(p))),
+            "§7Всего EXP: §e"+fmt(totalXp(p)),
+            "§7Баланс: §e"+fmt(core.getTMBalance(p.getUniqueId()))+" TM",
+            "§7Добыто блоков: §e"+fmt(players.getLong(uid(p)+".stats.blocks-mined",0)),
+            "§7Поймано: §e"+fmt(players.getLong(uid(p)+".stats.fish-caught",0)))));
+        inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
+    }
+
+    private void openStats(Player p) {
+        open(p,"STATS","§bTerraMine • Статистика");
+        Inventory inv=p.getOpenInventory().getTopInventory();
+        inv.setItem(22,menuItem(Material.BOOK,"§bСтатистика игрока",List.of(
+            "§7Добыто блоков: §e"+fmt(players.getLong(uid(p)+".stats.blocks-mined",0)),
+            "§7Всего EXP: §e"+fmt(totalXp(p)),
+            "§7Поймано предметов: §e"+fmt(players.getLong(uid(p)+".stats.fish-caught",0)),
+            "§7Текущий уровень: §e"+level(p))));
+        inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
+    }
+
+    private void openHistory(Player p) { openHistory(p,0); }
+
+    private void openHistory(Player p,int requestedPage) {
+        MenuHolder holder=new MenuHolder("HISTORY",requestedPage);
+        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • История TM");
+        fillFrame(inv);
+        ConfigurationSection sec=history.getConfigurationSection(uid(p)+".entries");
+        List<Integer> ids=new ArrayList<>();
+        if (sec!=null) for (String k:sec.getKeys(false)) try { ids.add(Integer.parseInt(k)); } catch (Exception ignored) {}
+        ids.sort(Comparator.reverseOrder());
+        int pages=Math.max(1,(ids.size()+24)/25);
+        holder.pageIndex=Math.max(0,Math.min(requestedPage,pages-1));
+        int start=holder.pageIndex*25, end=Math.min(ids.size(),start+25);
+        int slot=10;
+        for (int i=start;i<end;i++) {
+            int id=ids.get(i);
+            String path=uid(p)+".entries."+id;
+            long time=history.getLong(path+".time",0);
+            long amount=history.getLong(path+".amount",0);
+            String reason=history.getString(path+".reason","Операция");
+            inv.setItem(slot++,menuItem(Material.PAPER,"§e"+reason,List.of(
+                "§7Дата: "+DATE.format(Instant.ofEpochMilli(time)),
+                "§7Сумма: §e"+fmt(amount)+" TM",
+                "§7Баланс после: §e"+fmt(history.getLong(path+".balance",0))+" TM")));
+        }
+        inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
+        inv.setItem(46,menuItem(Material.PAPER,"§7Страница "+(holder.pageIndex+1)+"/"+pages,List.of("§7Записей: "+ids.size())));
+        if (holder.pageIndex>0) inv.setItem(47,menuItem(Material.SPECTRAL_ARROW,"§eПредыдущая страница",List.of()));
+        if (holder.pageIndex<pages-1) inv.setItem(52,menuItem(Material.SPECTRAL_ARROW,"§eСледующая страница",List.of()));
+        p.openInventory(inv);
+    }
+
+    private void openSimple(Player p,String page,String title,String message) {
+        open(p,page,title);
+        p.getOpenInventory().getTopInventory().setItem(22,menuItem(Material.BOOK,"§eИнформация",List.of("§7"+message)));
+        p.getOpenInventory().getTopInventory().setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onMenuClick(InventoryClickEvent e) {
+        if (!(e.getView().getTopInventory().getHolder() instanceof MenuHolder holder)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p)) return;
+        int slot=e.getRawSlot();
+        if (slot<0 || slot>=e.getView().getTopInventory().getSize()) return;
+        switch(holder.page) {
+            case "MAIN" -> {
+                switch(slot) {
+                    case 10 -> openWarehouse(p);
+                    case 12 -> openMines(p);
+                    case 19 -> openUpgrades(p);
+                    case 21 -> openSimple(p,"QUESTS","§bTerraMine • Задания","Квесты будут включены после утверждения списка и наград.");
+                    case 28 -> openSimple(p,"REWARDS","§eTerraMine • Награды","Награды будут включены после утверждения таблицы.");
+                    case 30 -> openStats(p);
+                    case 37 -> openTools(p);
+                    case 39 -> openHistory(p);
+                    case 4,13 -> openProfile(p);
+                    case 16 -> openSimple(p,"SETTINGS","§7TerraMine • Настройки","Настройки игрока.");
+                    case 40 -> p.closeInventory();
+                }
+            }
+            case "WAREHOUSE" -> {
+                if (slot==45) openMainMenu(p);
+                else if (slot==47 && holder.pageIndex>0) openWarehouse(p,holder.pageIndex-1);
+                else if (slot==52) openWarehouse(p,holder.pageIndex+1);
+                else if (slot==49) openSellAllConfirm(p);
+                else if (slot==51) buyWarehouseLevel(p);
+                else if (slot==53) p.closeInventory();
+                else if (holder.materialSlots.containsKey(slot)) openSellItem(p,holder.materialSlots.get(slot));
+            }
+            case "SELL_ITEM" -> {
+                if (slot==32) openWarehouse(p);
+                else if (slot==30 && holder.materialSlots.containsKey(slot)) sellOne(p,holder.materialSlots.get(slot));
+            }
+            case "SELL_ALL" -> {
+                if (slot==33) openWarehouse(p);
+                else if (slot==29) sellAll(p);
+            }
+            case "UPGRADES" -> {
+                if (slot==45) openMainMenu(p);
+                else if (slot==53) p.closeInventory();
+                else {
+                    int[] slots={10,12,14,16,19,21,23,25};
+                    for (int i=0;i<slots.length;i++) if (slot==slots[i]) { buyUpgrade(p,UPGRADE_KEYS[i]); break; }
+                }
+            }
+            case "TOOLS" -> {
+                if (slot==45) openMainMenu(p);
+                else if (slot==53) p.closeInventory();
+                else if (holder.stringSlots.containsKey(slot)) buyTool(p,holder.stringSlots.get(slot));
+            }
+            case "MINES" -> { if (slot==45) openMainMenu(p); else if (slot==53) p.closeInventory(); }
+            case "HISTORY" -> {
+                if (slot==45) openMainMenu(p);
+                else if (slot==47 && holder.pageIndex>0) openHistory(p,holder.pageIndex-1);
+                else if (slot==52) openHistory(p,holder.pageIndex+1);
+                else if (slot==53) p.closeInventory();
+            }
+            case "PROFILE","STATS","QUESTS","REWARDS","SETTINGS" -> {
+                if (slot==45) openMainMenu(p);
+                else if (slot==53) p.closeInventory();
+            }
+        }
+    }
+
+    private void buyUpgrade(Player p,String key) {
+        int idx=Arrays.asList(UPGRADE_KEYS).indexOf(key);
+        if (idx<0) return;
+        int lv=upgrade(p,key), max=UPGRADE_MAX[idx];
+        if (lv>=max) { p.sendMessage("§aУлучшение уже максимального уровня."); return; }
+        if (key.equals("bur") && lv>=2) { p.sendMessage("§eБУР 5×5 откроется после появления шахты 9."); return; }
+        int next=lv+1;
+        if (key.equals("bur") || key.equals("power") || key.equals("miner_luck")) {
+            if (key.equals("miner_luck") && cfg.getDouble("upgrades.miner-luck-chance."+next,0.0)>0) {
+                // Configured chance activates the upgrade.
+            } else {
+                p.sendMessage("§eЭффект этого улучшения ещё не настроен. TM не списаны.");
+                return;
+            }
+        }
+        int required=cfg.getInt("requirements.upgrades."+key+"."+next,0);
+        if (level(p)<required) { p.sendMessage("§cНужен уровень игрока "+required+"."); return; }
+        long cost=price("prices.upgrades."+key+"."+next);
+        if (cost<=0) { p.sendMessage("§eЦена улучшения «"+UPGRADE_NAMES[idx]+"» ещё не утверждена. TM не списаны."); return; }
+        if (key.equals("efficiency") && (!"stone".equals(players.getString(uid(p)+".current-tool","")) || !holdingTool(p,"stone"))) {
+            p.sendMessage("§cЭффективность можно покупать только для текущей кирки шахты Камень. Списание не выполнялось.");
+            return;
+        }
+        Map<String,Object> updates=new LinkedHashMap<>();
+        updates.put(uid(p)+".upgrades."+key,next);
+        if (!txSucceeded(p,transact(p,"Прокачка "+UPGRADE_NAMES[idx]+" "+next,-cost,updates))) return;
+        if (key.equals("speed")) {
+            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED,36000,next-1,true,false,true));
+        }
+        if (key.equals("efficiency")) applyEfficiency(p,next);
+        p.sendMessage("§aУлучшение «"+UPGRADE_NAMES[idx]+"» повышено до уровня "+next+".");
+        openUpgrades(p);
+    }
+
+    private void applyEfficiency(Player p,int level) {
+        ItemStack held=p.getInventory().getItemInMainHand();
+        if (!isSpecialTool(held) || !"stone".equals(toolMine(held))) return;
+        held.removeEnchantment(Enchantment.DIG_SPEED);
+        held.addUnsafeEnchantment(Enchantment.DIG_SPEED,Math.min(7,level));
+        p.getInventory().setItemInMainHand(held);
+    }
+
+    private void buyTool(Player p,String mine) {
+        if (mine.equals("depths")) { p.sendMessage("§eИнструмент шахты «Глубины» ещё не утверждён."); return; }
+        if (players.getBoolean(uid(p)+".tools."+mine,false)) {
+            p.sendMessage("§aЭтот инструмент уже куплен.");
+            return;
+        }
+        int index=new ArrayList<>(mines.keySet()).indexOf(mine);
+        if (index>0) {
+            int requiredLevel=cfg.getInt("requirements.mines."+mine,0);
+            if (level(p)<requiredLevel) { p.sendMessage("§cДля этой шахты нужен уровень "+requiredLevel+"."); return; }
+            String previous=new ArrayList<>(mines.keySet()).get(index-1);
+            if (!players.getBoolean(uid(p)+".tools."+previous,false)) {
+                p.sendMessage("§cСначала нужен финальный инструмент предыдущей шахты.");
+                return;
+            }
+        }
+        long toolCost=price("prices.tools."+mine);
+        long passCost=players.getBoolean(uid(p)+".passes."+mine,false)?0:price("prices.passes."+mine);
+        if (toolCost<=0 || (index>0 && passCost<=0)) {
+            p.sendMessage("§eЦена инструмента или пропуска ещё не утверждена. TM не списаны.");
+            return;
+        }
+        if (p.getInventory().firstEmpty()<0) { p.sendMessage("§cОсвободи слот в инвентаре перед покупкой инструмента."); return; }
+        long total;
+        try { total=Math.addExact(toolCost,passCost); } catch (ArithmeticException ex) { p.sendMessage("§cСумма покупки слишком большая."); return; }
+        Map<String,Object> updates=new LinkedHashMap<>();
+        updates.put(uid(p)+".passes."+mine,true);
+        updates.put(uid(p)+".tools."+mine,true);
+        updates.put(uid(p)+".current-tool",mine);
+        updates.put(uid(p)+".current-tool-efficiency",0);
+        updates.put(uid(p)+".upgrades.efficiency",0);
+        if (!txSucceeded(p,transact(p,"Покупка инструмента "+mine,-total,updates))) return;
+        giveTool(p,mine);
+        openTools(p);
+    }
+
+    private void useFinder(Player p,int lv) {
+        MineDef mine=mineAt(p.getLocation());
+        if (mine==null) { p.sendMessage("§eИскатель работает только в шахте."); return; }
+        int radius=Math.min(10,2+lv);
+        List<String> found=new ArrayList<>();
+        scan:
+        for (int x=p.getLocation().getBlockX()-radius;x<=p.getLocation().getBlockX()+radius;x++)
+            for (int y=Math.max(0,p.getLocation().getBlockY()-radius);y<=p.getLocation().getBlockY()+radius;y++)
+                for (int z=p.getLocation().getBlockZ()-radius;z<=p.getLocation().getBlockZ()+radius;z++) {
+                    Block b=p.getWorld().getBlockAt(x,y,z);
+                    Rarity rarity=mine.blocks.get(b.getType());
+                    if (rarity==Rarity.VERY_RARE || rarity==Rarity.LEGENDARY || rarity==Rarity.MYTHIC || rarity==Rarity.SECRET) {
+                        found.add(b.getType().name()+" ("+x+", "+y+", "+z+")");
+                        if (found.size()>=8) break scan;
+                    }
+                }
+        if (found.isEmpty()) p.sendMessage("§7Не найдено");
+        else p.sendMessage("§bИскатель: §f"+String.join("§7; §f",found));
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
+    public void onMineBreak(BlockBreakEvent e) {
+        Player p=e.getPlayer();
+        if (!e.getBlock().getWorld().getName().equalsIgnoreCase(MAP_WORLD) || p.isOp()) return;
+        if (hasPendingTransaction(p.getUniqueId())) { e.setCancelled(true); p.sendMessage("§eЗавершается восстановление операции TM. Перезайди на сервер."); return; }
+        if (!core.isAuthenticated(p)) { e.setCancelled(true); return; }
+        MineDef mine=mineAt(e.getBlock().getLocation());
+        if (mine==null || !mine.inQuarry(e.getBlock().getLocation())) return;
+        Rarity rarity=mine.blocks.get(e.getBlock().getType());
+        if (rarity==null) { e.setCancelled(true); return; }
+        if (!mineUnlocked(p,mine.id)) {
+            e.setCancelled(true); p.sendMessage("§cШахта закрыта. Нужен пропуск и инструмент предыдущей шахты."); return;
+        }
+        if (!holdingTool(p,mine.id)) {
+            e.setCancelled(true); p.sendMessage("§cДля шахты «"+mine.name+"» нужен персональный инструмент TerraMine."); return;
+        }
+        Material type=e.getBlock().getType();
+        if (!hasWarehouseSpace(p,type,1)) {
+            e.setCancelled(true); p.sendMessage("§cСклад заполнен. Расширь склад или продай ресурсы."); return;
+        }
+        Block block=e.getBlock();
+        BlockData restore=block.getBlockData().clone();
+        Location loc=block.getLocation().clone();
+        e.setCancelled(true);
+        block.setType(Material.AIR,false);
+        if (!addWarehouse(p,type,1)) {
+            block.setBlockData(restore,false);
+            p.sendMessage("§cНе удалось сохранить ресурс на склад. Блок восстановлен, попробуй позже.");
+            return;
+        }
+        long xpGain=cfg.getLong("xp.blocks."+type.name(),cfg.getLong("xp.mine."+mine.id,0));
+        if (upgrade(p,"miner_luck")>0) {
+            double chance=cfg.getDouble("upgrades.miner-luck-chance." + upgrade(p,"miner_luck"),0.0);
+            if (chance>0 && ThreadLocalRandom.current().nextDouble()<chance && hasWarehouseSpace(p,type,1)) addWarehouse(p,type,1);
+        }
+        addXp(p,xpGain,"Добыча "+type.name());
+        players.set(uid(p)+".stats.blocks-mined",players.getLong(uid(p)+".stats.blocks-mined",0)+1);
+        players.set(uid(p)+".stats.mine."+mine.id,players.getLong(uid(p)+".stats.mine."+mine.id,0)+1);
+        save(players,playersFile);
+        long delay=Math.max(20,cfg.getLong("warehouse.regen-ticks",6000));
+        Bukkit.getScheduler().runTaskLater(core,()->{
+            if (loc.getWorld()!=null && loc.getBlock().getType().isAir()) loc.getBlock().setBlockData(restore,false);
+        },delay);
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
+    public void onMinePlace(BlockPlaceEvent e) {
+        if (!e.getBlock().getWorld().getName().equalsIgnoreCase(MAP_WORLD) || e.getPlayer().isOp()) return;
+        if (mineAt(e.getBlock().getLocation())!=null) {
+            e.setCancelled(true);
+            e.getPlayer().sendMessage("§cВ шахтах разрешена только добыча. Строительство отключено.");
+        }
+    }
+
+    private boolean isProtectedItem(ItemStack stack) {
+        return stack!=null && !stack.getType().isAir()
+            && (isSpecialTool(stack) || isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType()));
+    }
+
+    private void saveDeathProtectedItems(Player p,List<ItemStack> protectedItems) {
+        if (protectedItems.isEmpty()) return;
+        String path=uid(p)+".death-protected-items";
+        List<ItemStack> pending=new ArrayList<>();
+        List<?> existing=players.getList(path);
+        if (existing!=null) {
+            for (Object value:existing) if (value instanceof ItemStack stack && !stack.getType().isAir())
+                pending.add(stack.clone());
+        }
+        for (ItemStack item:protectedItems) if (item!=null && !item.getType().isAir()) pending.add(item.clone());
+        players.set(path,pending);
+        save(players,playersFile);
+    }
+
+    private void restoreDeathProtectedItems(Player p) {
+        String path=uid(p)+".death-protected-items";
+        List<?> pending=players.getList(path);
+        if (pending==null || pending.isEmpty()) return;
+        List<ItemStack> remaining=new ArrayList<>();
+        for (Object value:pending) {
+            if (!(value instanceof ItemStack stack) || stack.getType().isAir()) continue;
+            Map<Integer,ItemStack> overflow=p.getInventory().addItem(stack.clone());
+            remaining.addAll(overflow.values());
+        }
+        if (remaining.isEmpty()) {
+            players.set(path,null);
+            p.sendMessage("§aЗащищённые инструменты и ресурсы восстановлены после смерти.");
+        } else {
+            players.set(path,remaining);
+            p.sendMessage("§eОсвободи слоты: оставшиеся защищённые предметы будут выданы при следующем входе.");
+        }
+        save(players,playersFile);
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onDeath(PlayerDeathEvent e) {
+        Player p=e.getEntity();
+        if (p.isOp() || e.getKeepInventory()) return;
+        List<ItemStack> protectedItems=new ArrayList<>();
+        Iterator<ItemStack> iterator=e.getDrops().iterator();
+        while (iterator.hasNext()) {
+            ItemStack item=iterator.next();
+            if (isProtectedItem(item)) {
+                protectedItems.add(item.clone());
+                iterator.remove();
+            }
+        }
+        saveDeathProtectedItems(p,protectedItems);
+    }
+
+    @EventHandler(priority=EventPriority.MONITOR)
+    public void onRespawn(PlayerRespawnEvent e) {
+        Bukkit.getScheduler().runTask(core,()->restoreDeathProtectedItems(e.getPlayer()));
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onDrop(PlayerDropItemEvent e) {
+        Player p=e.getPlayer();
+        if (p.isOp()) return;
+        ItemStack stack=e.getItemDrop().getItemStack();
+        if (isSpecialTool(stack) || isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType())) {
+            e.setCancelled(true);
+            p.sendMessage("§cРесурсы и инструменты TerraMine нельзя выбрасывать или передавать. Используй склад.");
+        }
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onEntityPickup(EntityPickupItemEvent e) {
+        if (!(e.getEntity() instanceof Player p) || p.isOp()) return;
+        ItemStack stack=e.getItem().getItemStack();
+        if (isSpecialTool(stack) || isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onInventoryClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p) || p.isOp()) return;
+        if (e.getView().getTopInventory().getHolder() instanceof MenuHolder) return;
+        ItemStack current=e.getCurrentItem(), cursor=e.getCursor();
+        boolean protectedItem=isSpecialTool(current)||isSpecialTool(cursor)
+            || (current!=null && (isAllowedResource(current.getType())||fishingMaterials.contains(current.getType())))
+            || (cursor!=null && (isAllowedResource(cursor.getType())||fishingMaterials.contains(cursor.getType())));
+        if (!protectedItem) return;
+        Inventory clicked=e.getClickedInventory();
+        if (clicked!=p.getInventory() || e.getAction()==InventoryAction.MOVE_TO_OTHER_INVENTORY
+            || e.getClick()==ClickType.NUMBER_KEY || e.getClick()==ClickType.SWAP_OFFHAND) {
+            e.setCancelled(true);
+            p.sendMessage("§cПередача ресурсов и инструментов запрещена.");
+        }
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onInventoryDrag(InventoryDragEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p) || p.isOp()) return;
+        if (e.getView().getTopInventory().getHolder() instanceof MenuHolder) return;
+        ItemStack cursor=e.getOldCursor();
+        if (isSpecialTool(cursor) || isAllowedResource(cursor.getType()) || fishingMaterials.contains(cursor.getType())) {
+            for (int raw:e.getRawSlots()) if (raw<e.getView().getTopInventory().getSize()) { e.setCancelled(true); return; }
+        }
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onInventoryMove(InventoryMoveItemEvent e) {
+        ItemStack item=e.getItem();
+        if (!(isSpecialTool(item) || isAllowedResource(item.getType()) || fishingMaterials.contains(item.getType()))) return;
+        if (e.getSource().getHolder() instanceof Player source && source.isOp()) return;
+        if (e.getDestination().getHolder() instanceof Player destination && destination.isOp()) return;
+        e.setCancelled(true);
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onCraft(CraftItemEvent e) {
+        if (e.getWhoClicked() instanceof Player p && !p.isOp()) {
+            e.setCancelled(true);
+            p.sendMessage("§cКрафт полностью отключён на TerraMine.");
+        }
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onPrepareCraft(PrepareItemCraftEvent e) {
+        if (e.getView().getPlayer() instanceof Player p && !p.isOp()) e.getInventory().setResult(new ItemStack(Material.AIR));
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onSmith(SmithItemEvent e) {
+        if (e.getWhoClicked() instanceof Player p && !p.isOp()) {
+            e.setCancelled(true);
+            p.sendMessage("§cКрафт и улучшение предметов через верстаки отключены.");
+        }
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onCraftingStation(PlayerInteractEvent e) {
+        if (e.getPlayer().isOp() || e.getClickedBlock()==null) return;
+        Material m=e.getClickedBlock().getType();
+        if (Set.of(Material.CRAFTING_TABLE,Material.FURNACE,Material.BLAST_FURNACE,Material.SMOKER,
+            Material.SMITHING_TABLE,Material.STONECUTTER,Material.ANVIL,Material.CHIPPED_ANVIL,
+            Material.DAMAGED_ANVIL,Material.CARTOGRAPHY_TABLE,Material.FLETCHING_TABLE,
+            Material.LOOM,Material.GRINDSTONE).contains(m)) {
+            e.setCancelled(true);
+            e.getPlayer().sendMessage("§cРабочие станции отключены. Все действия выполняются через /menu.");
+        }
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onExpChange(PlayerExpChangeEvent e) {
+        if (!e.getPlayer().isOp()) e.setAmount(0);
+    }
+
+    public boolean handleCommand(Player p,String command,String[] args) {
+        if (command.equalsIgnoreCase("tmfishroad")) {
+            if (!core.isAuthenticated(p)) { p.sendMessage("§cСначала войди в аккаунт."); return true; }
+            String action=args.length==0?"toggle":args[0].toLowerCase(Locale.ROOT);
+            if (action.equals("status")) {
+                p.sendMessage("§bРежим рыбалки: "+(Boolean.TRUE.equals(fishingMode.get(p.getUniqueId()))?"§aВКЛ":"§cВЫКЛ"));
+                return true;
+            }
+            if (action.equals("off")) {
+                fishingMode.put(p.getUniqueId(),false); p.sendMessage("§eРежим рыбалки выключен."); return true;
+            }
+            if (action.equals("on") || action.equals("toggle")) {
+                if (!p.isOp() && !mineUnlocked(p,"fishing")) {
+                    p.sendMessage("§cРыбалка закрыта. Нужен пропуск шахты и удочка TerraMine."); return true;
+                }
+                boolean on=action.equals("toggle")?!Boolean.TRUE.equals(fishingMode.get(p.getUniqueId())):true;
+                fishingMode.put(p.getUniqueId(),on);
+                p.sendMessage(on?"§aРежим рыбалки включён. Лови только разрешённые предметы из списка TerraMine.":"§eРежим рыбалки выключен.");
+                return true;
+            }
+            p.sendMessage("§eИспользование: /tmfishroad [on|off|status]");
+            return true;
+        }
+        if (command.equalsIgnoreCase("tmfinder")) {
+            if (!core.isAuthenticated(p)) { p.sendMessage("§cСначала войди в аккаунт."); return true; }
+            int lv=upgrade(p,"finder");
+            if (lv<=0) { p.sendMessage("§cСначала открой улучшение «Искатель» в /menu."); return true; }
+            useFinder(p,lv);
+            return true;
+        }
+        if (command.equalsIgnoreCase("tmtool")) {
+            if (!p.isOp()) { p.sendMessage("§cКоманда доступна только OP."); return true; }
+            if (args.length!=3 || !args[0].equalsIgnoreCase("give")) {
+                p.sendMessage("§eИспользование: /tmtool give <игрок> <earth|stone|depths|logging|wool|hoe|fishing>"); return true;
+            }
+            Player target=Bukkit.getPlayerExact(args[1]);
+            if (target==null) { p.sendMessage("§cИгрок не найден онлайн."); return true; }
+            String mine=args[2].toLowerCase(Locale.ROOT);
+            if (!mines.containsKey(mine)) { p.sendMessage("§cНеизвестная шахта."); return true; }
+            if (mine.equals("depths")) { p.sendMessage("§eИнструмент шахты «Глубины» ещё не утверждён."); return true; }
+            giveTool(target,mine);
+            p.sendMessage("§aВыдан инструмент шахты "+mine+" игроку "+target.getName()+".");
+            return true;
+        }
+        if (command.equalsIgnoreCase("tmgame")) {
+            if (!p.isOp()) { p.sendMessage("§cКоманда доступна только OP."); return true; }
+            if (args.length==1 && args[0].equalsIgnoreCase("reload")) {
+                cfg=YamlConfiguration.loadConfiguration(gameFile);
+                p.sendMessage("§agame.yml перезагружен.");
+            } else p.sendMessage("§eИспользование: /tmgame reload");
+            return true;
+        }
+        return false;
+    }
+
+    private boolean isFishingCatchAllowed(ItemStack stack) {
+        if (stack==null || stack.getType().isAir()) return false;
+        Material type=stack.getType();
+        if (type==Material.POTION) {
+            if (!(stack.getItemMeta() instanceof PotionMeta meta)) return false;
+            PotionData data=meta.getBasePotionData();
+            return data!=null && data.getType()==PotionType.WATER
+                && !data.isExtended() && !data.isUpgraded() && !meta.hasCustomEffects();
+        }
+        return fishingMaterials.contains(type);
+    }
+
+    private Material randomFishLoot() {
+        double r=ThreadLocalRandom.current().nextDouble(100.0);
+        Rarity rarity;
+        double c=cfg.getDouble("fishing.rarity-chances.common",65);
+        double u=cfg.getDouble("fishing.rarity-chances.uncommon",20);
+        double ra=cfg.getDouble("fishing.rarity-chances.rare",9);
+        double vr=cfg.getDouble("fishing.rarity-chances.very_rare",4);
+        double le=cfg.getDouble("fishing.rarity-chances.legendary",1.5);
+        double my=cfg.getDouble("fishing.rarity-chances.mythic",0.49);
+        if (r<c) rarity=Rarity.COMMON;
+        else if ((r-=c)<u) rarity=Rarity.UNCOMMON;
+        else if ((r-=u)<ra) rarity=Rarity.RARE;
+        else if ((r-=ra)<vr) rarity=Rarity.VERY_RARE;
+        else if ((r-=vr)<le) rarity=Rarity.LEGENDARY;
+        else if ((r-=le)<my) rarity=Rarity.MYTHIC;
+        else rarity=Rarity.SECRET;
+        List<Material> pool=switch(rarity) {
+            case COMMON -> List.of(Material.COD,Material.SALMON);
+            case UNCOMMON -> List.of(Material.PUFFERFISH,Material.LEATHER,Material.BOWL);
+            case RARE -> List.of(Material.STRING,Material.STICK,Material.POTION);
+            case VERY_RARE -> List.of(Material.BONE,Material.SADDLE);
+            case LEGENDARY -> List.of(Material.TROPICAL_FISH);
+            case MYTHIC -> List.of(Material.LEATHER_BOOTS);
+            case SECRET -> List.of(Material.ROTTEN_FLESH);
+        };
+        return pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void onFish(PlayerFishEvent e) {
+        if (e.getState()!=PlayerFishEvent.State.CAUGHT_FISH) return;
+        Player p=e.getPlayer();
+        if (hasPendingTransaction(p.getUniqueId())) { e.setCancelled(true); Entity pendingCatch=e.getCaught(); if (pendingCatch!=null) pendingCatch.remove(); p.sendMessage("§eЗавершается восстановление операции TM. Перезайди на сервер."); return; }
+        if (!p.getWorld().getName().equalsIgnoreCase(MAP_WORLD)) { e.setCancelled(true); Entity invalidCatch=e.getCaught(); if (invalidCatch!=null) invalidCatch.remove(); return; }
+        MineDef fishing=mines.get("fishing");
+        if (!fishing.contains(p.getLocation()) || !Boolean.TRUE.equals(fishingMode.get(p.getUniqueId()))
+            || (!p.isOp() && !holdingTool(p,"fishing"))) {
+            e.setCancelled(true);
+            Entity caught=e.getCaught();
+            if (caught!=null) caught.remove();
+            p.sendMessage("§cРыбачить можно только в шахте «Рыбалка» с удочкой TerraMine. Включи /tmfishroad.");
+            return;
+        }
+        Entity caught=e.getCaught();
+        if (!(caught instanceof Item item)) { e.setCancelled(true); if (caught!=null) caught.remove(); return; }
+        ItemStack originalStack=item.getItemStack().clone();
+        Material original=originalStack.getType();
+        boolean allowedVanillaCatch=isFishingCatchAllowed(originalStack);
+        Material loot=randomFishLoot();
+        if (!hasWarehouseSpace(p,loot,1)) {
+            e.setCancelled(true);
+            item.remove();
+            p.sendMessage("§cСклад заполнен — улов не потерян, но рыбалка временно остановлена. Расширь или очисти склад.");
+            return;
+        }
+        if (!addWarehouse(p,loot,1)) {
+            e.setCancelled(true);
+            item.remove();
+            p.sendMessage("§cНе удалось сохранить улов. Рыбалка временно остановлена.");
+            return;
+        }
+        item.remove();
+        e.setExpToDrop(0);
+        players.set(uid(p)+".stats.fish-caught",players.getLong(uid(p)+".stats.fish-caught",0)+1);
+        save(players,playersFile);
+        addXp(p,Math.max(0,cfg.getLong("xp.fishing",0)),"Рыбалка");
+        p.sendMessage("§bУлов: §f"+pretty(loot)+" §7— отправлен на склад.");
+        // A forbidden vanilla catch never enters inventory. Optional trash compensation stays disabled until priced.
+        if (!allowedVanillaCatch) {
+            long trash=Math.max(0,cfg.getLong("fishing.trash-tm",0));
+            if (trash>0) {
+                txSucceeded(p,transact(p,"Компенсация за мусорную поклёвку ("+original+")",trash,Collections.emptyMap()));
+                p.sendMessage("§7Мусорный улов обменян на §e"+fmt(trash)+" TM§7.");
+            } else {
+                p.sendMessage("§7Мусорная поклёвка отклонена. Компенсация пока не настроена.");
+            }
+        }
+    }
+
+    private void tickMagnet() {
+        for (Player p:Bukkit.getOnlinePlayers()) {
+            if (!p.getWorld().getName().equalsIgnoreCase(MAP_WORLD) || !core.isAuthenticated(p)) continue;
+            int lv=upgrade(p,"magnet");
+            if (lv<=0) continue;
+            int radius=lv==1?2:lv==2?4:lv==3?6:8;
+            for (Entity entity:p.getNearbyEntities(radius,radius,radius)) {
+                if (!(entity instanceof Item item) || item.isDead()) continue;
+                Material type=item.getItemStack().getType();
+                if (!isAllowedResource(type)) continue;
+                if (lv>=4) {
+                    if (hasWarehouseSpace(p,type,item.getItemStack().getAmount())
+                        && addWarehouse(p,type,item.getItemStack().getAmount())) item.remove();
+                } else {
+                    Location target=p.getLocation().add(0,0.65,0);
+                    org.bukkit.util.Vector velocity=target.toVector().subtract(item.getLocation().toVector());
+                    if (velocity.lengthSquared()>0.01) item.setVelocity(velocity.normalize().multiply(0.28));
+                }
+            }
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) { fishingMode.remove(e.getPlayer().getUniqueId()); }
+
+    public boolean isMineRegion(Location location) { return mineAt(location)!=null; }
+}
