@@ -424,8 +424,11 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         lost.set(path+".pending",false);
         lost.set(path+".source","mine-break");
         try {
+            // First commit the incoming stack as an independent recovery record.
+            // Only after that succeeds do we merge it into an existing same-player,
+            // same-material, same-base-price stack. If the second write fails, the
+            // already-durable separate lot remains available and no block is restored.
             saveLostAtomic();
-            return true;
         } catch(IOException ex) {
             lost=YamlConfiguration.loadConfiguration(lostFile);
             ItemStack durable=lost.getItemStack(path+".stack");
@@ -437,6 +440,16 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 "Mined /ah journal reported an error for "+id+"; durableCommit="+committed+": "+ex.getMessage());
             return committed;
         }
+
+        try {
+            consolidatePendingAhEntry(id,entry);
+            saveLostAtomic();
+        } catch(IOException ex) {
+            lost=YamlConfiguration.loadConfiguration(lostFile);
+            getLogger().log(java.util.logging.Level.WARNING,
+                "Mined /ah stack consolidation was not committed; separate durable lot retained for "+id+": "+ex.getMessage());
+        }
+        return true;
     }
 
     public synchronized boolean addOverflowToAh(Player player, Item entity, long basePrice) {
