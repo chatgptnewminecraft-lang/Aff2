@@ -197,20 +197,12 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
      * Returns -1 if the amount is invalid or the total overflows long.
      */
     private long calculateAhUnitPrice(long basePrice) {
-        if(basePrice<=0) return -1L;
-        try { return Math.multiplyExact(basePrice,2L); }
-        catch(ArithmeticException ex) { return -1L; }
+        return AhPricing.unitPrice(basePrice);
     }
 
     private long calculateAhTotalPrice(long basePrice,ItemStack stack) {
-        if(basePrice<=0 || stack==null || stack.getType().isAir() || stack.getAmount()<=0) return -1L;
-        long unitPrice=calculateAhUnitPrice(basePrice);
-        if(unitPrice<=0) return -1L;
-        try {
-            return Math.multiplyExact(unitPrice,(long)stack.getAmount());
-        } catch(ArithmeticException ex) {
-            return -1L;
-        }
+        if(stack==null || stack.getType().isAir()) return -1L;
+        return AhPricing.totalPrice(basePrice,stack.getAmount());
     }
 
     private int emptyPlayerStorageSlots(Player p) {
