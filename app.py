@@ -2472,6 +2472,7 @@ def website_manifest(site_dir: Path) -> dict[str, Any]:
         "name": str(data.get("display_name") or slug),
         "description": str(data.get("description") or ""),
         "payments_enabled": bool(data.get("payments_enabled", False)),
+        "enabled": bool(settings_all().get(f"site_enabled_{slug}", False)),
         "files": len(files),
         "size": total,
         "active": cfg.get("active_site_slug", "terramine-store") == slug,
@@ -2518,6 +2519,50 @@ def api_sites_select():
         return json_error(str(exc))
     set_settings({"active_site_slug": slug})
     return jsonify(ok=True, message="Сайт выбран активным в D.Mine.", active_site_slug=slug)
+
+
+@app.post("/api/sites/toggle")
+@login_required
+def api_sites_toggle():
+    data = request.get_json(silent=True) or {}
+    slug = str(data.get("slug", "")).strip()
+    enabled = data.get("enabled")
+    if not isinstance(enabled, bool):
+        return json_error("Поле enabled должно быть true или false.")
+    try:
+        website_dir(slug)
+    except ValueError as exc:
+        return json_error(str(exc))
+    set_settings({f"site_enabled_{slug}": enabled})
+    return jsonify(
+        ok=True,
+        enabled=enabled,
+        url=f"/site-live/{slug}/" if enabled else "",
+        message=("Локальный сайт включён." if enabled else "Локальный сайт выключен.")
+    )
+
+
+@app.get("/site-live/<slug>/")
+def site_live_index(slug):
+    try:
+        root = website_dir(slug)
+    except ValueError:
+        abort(404)
+    if not settings_all().get(f"site_enabled_{slug}", False):
+        abort(404)
+    return send_file(root / "index.html", conditional=True)
+
+
+@app.get("/site-live/<slug>/<path:filename>")
+def site_live_file(slug, filename):
+    try:
+        root = website_dir(slug)
+        path = safe_child(root, filename)
+    except ValueError:
+        abort(404)
+    if not settings_all().get(f"site_enabled_{slug}", False) or not path.is_file():
+        abort(404)
+    return send_file(path, conditional=True)
 
 
 @app.post("/api/sites/netlify-token")
