@@ -143,7 +143,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             } else muted.set("players." + id, null);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "tmgrant", "donate", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "bur", "ah", "ahadmin", "tmbalance", "tmlevel", "tmreset", "setspawn", "setvoidheight", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
+        for (String cmd : List.of("register", "login", "changepassword", "god", "fly", "flyspeed", "broadcast", "invsee", "report", "reports", "reportresolve", "tmportal", "tmgrant", "donate", "menu", "tmfishroad", "tmfinder", "tmtool", "tmgame", "bur", "ah", "ahadmin", "tmbalance", "tmlevel", "tmreset", "leaderboard", "setspawn", "setvoidheight", "tmimport", "tmgen", "mute", "unmute", "banip", "unban", "unban-ip", "tmadmininteract", "tmvoid", "tmwater", "tmcmd", "tmdoor", "adminpanel")) {
             PluginCommand pc = Objects.requireNonNull(getCommand(cmd), "Missing command " + cmd);
             pc.setExecutor(this);
             pc.setTabCompleter(this);
@@ -798,6 +798,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             return true;
         }
         if (cmd.equals("ah")) { if (!(s instanceof Player p)) { s.sendMessage("Команда доступна в игре."); return true; } if (!logged(p)) { p.sendMessage(msg("Сначала войди в аккаунт.")); return true; } reconcileAhPurchases(p); openLostMenu(p, 0); return true; }
+        if(cmd.equals("leaderboard")) { if(gameService==null) { s.sendMessage(msg("Игровая система ещё не загружена.")); return true; } return gameService.handleLeaderboardCommand(s,a); }
         if (cmd.equals("ahadmin")) { handleLostAdmin(s, a); return true; }
         return false;
     }
@@ -1528,64 +1529,84 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         ConfigurationSection sec = lost.getConfigurationSection(player + ".items"); if (sec == null) return new ArrayList<>();
         return sec.getKeys(false).stream().sorted(Comparator.comparingLong(id -> lost.getLong(player + ".items." + id + ".created"))).toList();
     }
-    private void openLostMenu(Player p, int requestedPage) {
-        List<String> ids = lostIds(p.getUniqueId()); int page = Math.max(0, Math.min(requestedPage, Math.max(0, (ids.size() - 1) / 16))); lostPage.put(p.getUniqueId(), page);
-        Inventory inv = Bukkit.createInventory(new LostMenuHolder(), 54, "§6TerraMine • Книга возврата");
-        ItemStack info = menuItem(Material.WRITTEN_BOOK, "§6Книга возврата", List.of(
-            "§7Здесь собраны записи о редких находках.",
-            "§7Записи доступны только тебе.",
-            "§7Выбери предмет, чтобы открыть страницу.",
-            "§8Страница " + (page + 1) + "/" + Math.max(1, (ids.size() + 15) / 16)));
-        inv.setItem(4, info);
-        for (int i = 0; i < 16; i++) {
-            int idx = page * 16 + i; if (idx >= ids.size()) break;
-            String id = ids.get(idx); String base=p.getUniqueId()+".items."+id;
-            ItemStack stack = lost.getItemStack(base+".stack"); if (stack == null) continue;
-            long unitPrice=lost.getLong(base+".base-price",0L);
-            long totalPrice=calculateAhTotalPrice(unitPrice,stack);
-            ItemStack shown = stack.clone(); ItemMeta meta = shown.getItemMeta();
+    private void openLostMenu(Player p,int requestedPage) {
+        List<String> ids=lostIds(p.getUniqueId());
+        int page=Math.max(0,Math.min(requestedPage,Math.max(0,(ids.size()-1)/16)));
+        lostPage.put(p.getUniqueId(),page);
+        Inventory inv=Bukkit.createInventory(new LostMenuHolder(),54,"§6TerraMine • Мои потери");
+        ItemStack dark=menuItem(Material.BLACK_STAINED_GLASS_PANE,"§8 ",List.of());
+        ItemStack gold=menuItem(Material.YELLOW_STAINED_GLASS_PANE,"§6 ",List.of());
+        for(int slot=0;slot<9;slot++){inv.setItem(slot,dark);inv.setItem(45+slot,dark);}
+        for(int row=1;row<5;row++){inv.setItem(row*9,dark);inv.setItem(row*9+8,dark);}
+        inv.setItem(1,gold);inv.setItem(7,gold);inv.setItem(9,gold);inv.setItem(17,gold);
+        inv.setItem(4,menuItem(Material.CHEST,"§6§lЛИЧНЫЕ ПОТЕРИ",List.of(
+            "§7Только твои предметы, которые не поместились",
+            "§7в склад и инвентарь.",
+            "§8Выбери запись слева, затем забери её."
+        )));
+        for(int i=0;i<16;i++) {
+            int idx=page*16+i;
+            if(idx>=ids.size()) break;
+            String id=ids.get(idx),base=p.getUniqueId()+".items."+id;
+            ItemStack stack=lost.getItemStack(base+".stack");
+            if(stack==null || stack.getType().isAir()) continue;
+            ItemStack shown=stack.clone();
+            ItemMeta meta=shown.getItemMeta();
             meta.setDisplayName("§f"+niceMaterial(stack.getType()));
-            meta.setLore(List.of("§7Количество: §e"+stack.getAmount()+" шт.","§eВыбери запись, чтобы посмотреть её."));
-            shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
+            meta.setLore(List.of("§7Количество: §e"+stack.getAmount()+" шт.",
+                "§7Личный лот",
+                "§eНажми для просмотра"));
+            shown.setItemMeta(meta);
+            inv.setItem(slotForLostIndex(i),shown);
         }
-        String selected = selectedLost.get(p.getUniqueId());
-        if (selected == null || !lost.contains(p.getUniqueId() + ".items." + selected)) selected = ids.isEmpty() ? null : ids.get(Math.min(page * 16, ids.size() - 1));
-        if (selected != null) {
-            selectedLost.put(p.getUniqueId(), selected); String base=p.getUniqueId()+".items."+selected;
-            ItemStack item = lost.getItemStack(base+".stack");
-            if (item != null) {
-                long unitPrice=lost.getLong(base+".base-price",0L);
-                long totalPrice=calculateAhTotalPrice(unitPrice,item);
-                ItemStack detail = item.clone(); ItemMeta meta = detail.getItemMeta();
-                meta.setDisplayName("§e" + niceMaterial(item.getType()));
+        String selected=selectedLost.get(p.getUniqueId());
+        if(selected==null || !lost.contains(p.getUniqueId()+".items."+selected))
+            selected=ids.isEmpty()?null:ids.get(Math.min(page*16,ids.size()-1));
+        if(selected!=null) {
+            selectedLost.put(p.getUniqueId(),selected);
+            String base=p.getUniqueId()+".items."+selected;
+            ItemStack item=lost.getItemStack(base+".stack");
+            if(item!=null) {
+                long total=calculateAhTotalPrice(lost.getLong(base+".base-price",0L),item);
+                ItemStack detail=item.clone();
+                ItemMeta meta=detail.getItemMeta();
+                meta.setDisplayName("§e"+niceMaterial(item.getType()));
                 meta.setLore(List.of("§7Количество: §e"+item.getAmount()+" шт.",
-                    "§7Запись принадлежит только тебе.",
-                    "§7Для возврата освободи место в хранилище."));
-                detail.setItemMeta(meta); inv.setItem(14, detail);
-                inv.setItem(23, menuItem(Material.WRITTEN_BOOK, "§6Открытая запись", List.of(
-                    "§7Редкий ресурс ожидает возврата.",
-                    "§7После выкупа он поступит на склад",
-                    "§7или, если там нет места, в инвентарь.")));
-                inv.setItem(32, menuItem(Material.BOOK, "§fПорядок возврата", List.of(
-                    "§7Выкуп доступен только владельцу записи.",
-                    "§7Сумма зависит от количества предметов.",
-                    "§7Нужно минимум 2 свободных слота",
-                    "§7в инвентаре или на складе.")));
-                inv.setItem(41, menuItem(Material.LIME_STAINED_GLASS_PANE, "§aВыкупить за "+(totalPrice>0?String.format(Locale.US,"%,d",totalPrice)+" TM":"недоступно"),
-                    List.of("§7Предмет сначала поступит на склад,", "§7а если там нет места — в инвентарь.")));
+                    "§7Доступно только владельцу",
+                    "§7Запись выбрана"));
+                detail.setItemMeta(meta);
+                inv.setItem(14,detail);
+                inv.setItem(23,menuItem(Material.GOLD_NUGGET,"§6Сумма получения",List.of(
+                    total>0?"§e"+String.format(Locale.US,"%,d",total)+" TM":"§cНедоступно",
+                    "§7Списание произойдёт только после подтверждения."
+                )));
+                inv.setItem(32,menuItem(Material.ENDER_CHEST,"§bКуда попадёт предмет",List.of(
+                    "§7Сначала в склад, если есть место.",
+                    "§7Иначе — в твой инвентарь.",
+                    "§8Нужно место для безопасной выдачи."
+                )));
+                inv.setItem(41,menuItem(total>0?Material.LIME_STAINED_GLASS_PANE:Material.GRAY_STAINED_GLASS_PANE,
+                    total>0?"§aЗабрать за "+String.format(Locale.US,"%,d",total)+" TM":"§cПолучение недоступно",
+                    List.of("§eНажми, чтобы получить выбранный предмет.")));
             }
         } else {
-            inv.setItem(14, menuItem(Material.BARRIER, "§8Страница пока пуста", List.of("§7Новые записи появятся здесь, когда редкий ресурс не поместится на склад и в инвентарь.")));
-            inv.setItem(23, menuItem(Material.WRITTEN_BOOK, "§6Книга возврата", List.of("§7Пока нет записей для этой страницы.")));
-            inv.setItem(32, menuItem(Material.BOOK, "§fПорядок возврата", List.of(
-                "§7Записи доступны только владельцу.",
-                "§7Выкуп учитывает размер стопки.",
-                "§7Предмет поступит на склад или в инвентарь.")));
+            inv.setItem(14,menuItem(Material.BARRIER,"§8Пока пусто",List.of(
+                "§7Когда редкий ресурс не поместится",
+                "§7ни на склад, ни в инвентарь,",
+                "§7он появится здесь."
+            )));
+            inv.setItem(23,menuItem(Material.PAPER,"§7Нет выбранного предмета",List.of()));
+            inv.setItem(32,menuItem(Material.ENDER_CHEST,"§bХранилище",List.of(
+                "§7Предмет поступит на склад",
+                "§7или в инвентарь."
+            )));
+            inv.setItem(41,menuItem(Material.GRAY_STAINED_GLASS_PANE,"§8Нечего забирать",List.of()));
         }
-        inv.setItem(45, menuItem(Material.ARROW, "§eНазад", List.of("§7Предыдущая страница")));
-        inv.setItem(47, menuItem(Material.PAPER, "§7Баланс", List.of("§e" + String.format(Locale.US, "%,d", balances.getLong(p.getUniqueId().toString(), 0)) + " TM")));
-        inv.setItem(51, menuItem(Material.ARROW, "§eВперёд", List.of("§7Следующая страница")));
-        inv.setItem(48, menuItem(Material.BARRIER, "§cЗакрыть", List.of("§7Закрыть меню")));
+        inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of("§7Предыдущая страница")));
+        inv.setItem(46,menuItem(Material.PAPER,"§7Страница "+(page+1)+"/"+Math.max(1,(ids.size()+15)/16),List.of("§7Лотов: "+ids.size())));
+        inv.setItem(47,menuItem(Material.GOLD_NUGGET,"§6Баланс",List.of("§e"+String.format(Locale.US,"%,d",balances.getLong(p.getUniqueId().toString(),0))+" TM")));
+        inv.setItem(48,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        inv.setItem(51,menuItem(Material.ARROW,"§eВперёд",List.of("§7Следующая страница")));
         p.openInventory(inv);
     }
     private int slotForLostIndex(int i) { int row = i / 4, col = i % 4; return (row + 1) * 9 + col; }
@@ -2039,6 +2060,10 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             return List.of("set","add").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (name.equals("tmreset") && args.length == 2)
             return List.of("locations","coins","levels").stream().filter(x -> x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        if(name.equals("leaderboard") && args.length==1)
+            return List.of("reset","restore").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if(name.equals("leaderboard") && args.length==2)
+            return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
         if (name.equals("tmvoid") && args.length == 1) return List.of("on", "off").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (name.equals("tmdoor") && args.length == 1) return List.of("wand", "allow", "remove", "list").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (name.equals("tmwater") && args.length == 1) return List.of("give");
