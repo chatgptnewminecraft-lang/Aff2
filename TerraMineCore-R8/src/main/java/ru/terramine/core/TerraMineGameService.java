@@ -528,6 +528,56 @@ public final class TerraMineGameService implements Listener {
         for (MineDef mine:mines.values()) if (mine.contains(loc)) return mine;
         return null;
     }
+    public boolean canUsePortal(Player player,String portalId) {
+        if (player==null || !player.isOnline()) return false;
+        if (player.isOp()) return true;
+        String id=portalId==null?"":portalId.toLowerCase(Locale.ROOT);
+        for (String mine:mines.keySet()) {
+            if (id.equals(mine) || id.startsWith(mine+"_") || id.endsWith("_"+mine)) {
+                return mineUnlocked(player,mine);
+            }
+        }
+        return false;
+    }
+
+    public boolean adminGrant(Player player,String mineId,long balance,int targetLevel) {
+        if (player==null || !player.isOnline() || !mines.containsKey(mineId)
+            || mineId.equals("depths") || balance<0 || balance>9_000_000_000_000_000L
+            || targetLevel<1 || targetLevel>10000) return false;
+        List<String> order=new ArrayList<>(mines.keySet());
+        int targetIndex=order.indexOf(mineId);
+        if (targetIndex<0) return false;
+        if (!hasTool(player,mineId) && player.getInventory().firstEmpty()<0) return false;
+        long previousBalance=core.getTMBalance(player.getUniqueId());
+        String id=uid(player);
+        try {
+            core.setTMBalance(player.getUniqueId(),balance);
+            for (int i=0;i<=targetIndex;i++) {
+                String unlocked=order.get(i);
+                players.set(id+".tools."+unlocked,true);
+                if (i>0) players.set(id+".passes."+unlocked,true);
+            }
+            players.set(id+".level",targetLevel);
+            players.set(id+".xp",0L);
+            players.set(id+".current-tool",mineId);
+            players.set(id+".current-tool-efficiency",0);
+            players.set(id+".upgrades.efficiency",0);
+            saveAtomic(players,playersFile);
+        } catch (Exception ex) {
+            try { core.setTMBalance(player.getUniqueId(),previousBalance); }
+            catch (IOException rollback) { core.getLogger().severe("Could not rollback admin TM grant for "+id+": "+rollback.getMessage()); }
+            players=YamlConfiguration.loadConfiguration(playersFile);
+            core.getLogger().severe("Admin progression grant failed for "+id+": "+ex.getMessage());
+            return false;
+        }
+        player.setLevel(targetLevel);
+        player.setExp(0.0f);
+        if (!hasTool(player,mineId)) giveTool(player,mineId);
+        refreshCustomUpgradeEnchantments(player);
+        applyOwnedEffects(player);
+        return true;
+    }
+
     private boolean mineUnlocked(Player p,String mine) {
         if (p.isOp()) return true;
         if (hasPendingTransaction(p.getUniqueId())) return false;
