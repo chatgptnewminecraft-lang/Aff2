@@ -119,7 +119,7 @@ Other limits:
 - Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
 - The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
 - No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
-- Latest final build: GitHub Actions run `50780246590` success, commit `566be3e6a29dc4d3d33fd4afe816a4f0d28eb5e4`, plugin artifact `17428688069`, resource pack artifact `17428832558`. The same run passed 7 JUnit tests (0 failures/errors) and the reproducibility `cmp` step. JAR SHA-256 `049051c0369857dbb1d5c5d9e972dc0d6103202f84b44b57e1d354b60e3e61a7`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
+- Latest final build: GitHub Actions run `50782022619` success, commit `aa6a2da28ef2de52a3e8bae26dd64b4a071bfa25`, plugin artifact `17430065708`, resource pack artifact `17429346704`. The same run passed 12 JUnit tests (7 AH pricing + 5 BÜR geometry; 0 failures/errors) and reproducibility `cmp`. JAR SHA-256 `a7e2f46bfdc808450b2cf7eb59a69b0b975a409ece337cc0ef8f021405dfeaf5`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
 
 
 ## /ah follow-up — owner clarification and R8 implementation update (21.12.2026)
@@ -151,3 +151,15 @@ Other limits:
 - Final build output: `BUILD SUCCESS`; `AhPricingTest`: 7 tests, 0 failures, 0 errors, 0 skipped.
 - Runtime Paper tests were not performed. Before owner-side installation, back up the full server and `plugins/TerraMineCore/players.yml`, `game.yml`, `balances.yml`, `lost.yml`. Keep server stopped while replacing JAR. Do not enable resource-pack hosting until a public HTTPS URL is actually configured.
 - `game.yml` block sell prices default to 0; `/ah` overflow is not generated without positive configured base prices. Do not invent prices. No live server data was changed in this session.
+
+
+## BÜR implementation follow-up — 21.12.2026
+- `bur` is now registered in plugin.yml/Core and routed to TerraMineGameService. Bare `/bur` toggles. `/bur on|off` sets state. `/bur menu` opens the selector.
+- After buying BÜR I, the `/menu` → Upgrades screen has a dedicated BÜR settings icon. Selection menu only enables owned sizes and persists `players.yml` UUID path `.bur.size`; enabled state persists at `.bur.enabled`.
+- Levels map to 2×2, 3×3, and 5×5. Level III checks the ninth configured mine is actually unlocked. Current `buildMines()` list has 7, so this remains locked until mines 8–9 are implemented/unlocked.
+- `applyBurToFace` uses a plane perpendicular to the player's horizontal forward direction. It does not tunnel behind the target. Each secondary block must be inside the current MineDef/quarry and be in the mine's allowed block map. The configured perimeter guard defaults to one block on X/Y/Z bounds (`mining.bur-protected-border: 1`).
+- Secondary blocks use the warehouse → inventory → owner-only AH fallback for Very Rare+ resources only; any block without safe storage is restored/not broken. Experience and mining stats update per stored block. Note the multiple synchronous YAML writes for large BUR sizes; monitor performance in runtime QA.
+- No prices or levels were invented. Defaults: `prices.upgrades.bur.1..3` remain 0; `requirements.upgrades.bur.1..3` default to -1. The buyer must configure positive costs and fixed player-level requirements. BÜR cannot be bought before both are configured. The third level also requires mine 9.
+- Added `BurGeometry` pure helper and 5 JUnit tests verifying 2×2/3×3/5×5 coordinate counts, center presence, uniqueness, bounds, and unsupported sizes. Combined with 7 `AhPricingTest`, run `50782022619` passes 12 tests; plugin compile + reproducible pack check both succeed.
+- Final artifacts from run 50782022619: JAR artifact `17430065708`, pack artifact `17429346704`. JAR SHA-256 `a7e2f46bfdc808450b2cf7eb59a69b0b975a409ece337cc0ef8f021405dfeaf5`. Pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Runtime QA still mandatory on a backed-up Paper 1.20.1 world: verify visual face orientation for all four cardinal directions, mine borders/spawn side, all three size levels when available, item/XP/stats consistency, full storage fallback, no duplicates, and tick lag. No live server was modified.
