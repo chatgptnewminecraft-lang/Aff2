@@ -1207,7 +1207,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     private void openAdminPanel(Player player) {
         if (!player.isOp()) { player.sendMessage(msg("Админ-панель доступна только OP.")); return; }
         Inventory inv = Bukkit.createInventory(new AdminPanelHolder(), 54, "§4TerraMine • Админ-панель");
-        inv.setItem(4, menuItem(Material.GOLDEN_HELMET, "§c§lАДМИНИСТРАТОР", List.of("§7Доступ: §aOP подтверждён", "§8Все команды запускаются от твоего имени")));
+        inv.setItem(4, menuItem(Material.NETHER_STAR, "§c§lАДМИНИСТРАТОР", List.of("§7Доступ: §aOP подтверждён", "§8Все команды запускаются от твоего имени")));
         inv.setItem(10, menuItem(Material.IRON_AXE, "§6Инструмент порталов", List.of("§7Выдать Portal Wand для шахты Земля", "§eКоманда /tmportal wand earth")));
         inv.setItem(12, menuItem(Material.EMERALD, "§aСписок порталов", List.of("§7Показывает настроенные порталы", "§eКоманда /tmportal list")));
         inv.setItem(14, menuItem(Material.COMPARATOR, "§cСтатус генератора карты", List.of("§7Показывает состояние TerraMine", "§eКоманда /tmworld status")));
