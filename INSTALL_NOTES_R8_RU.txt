@@ -16,7 +16,7 @@ TERRAMINE V2 R8 — БЕЗОПАСНОЕ ОБНОВЛЕНИЕ ПЛАГИНА
 
 КОНТРОЛЬНЫЕ СУММЫ
 JAR SHA-256:
-ee1b78f6c2113d8ed07f6113bfddd151dd99a7b054fec192e5a60824572565f4
+Смотри SHA256SUMS.txt в корне установочного ZIP — контрольная сумма вычисляется для конкретного собранного JAR при каждой CI-сборке.
 
 RESOURCE PACK SHA-1 (для server.properties):
 86dd6a41bf44c97c7fee613b1c9963d07b8bb38a
