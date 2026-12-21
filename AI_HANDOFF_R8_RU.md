@@ -76,3 +76,10 @@ D.Mine source already has resource-pack upload/apply/status routes, HTTPS valida
 - CI `Check D.Mine and TerraMine websites` run 50774162826 passed on commit 54c018f26c90aee8c296100fa2ca7dddb5399261. It checks Python syntax, app.js/app.min.js syntax, and required files for both website preview folders.
 - The site config still has empty resourcePackUrl and paymentEnabled=false. Do not claim pack download or real checkout works on the website. Payment provider, automatic rank grants, public hosting/tunnel, and visual test in the owner's Windows browser remain outstanding.
 - The previous CI failure 50774005981 was caused by a malformed heredoc terminator in the workflow; it was fixed and the later run 50774162826 passed. Don't revert that newline.
+
+
+## /donate interface
+- Added `/donate` command in plugin.yml and executor registration.
+- Added eight-rank menu (Медный, Железный, Золотой, Алмазный, Обсидиан, Кристалл, Титан, Терра), separate confirmation GUI, and clickable Adventure URL only after the player confirms.
+- URL is configured via `donate.url` in config.yml and defaults to empty. Empty URL blocks external navigation and explicitly says donation site is not configured. No checkout or rank grant is implemented.
+- CI run 50774397149 build job passed for commit 588c4082fdfaaa25bd36ba043875dd94aced0915.
