@@ -180,7 +180,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         });
         Bukkit.getScheduler().runTaskTimer(this, this::publishOnlineList, 20L, 20L);
         publishOnlineList();
-        getLogger().info("TerraMineCore 0.5.5-R8 включён. Авторизация, модерация, карта и игровые команды подключены.");
+        getLogger().info("TerraMineCore 0.5.6-R9 включён. Авторизация, модерация, карта и игровые команды подключены.");
     }
 
     @Override public void onDisable() {
