@@ -1081,7 +1081,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             int idx = page * 16 + i; if (idx >= ids.size()) break;
             String id = ids.get(idx); ItemStack stack = lost.getItemStack(p.getUniqueId() + ".items." + id + ".stack"); if (stack == null) continue;
             ItemStack shown = stack.clone(); ItemMeta meta = shown.getItemMeta(); long price = lost.getLong(p.getUniqueId() + ".items." + id + ".base-price") * 2L;
-            List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>(); meta.setDisplayName("§f"+niceMaterial(stack.getType())); lore.add("§7Нажми, чтобы посмотреть лот."); meta.setLore(lore); shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
+            List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>(); meta.setDisplayName("§f"+niceMaterial(stack.getType())); lore.add("§7Цена: §e"+String.format(Locale.US, "%,d", price)+" TM"); lore.add("§7Нажми, чтобы посмотреть лот."); meta.setLore(lore); shown.setItemMeta(meta); inv.setItem(slotForLostIndex(i), shown);
         }
         String selected = selectedLost.get(p.getUniqueId());
         if (selected == null || !lost.contains(p.getUniqueId() + ".items." + selected)) selected = ids.isEmpty() ? null : ids.get(Math.min(page * 16, ids.size() - 1));
@@ -1091,7 +1091,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 ItemStack detail = item.clone(); ItemMeta meta = detail.getItemMeta(); long price = lost.getLong(p.getUniqueId() + ".items." + selected + ".base-price") * 2L;
                 meta.setDisplayName("§e" + niceMaterial(item.getType())); meta.setLore(List.of("§7Редкий предмет, ожидающий выкупа.")); detail.setItemMeta(meta); inv.setItem(14, detail);
                 inv.setItem(23, menuItem(Material.BOOK, "§6Описание лота", List.of("§7Лот закреплён за твоим аккаунтом.", "§7Предмет нельзя передать другому игроку.")));
-                inv.setItem(32, menuItem(Material.GOLD_NUGGET, "§eЦена выкупа", List.of("§e" + String.format(Locale.US, "%,d", price) + " TM", "§7Базовая цена × 2")));
+                inv.setItem(32, menuItem(Material.PAPER, "§fВыбранный лот", List.of("§7Цена указана на карточке слева.")));
                 inv.setItem(41, menuItem(Material.LIME_STAINED_GLASS_PANE, "§aВыкупить лот", List.of("§7Нажми, чтобы купить предмет.")));
             }
         } else { inv.setItem(14, menuItem(Material.BARRIER, "§cЛотов пока нет", List.of("§7Редкие предметы появятся здесь, если склад и инвентарь заполнены.")));
