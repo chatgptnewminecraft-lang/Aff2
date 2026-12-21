@@ -67,6 +67,10 @@ jobs:
           Этот файл формируется внутри GitHub Actions после успешной компиляции.
           Runtime Paper QA не выполняется GitHub Actions.
           EOF
+          {
+            echo "GitHub Actions run: ${GITHUB_RUN_ID}"
+            echo "Source commit: ${GITHUB_SHA}"
+          } >> "$ROOT/BUILD_VERIFICATION_R8.txt"
           python - <<'PY'
           import glob, xml.etree.ElementTree as ET
           files = glob.glob("TerraMineCore-R8/target/surefire-reports/TEST-*.xml")
