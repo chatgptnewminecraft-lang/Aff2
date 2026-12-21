@@ -1207,23 +1207,23 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     private void openAdminPanel(Player player) {
         if (!player.isOp()) { player.sendMessage(msg("Админ-панель доступна только OP.")); return; }
         Inventory inv = Bukkit.createInventory(new AdminPanelHolder(), 54, "§4TerraMine • Админ-панель");
-        inv.setItem(4, menuItem(Material.NETHER_STAR, "§c§lАДМИНИСТРАТОР", List.of("§7Доступ: §aOP подтверждён", "§8Все команды запускаются от твоего имени")));
-        inv.setItem(10, menuItem(Material.GOLDEN_AXE, "§6Инструмент порталов", List.of("§7Выдать Portal Wand для шахты Земля", "§eКоманда /tmportal wand earth")));
-        inv.setItem(12, menuItem(Material.EMERALD_BLOCK, "§aСписок порталов", List.of("§7Показывает настроенные порталы", "§eКоманда /tmportal list")));
-        inv.setItem(14, menuItem(Material.REDSTONE_BLOCK, "§cСтатус генератора карты", List.of("§7Показывает состояние TerraMine", "§eКоманда /tmworld status")));
-        inv.setItem(16, menuItem(Material.IRON_DOOR, "§6Инструмент дверей", List.of("§7Отдельный инструмент /tmdoor", "§7Двери, люки, калитки", "§eОткрыть настройки зон")));
-        inv.setItem(19, menuItem(Material.MAP, "§bЗоны дверей", List.of("§7Список настроенных зон дверей", "§eКоманда /tmdoor list")));
-        inv.setItem(21, menuItem(Material.ENDER_PEARL, "§dРежим пустоты", List.of("§7Сейчас: " + (voidMode.contains(player.getUniqueId()) ? "§aВКЛ" : "§cВЫКЛ"), "§eПереключить /tmvoid")));
-        inv.setItem(23, menuItem(Material.REDSTONE_LAMP, "§eВзаимодействие в спавне", List.of("§7Сейчас: " + (adminInteractEnabled ? "§aВКЛ" : "§cВЫКЛ"), "§eПереключить /tmadmininteract")));
-        inv.setItem(25, menuItem(Material.SHIELD, "§cОткрытые жалобы", List.of("§7Список жалоб игроков", "§eКоманда /reports")));
-        inv.setItem(28, menuItem(Material.COMMAND_BLOCK, "§cКомандный блок", List.of("§7Выдать себе 1 обычный", "§8Только если у тебя OP")));
-        inv.setItem(29, menuItem(Material.CHAIN_COMMAND_BLOCK, "§cЦепной командный блок", List.of("§7Выдать себе 1 цепной")));
-        inv.setItem(30, menuItem(Material.REPEATING_COMMAND_BLOCK, "§cПовторяющийся командный блок", List.of("§7Выдать себе 1 повторяющийся")));
-        inv.setItem(32, menuItem(Material.STONE_BUTTON, "§bВодостойкая кнопка", List.of("§7Выдать себе 8 кнопок с NBT", "§7Waterlogged поддерживается ванильно")));
-        inv.setItem(33, menuItem(Material.MOSS_BLOCK, "§aМох под водой (декор)", List.of("§7Сохраняет воду через BlockDisplay", "§7Декоративный: без коллизии")));
-        inv.setItem(34, menuItem(Material.MOSS_CARPET, "§aМоховой ковёр под водой", List.of("§7Сохраняет воду через BlockDisplay", "§7Декоративный: без коллизии")));
-        inv.setItem(37, menuItem(Material.TOTEM_OF_UNDYING, "§eРежим бога", List.of("§7Переключить /god")));
-        inv.setItem(39, menuItem(Material.FEATHER, "§bПолёт", List.of("§7Переключить /fly")));
+        inv.setItem(4, menuItem(Material.GOLDEN_HELMET, "§c§lАДМИНИСТРАТОР", List.of("§7Доступ: §aOP подтверждён", "§8Все команды запускаются от твоего имени")));
+        inv.setItem(10, menuItem(Material.IRON_AXE, "§6Инструмент порталов", List.of("§7Выдать Portal Wand для шахты Земля", "§eКоманда /tmportal wand earth")));
+        inv.setItem(12, menuItem(Material.EMERALD, "§aСписок порталов", List.of("§7Показывает настроенные порталы", "§eКоманда /tmportal list")));
+        inv.setItem(14, menuItem(Material.COMPARATOR, "§cСтатус генератора карты", List.of("§7Показывает состояние TerraMine", "§eКоманда /tmworld status")));
+        inv.setItem(16, menuItem(Material.IRON_INGOT, "§6Инструмент дверей", List.of("§7Отдельный инструмент /tmdoor", "§7Двери, люки, калитки", "§eОткрыть настройки зон")));
+        inv.setItem(19, menuItem(Material.PAPER, "§bЗоны дверей", List.of("§7Список настроенных зон дверей", "§eКоманда /tmdoor list")));
+        inv.setItem(21, menuItem(Material.ECHO_SHARD, "§dРежим пустоты", List.of("§7Сейчас: " + (voidMode.contains(player.getUniqueId()) ? "§aВКЛ" : "§cВЫКЛ"), "§eПереключить /tmvoid")));
+        inv.setItem(23, menuItem(Material.RED_DYE, "§eВзаимодействие в спавне", List.of("§7Сейчас: " + (adminInteractEnabled ? "§aВКЛ" : "§cВЫКЛ"), "§eПереключить /tmadmininteract")));
+        inv.setItem(25, menuItem(Material.BLACK_DYE, "§cОткрытые жалобы", List.of("§7Список жалоб игроков", "§eКоманда /reports")));
+        inv.setItem(28, menuItem(Material.REDSTONE, "§cКомандный блок", List.of("§7Выдать себе 1 обычный", "§8Только если у тебя OP")));
+        inv.setItem(29, menuItem(Material.LAPIS_LAZULI, "§cЦепной командный блок", List.of("§7Выдать себе 1 цепной")));
+        inv.setItem(30, menuItem(Material.COMPARATOR, "§cПовторяющийся командный блок", List.of("§7Выдать себе 1 повторяющийся")));
+        inv.setItem(32, menuItem(Material.PRISMARINE_SHARD, "§bВодостойкая кнопка", List.of("§7Выдать себе 8 кнопок с NBT", "§7Waterlogged поддерживается ванильно")));
+        inv.setItem(33, menuItem(Material.LIME_DYE, "§aМох под водой (декор)", List.of("§7Сохраняет воду через BlockDisplay", "§7Декоративный: без коллизии")));
+        inv.setItem(34, menuItem(Material.LIGHT_BLUE_DYE, "§aМоховой ковёр под водой", List.of("§7Сохраняет воду через BlockDisplay", "§7Декоративный: без коллизии")));
+        inv.setItem(37, menuItem(Material.FIREWORK_STAR, "§eРежим бога", List.of("§7Переключить /god")));
+        inv.setItem(39, menuItem(Material.SUGAR, "§bПолёт", List.of("§7Переключить /fly")));
         inv.setItem(43, menuItem(Material.COMPASS, "§bСтатус карты", List.of("§7Выполнить /tmworld status")));
         inv.setItem(49, menuItem(Material.BARRIER, "§cЗакрыть", List.of("§7Закрыть админ-панель")));
         for (int i = 45; i < 54; i++) if (i != 49) inv.setItem(i, menuItem(Material.BLACK_STAINED_GLASS_PANE, "§8TerraMine Admin", List.of("§7Только OP")));
@@ -1271,7 +1271,14 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         @Override public Inventory getInventory() { return null; }
     }
     private ItemStack menuItem(Material material, String name, List<String> lore) {
-        ItemStack item = new ItemStack(material); ItemMeta meta = item.getItemMeta(); meta.setDisplayName(name); meta.setLore(lore); item.setItemMeta(meta); return item;
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(name);
+        meta.setLore(lore);
+        int model=MenuItemModels.customModelData(material,name);
+        if(model>0) meta.setCustomModelData(model);
+        item.setItemMeta(meta);
+        return item;
     }
     private List<String> lostIds(UUID player) {
         ConfigurationSection sec = lost.getConfigurationSection(player + ".items"); if (sec == null) return new ArrayList<>();
