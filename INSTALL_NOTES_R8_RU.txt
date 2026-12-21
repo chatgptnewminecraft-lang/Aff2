@@ -16,7 +16,8 @@ TERRAMINE V2 R8 — БЕЗОПАСНОЕ ОБНОВЛЕНИЕ ПЛАГИНА
 
 КОНТРОЛЬНЫЕ СУММЫ
 JAR SHA-256:
-Смотри SHA256SUMS.txt в корне установочного ZIP — контрольная сумма вычисляется для конкретного собранного JAR при каждой CI-сборке.
+fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4
+Контрольная сумма также указана в SHA256SUMS.txt.
 
 RESOURCE PACK SHA-1 (для server.properties):
 86dd6a41bf44c97c7fee613b1c9963d07b8bb38a
@@ -86,3 +87,10 @@ GitHub Actions run: 50785822288 — SUCCESS
 - PREPARED-покупка сверяется с фактически сохранённым TM-балансом: NOT_DEBITED / DEBITED / CONFLICT.
 - При неоднозначной ошибке атомарной записи оба YAML-файла перечитываются с диска; нельзя просто вернуть исходный блок/предмет, основываясь лишь на IOException.
 - GitHub Actions run 50785822288: 29 unit tests passed, Paper API 1.20.1 compilation succeeded, resource-pack `cmp` succeeded, plugin-only install ZIP uploaded.
+
+
+ПОСЛЕДНЯЯ СБОРКА КОДА
+- GitHub Actions run 50785822288, commit 5364aa4898600de1b64585fb879c4999c6f986d1 — SUCCESS.
+- 29 тестов, 0 failures/errors; компиляция Paper API 1.20.1 и двойная побайтная проверка ресурс-пака прошли.
+- После IOException во время выкупа /ah баланс и журнал перечитываются с диска; состояние PREPARED определяется как NOT_DEBITED / DEBITED / CONFLICT. Нельзя автоматически возвращать лот при неоднозначной записи.
+- SHA-256 JAR: fe4f424d59951a9f7d7d75ecdf6ea2dc46d115fb93f1a75bcca95a051a44d3a4.
