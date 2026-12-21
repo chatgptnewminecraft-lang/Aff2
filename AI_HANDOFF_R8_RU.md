@@ -119,7 +119,7 @@ Other limits:
 - Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
 - The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
 - No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
-- Latest code build: GitHub Actions run `50786409716` success, branch head `6dd5f36b068fa77883691697f10e52dddc925fdd`, plugin artifact `17430858112`, resource pack artifact `17431552547`, plugin-only package artifact `17430883162`. It passed 29 JUnit tests (14 AH pricing/merge + 4 PREPARED recovery + 5 BÜR geometry + 6 progression; 0 failures/errors), reproducibility `cmp`, package checksum verification `sha256sum -c`, ZIP integrity `unzip -t`, and Paper API 1.20.1 compilation. JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
+- Latest source CI build: run `50785822288` passed 29 JUnit tests (14 AhPricing + 4 AhPurchaseRecovery + 5 BÜR geometry + 6 progression), 0 failures/errors, resource pack reproducibility and Paper API 1.20.1 compilation. Current JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. The plugin-only ZIP is rebuilt on source/doc changes; its exact package run ID/commit and all checksums are generated in BUILD_VERIFICATION_R8.txt and SHA256SUMS.txt.
 
 
 ## /ah follow-up — owner clarification and R8 implementation update (21.12.2026)
@@ -223,12 +223,12 @@ Other limits:
 - Warehouse AH purchase delivery reloads `players.yml` and returns success only if transaction marker is present.
 - AH debit/PAID write recovery reloads both `balances.yml` and `lost.yml`; no blind refund or lot reset on IOException. `AhPurchaseRecovery.inspect(before,after,persisted)` returns NOT_DEBITED, DEBITED, or CONFLICT. Conflict holds the transaction for admin review; repeat buy is blocked.
 - 4 JUnit tests cover the pure persisted-balance recovery decision. Full CI run `50785822288` passed 29 tests (14 pricing/merge, 4 recovery, 5 BÜR geometry, 6 progression), 0 failures/errors; Paper API 1.20.1 compilation and reproducible resource-pack `cmp` succeeded.
-- Latest JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Current JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
 - Runtime file-I/O fault injection, power-loss simulation and Paper server crash/restart tests remain outstanding. CI unit tests cannot prove filesystem crash durability.
 
 
 ## Package rebuild after documentation synchronization — 21.12.2026
-- Latest CI `50786409716`, head `6dd5f36b068fa77883691697f10e52dddc925fdd`: 29 unit tests pass; plugin compiles; resource pack is reproducible; package manifest and ZIP CRC validated.
+- Documentation/package verification CI `50786409716` assembled the plugin-only ZIP; subsequent package rebuilds are self-identifying through BUILD_VERIFICATION_R8.txt.
 - Artifact IDs: plugin `17430858112`, resource pack `17431552547`, plugin-only package `17430883162`.
 - JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
 - Runtime Paper tests, true process-interruption durability tests and full anti-dupe QA have not been performed. No live server was modified.
