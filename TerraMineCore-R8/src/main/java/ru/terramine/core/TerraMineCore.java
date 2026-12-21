@@ -855,6 +855,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         world.setSpawnLocation(x,y,z);
         world.save();
         getConfig().set("spawn-protection.world",world.getName());
+        getConfig().set("spawn-protection.location", location.clone());
         getConfig().set("spawn-protection.spawn-initialized",true);
         saveConfig();
         player.sendMessage(msg("Точка спавна сохранена: §e"+world.getName()+" "+x+" "+y+" "+z+"§f. После рестарта координаты сохранятся."));
@@ -865,7 +866,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if(!(sender instanceof Player player)) { sender.sendMessage(msg("Команда доступна в игре.")); return; }
         if(args.length!=1) {
             player.sendMessage(msg("Использование: /setvoidheight <Y>"));
-            player.sendMessage(msg("Текущий порог: §e"+getConfig().getInt("void.return-below-y",35)+"§f. Возврат срабатывает ниже указанной высоты."));
+            player.sendMessage(msg("Текущий порог: §e"+getConfig().getInt("void.return-below-y",74)+"§f. Возврат срабатывает ниже указанной высоты."));
             return;
         }
         try {
@@ -1453,7 +1454,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         inv.setItem(37, menuItem(Material.FIREWORK_STAR, "§eРежим бога", List.of("§7Переключить /god")));
         inv.setItem(39, menuItem(Material.FEATHER, "§bПолёт", List.of("§7Переключить /fly")));
         inv.setItem(41, menuItem(Material.BEACON, "§aТочка спавна", List.of("§7Сохранить текущую позицию", "§eНажми: /setspawn")));
-        inv.setItem(42, menuItem(Material.CLOCK, "§dПорог VOID", List.of("§7Текущий порог: Y < "+getConfig().getInt("void.return-below-y",35), "§7Изменить: /setvoidheight <Y>")));
+        inv.setItem(42, menuItem(Material.CLOCK, "§dПорог VOID", List.of("§7Текущий порог: Y < "+getConfig().getInt("void.return-below-y",74), "§7Изменить: /setvoidheight <Y>")));
         inv.setItem(43, menuItem(Material.COMPASS, "§bСтатус карты", List.of("§7Выполнить /tmworld status")));
         inv.setItem(49, menuItem(Material.BARRIER, "§cЗакрыть", List.of("§7Закрыть админ-панель")));
         player.openInventory(inv);
@@ -1751,7 +1752,10 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if (event.getPlayer().isOp()) return;
         String spawnName = getConfig().getString("spawn-protection.world", "TerraMineSpawn");
         World spawnWorld = Bukkit.getWorld(spawnName);
-        if (spawnWorld != null) event.setRespawnLocation(spawnWorld.getSpawnLocation());
+        if (spawnWorld != null) {
+            Location saved = getConfig().getLocation("spawn-protection.location");
+            event.setRespawnLocation(saved != null && saved.getWorld() != null && saved.getWorld().equals(spawnWorld) ? saved : spawnWorld.getSpawnLocation());
+        }
     }
 
     private boolean isVine(Material material) {
