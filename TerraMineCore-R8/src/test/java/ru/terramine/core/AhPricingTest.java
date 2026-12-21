@@ -33,6 +33,23 @@ class AhPricingTest {
     }
 
     @Test
+    void mergesIdenticalItemsIntoAnExistingStack() {
+        assertEquals(1,AhPricing.maxMergeAmount(50_000L,63,1,64,1.0));
+        assertEquals(32,AhPricing.maxMergeAmount(50_000L,32,40,64,1.0));
+    }
+
+    @Test
+    void doesNotMergePastTheMinecraftStackLimit() {
+        assertEquals(0,AhPricing.maxMergeAmount(50_000L,64,1,64,1.0));
+    }
+
+    @Test
+    void doesNotMergeWhenTheCombinedAhPriceWouldOverflow() {
+        long base=(Long.MAX_VALUE/2L)-100L;
+        assertEquals(0,AhPricing.maxMergeAmount(base,1,1,64,1.0));
+    }
+
+    @Test
     void rejectsZeroOrNegativePriceAndAmount() {
         assertEquals(-1L, AhPricing.totalPrice(0L, 1));
         assertEquals(-1L, AhPricing.totalPrice(-1L, 1));
