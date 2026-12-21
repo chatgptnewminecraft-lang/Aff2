@@ -94,10 +94,10 @@ D.Mine source already has resource-pack upload/apply/status routes, HTTPS valida
 - Do not activate overflow buyback until positive sell prices are configured and runtime/crash tests are performed.
 
 ## Latest R8 package hashes
-- Latest successful build run 50774942274 (commit 37c0331cdfb3e898294b8d8b603cd757d904048e).
-- JAR SHA-256: ae538ebd9f011b87b3cd56a74facde539ddd3a96f299fbebcf16a5e710c7f810.
-- Pack SHA-1: 3025740c3949354be5996a238fa2e71af5c818de; SHA-256: ff59e87d8184717b87425cf4e8d376d1de461205cdc04f548240fd4b2b3ad90a.
-- Artifacts: plugin 17426229007, pack 17426617379. Pack CRC clean, 128 entries, pack_format 15.
+- Latest successful build run 50775294782 (commit 9a50de145eab04abdd4471f68a57705384e8f4bd).
+- JAR SHA-256: b7140b8255bdee5435731efa50a8af939570094041b023b87c32ad0941f9a8b7.
+- Pack SHA-1: 745e522948577c0c44fc4e3e97b6e9621d90c23f; SHA-256: d5b9c8c84a744e1b5d466a5e4d36f3a96e4a4531202c4492aa8f3a317c6bff06.
+- Artifacts: plugin 17426702749, pack 17426975826. Pack CRC clean, 128 entries, pack_format 15.
 
 - Efficiency menu description is mine-aware: on Earth it says it unlocks after Stone; on Stone it describes the current Stone pickaxe. Red warning added: `Эффективность сбрасывается после покупки нового инструмента!`. Build run 50775216842 passed.
 - Pending `/ah` journal reconciliation now leaves records pending if source world is not loaded or entity UUID is invalid, rather than prematurely exposing a potentially duplicated lot. Build job on run 50775294782 passed; verify final run conclusion before packaging.
