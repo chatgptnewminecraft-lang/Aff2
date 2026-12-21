@@ -20,6 +20,9 @@ BUR_DRILL_PNG = base64.b64decode(
 CROWN_PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAACRUlEQVR42u3dvy5EQRQH4PWn0kkkWoRCVCqJWryCCI1H0OgoeADeQEPhFUQt0RMFQSuR6FSETkjmyg4zu2Pu95U3a3P37s+ZM8fd1ekAAADtMlD7C5wYH3v/y88/PD5VfY0G/Q60mwAIAAJAaw238UXfX6wHj08uHKkACAACgAAgANSvccwZM0IteVxa8yg4xXukAlgCEAAEgHaqfhTcNPYNdsQTBwMqAAKAACAACAB2ASUKjUB7PbIt4RxUAAQAAUAA6EkTeHU8Ezw+t9bJ0hA1/b07dB6hc8jV7MWeQ65r0fx+3KgACAACgAAgACTaBcTsDmI64phOu2Qxu6RSroUKYAlAABAABIAWippRp+hQQ3PqnN3+yPRC148NfUNIznPLdS1Cz+uzgVgCEAAEgK96flfwfxvv1n4tVABLAAKAACAA2AWUJWaM+3J70fXxptumY7ryk8O7rh+7sjGlAiAACAACgCaw32oZRzc1szGfRVQBLAEIAAKAAGAX8DspRra9tLl9HTy+vzfb93OLGTGrAAgAAoAA0NcmsGShhm/1/Dn82MXRIhtDFQABQAAQAASA/u0CfrjRIMsXNecaG29dhset8xHPUfKdvioAAoAAIAAIAAKAACAACAACwHdJ/tlx03cIl2p56jV4/PSujvtjfDYQSwACgAAgAKTbBcR0+ztLQ65uQrtnb1l2BiqAJQABQADQBCZtAsmvqbELvU+aQCwBCAACgADwadgl+L9S7MpUAEsAAoAAAAAAAAAAAAAAFfgALgSZI/MGZUwAAAAASUVORK5CYII="
 )
+MAGNET_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAACN0lEQVR42u3dPy/1UADA4V4xkZhJJBYWE2aLQSLCJGGz+A4mo8mnwCBxE5tYRGwWCRZEJEIIZsNdGSyS28qt29M/+jxj0/Stk9977mm1VxQBAAD10kiz8/DQyGcZTvrl7alR9DmUYSyyGIce/wfqTQACQADUVm8WB9k9Om7bNjMxFrvv6dV9x8ddnZ8tfIDSLPBixqHsY2EG8BGAABAAAqCG3AquyM8cahzMAD4CEAACoJ56Qx34eW26432vz15jt8/dPlRqMBe3H1Ptf35607btfWfeDIAAEAACQAAIAAEgAASAABAAAkAACAABIAAEgAAQAAJAAAgAASAABIAAEAC/CfZuYNL7fv9Z3Lt+ZgAEgAAQAAKgdCr5NXF88zVx+AhAAAiAv8rkVnDf+HKQk2vdNGO3Dx4eFD5w7wtLuY3Db2NhBkAACAABIACKuQr4z6t9MwACQAAIAIvAkvhY32/bNrC10vG+aSQd1wyAABAAAkAAuAoo45UBZgAEgAAQAPEyeTUs76eCQz59W/Q5JP17WbwGZgZAAAgAASAAoihKeSs4aSU6HDU/81yp5/mQRmuhaQZAAAgAASAAanwVkLekK4m4b+dIkub9wjJ860eoe/5mAASAABAAPwVbcCQ9PHK3N9r1sSc3p7paaKVddHbqcuOi65+tf+bEIhABIAAEgAAIK9it4ORbmqO5/tWRPB8hNwMgAASAAKiKRhVPuqx/vi7v3+WbARAAAkAACAAAAAAAAIjzBXkFehBuW8/TAAAAAElFTkSuQmCC"
+)
 
 def chunk(kind: bytes, payload: bytes) -> bytes:
     body = kind + payload
@@ -172,6 +175,19 @@ CustomModelData:
         "assets/terramine/models/item/crown.json": generated_model(
             "terramine:item/crown"),
         "assets/terramine/textures/item/crown.png": CROWN_PNG,
+        "assets/minecraft/models/item/chain.json": (
+            json.dumps({
+                "parent": "minecraft:item/generated",
+                "textures": {"layer0": "minecraft:item/chain"},
+                "overrides": [{
+                    "predicate": {"custom_model_data": 20261271},
+                    "model": "terramine:item/magnet",
+                }],
+            }, ensure_ascii=False, indent=2) + "\n"
+        ).encode("utf-8"),
+        "assets/terramine/models/item/magnet.json": generated_model(
+            "terramine:item/magnet"),
+        "assets/terramine/textures/item/magnet.png": MAGNET_PNG,
     }
     with zipfile.ZipFile(SOURCE, "r") as original:
         bad = original.testzip()
@@ -218,6 +234,7 @@ CustomModelData:
             "assets/terramine/textures/item/mine_unknown.png",
             "assets/terramine/textures/item/bur_drill.png",
             "assets/terramine/textures/item/crown.png",
+            "assets/terramine/textures/item/magnet.png",
         ):
             if not check.read(texture).startswith(b"\x89PNG\r\n"):
                 raise SystemExit(f"Texture is not a PNG: {texture}")
