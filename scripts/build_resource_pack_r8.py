@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a verified TerraMine V2 R8 resource pack from the checked-in base ZIP."""
+"""Build a verified TerraMine V2 R9 resource pack from the checked-in base ZIP."""
 from __future__ import annotations
 import json
 import struct
@@ -120,8 +120,8 @@ CustomModelData:
         "assets/minecraft/models/item/netherite_pickaxe.json": vanilla_handheld_model("netherite_pickaxe"),
         "assets/minecraft/models/item/netherite_hoe.json": vanilla_handheld_model("netherite_hoe"),
         "assets/minecraft/models/item/diamond_hoe.json": vanilla_handheld_model("diamond_hoe"),
-        "assets/minecraft/models/item/shears.json": vanilla_handheld_model("minecraft:item/shears"),
-        "assets/minecraft/models/item/fishing_rod.json": vanilla_handheld_model("minecraft:item/fishing_rod"),
+        "assets/minecraft/models/item/shears.json": vanilla_handheld_model("shears"),
+        "assets/minecraft/models/item/fishing_rod.json": vanilla_handheld_model("fishing_rod"),
         "assets/minecraft/models/item/bedrock.json": (
             json.dumps({
                 "parent": "minecraft:item/generated",
@@ -145,6 +145,14 @@ CustomModelData:
             for info in original.infolist() if not info.is_dir()
         }
     members.update(additions)
+    # Do not let a previously bundled custom item texture survive under the
+    # vanilla Minecraft namespace. The game now supplies the original pixels.
+    for item in (
+        "wooden_shovel", "iron_shovel", "wooden_axe", "iron_axe",
+        "iron_pickaxe", "netherite_pickaxe", "netherite_hoe",
+        "diamond_hoe", "shears", "fishing_rod",
+    ):
+        members.pop(f"assets/minecraft/textures/item/{item}.png", None)
     # Fixed ZIP metadata makes the archive byte-for-byte reproducible. Without
     # this, writestr() stamps the current time into every member and changes SHA-1
     # on every CI build even when the resource-pack contents are identical.
