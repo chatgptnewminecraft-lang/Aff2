@@ -2,6 +2,7 @@
 """Build a verified TerraMine V2 R9 resource pack from the checked-in base ZIP."""
 from __future__ import annotations
 import json
+import base64
 import struct
 import zlib
 import zipfile
@@ -10,6 +11,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "TerraMine-ResourcePack.zip"
 OUTPUT = ROOT / "dist" / "TerraMine-ResourcePack-R9.zip"
+
+
+# User-provided drill reference, cleaned to transparency, plus a matching TerraMine crown icon.
+BUR_DRILL_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAADIUlEQVR42u3dP0iUcRjA8Xv9kzTlEg3NQZ4QOJk4FWIpoQhZ0NJQgUtbFLQ0NERjODQETVJYhNuRBIEUKrhKrrUUVghqZurdvY1Nz5u851V2n8/69Jpe337w8OuuQgEAAABoFImXYH8YGxtLo1lra2v43Pj4eOafcZOXtrEJQAAIAAEgABpQi5fgzxocHAzXuba2A+FzC3evhLMTNx86ARAAAkAACAABsEtuA+vg9KnT4arX3BL/nVt5ci+cHbl8J5yVSqXECYAAEAACQAAIgN1xG5jhZHd3uM41NTeHz60+u5/r9zt08VY4225qdgIgAASAABAAAsAaWLuurq5w1RsaHg6f29zcDGevzl0PZx8e3Q5nB3d2wtnbN68TJwACQAAIAAEgAGr33/yj0GJnMb65S+If8/zohXD2bX09nJXL5XCWpuG3UpidnQ1nCwsLiRMAASAABIAAEAD19VduAzs6OtK9/prXrl4LZ1k3dxMTE+Gsr68vXgN34jWwmlZyrY9OAASAABAAAkAA7OM1cGBgIFz1ukulXF9zsljM9dzmjx/hrL+/P5xNT0+Hs97e3nA2Pz8fzhYXFxMnAAJAAAgAASAA/p6aVpJ63OplWR19Gc4OPT8bzkZGRsLZxsZGONva2gpnMzMz4WxpaSlxAiAABIAAEAAC4N/029vAP32rtzL0Ipyl39fC2dfBJ+FsaupSODt75ky8IzclTgAEgAAQAAJAAPxnfrvn1OPGb7nvcbzqVeNPy0wrlYzZdsYsfj/e0bkbuX6G/XTj5wRAAAgAASAABMAvNb038GPvg3zr3NrncFYtx88VquVca2C1ku9jWdrb250ACAABIAAEgACwBv6yvbacsZZl3eplrHOZq17G16zGN4XH3j8KZ1m3ej09PakTAAEgAASAABAADbYGtrTEv2Rn/UvGylbJt+pl/GcLhbQajo5/eppr1XMCIAAEgAAQAAKgsdS0HhU7O8PbsneHR/f8m+1YntzzVS/rxm9ubi5xAiAABIAAEAACwBq4u5WtDh8tU4/36jXCqucEQAAIAAEgAAQAAAAA0Ih+AiKS0GQ62koIAAAAAElFTkSuQmCC"
+)
+CROWN_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAACRUlEQVR42u3dvy5EQRQH4PWn0kkkWoRCVCqJWryCCI1H0OgoeADeQEPhFUQt0RMFQSuR6FSETkjmyg4zu2Pu95U3a3P37s+ZM8fd1ekAAADtMlD7C5wYH3v/y88/PD5VfY0G/Q60mwAIAAJAaw238UXfX6wHj08uHKkACAACgAAgANSvccwZM0IteVxa8yg4xXukAlgCEAAEgHaqfhTcNPYNdsQTBwMqAAKAACAACAB2ASUKjUB7PbIt4RxUAAQAAUAA6EkTeHU8Ezw+t9bJ0hA1/b07dB6hc8jV7MWeQ65r0fx+3KgACAACgAAgACTaBcTsDmI64phOu2Qxu6RSroUKYAlAABAABIAWippRp+hQQ3PqnN3+yPRC148NfUNIznPLdS1Cz+uzgVgCEAAEgK96flfwfxvv1n4tVABLAAKAACAA2AWUJWaM+3J70fXxptumY7ryk8O7rh+7sjGlAiAACAACgCaw32oZRzc1szGfRVQBLAEIAAKAAGAX8DspRra9tLl9HTy+vzfb93OLGTGrAAgAAoAA0NcmsGShhm/1/Dn82MXRIhtDFQABQAAQAASA/u0CfrjRIMsXNecaG29dhset8xHPUfKdvioAAoAAIAAIAAKAACAACAACwHdJ/tlx03cIl2p56jV4/PSujvtjfDYQSwACgAAgAKTbBcR0+ztLQ65uQrtnb1l2BiqAJQABQADQBCZtAsmvqbELvU+aQCwBCAACgADwadgl+L9S7MpUAEsAAoAAAAAAAAAAAAAAFfgALgSZI/MGZUwAAAAASUVORK5CYII="
+)
 
 def chunk(kind: bytes, payload: bytes) -> bytes:
     body = kind + payload
@@ -98,7 +108,8 @@ R9: инструменты игрока возвращены к обычным �
 CustomModelData:
 - gold_nugget 20261208 — монета TM; chest 20261213 — склад.
 - Инструменты игроков (лопаты, кирки, топоры, ножницы, мотыги и удочки) и кнопка «Инструменты» в /menu используют стандартные модели Minecraft; CustomModelData и пользовательские текстуры инструментов удалены.
-- hopper — Магнит; piston — БУР; rabbit_foot — Удача шахтёра; feather — Скорость; enchanted_book — Эффективность. Эти иконки используют обычный вид Minecraft.
+- hopper — Магнит; piston 20261270 — БУР с пиксельной текстурой по референсу владельца; rabbit_foot — Удача шахтёра; feather — Скорость; enchanted_book — Эффективность.
+- golden_helmet 20261269 — корона таблицы лидеров; crown и bur_drill — прозрачные PNG-текстуры TerraMine.
 - compass 20261235 — Искатель; blaze_powder 20261232 — Абсолютная мощь.
 - experience_bottle 20261233 — Поток опыта.
 - paper 20261240 — пропуск Земли; amethyst_shard 20261241 — пропуск Камня; prismarine_shard 20261242 — пропуск Глубин.
@@ -135,6 +146,32 @@ CustomModelData:
         "assets/terramine/models/item/mine_unknown.json": generated_model(
             "terramine:item/mine_unknown"),
         "assets/terramine/textures/item/mine_unknown.png": make_unknown_icon(),
+        "assets/minecraft/models/item/piston.json": (
+            json.dumps({
+                "parent": "minecraft:item/generated",
+                "textures": {"layer0": "minecraft:item/piston"},
+                "overrides": [{
+                    "predicate": {"custom_model_data": 20261270},
+                    "model": "terramine:item/bur_drill",
+                }],
+            }, ensure_ascii=False, indent=2) + "\n"
+        ).encode("utf-8"),
+        "assets/terramine/models/item/bur_drill.json": generated_model(
+            "terramine:item/bur_drill"),
+        "assets/terramine/textures/item/bur_drill.png": BUR_DRILL_PNG,
+        "assets/minecraft/models/item/golden_helmet.json": (
+            json.dumps({
+                "parent": "minecraft:item/generated",
+                "textures": {"layer0": "minecraft:item/golden_helmet"},
+                "overrides": [{
+                    "predicate": {"custom_model_data": 20261269},
+                    "model": "terramine:item/crown",
+                }],
+            }, ensure_ascii=False, indent=2) + "\n"
+        ).encode("utf-8"),
+        "assets/terramine/models/item/crown.json": generated_model(
+            "terramine:item/crown"),
+        "assets/terramine/textures/item/crown.png": CROWN_PNG,
     }
     with zipfile.ZipFile(SOURCE, "r") as original:
         bad = original.testzip()
@@ -177,8 +214,13 @@ CustomModelData:
                 or name.startswith("assets/terramine/models/item/")
             ):
                 json.loads(check.read(name).decode("utf-8"))
-        if not check.read("assets/terramine/textures/item/mine_unknown.png").startswith(b"\x89PNG\r\n"):
-            raise SystemExit("Unknown-mine icon is not a PNG.")
+        for texture in (
+            "assets/terramine/textures/item/mine_unknown.png",
+            "assets/terramine/textures/item/bur_drill.png",
+            "assets/terramine/textures/item/crown.png",
+        ):
+            if not check.read(texture).startswith(b"\x89PNG\r\n"):
+                raise SystemExit(f"Texture is not a PNG: {texture}")
     print(f"Built {OUTPUT} ({OUTPUT.stat().st_size:,} bytes).")
     print(f"Verified {len(members)} ZIP entries, pack_format 15, CRC and model JSON.")
 
