@@ -177,7 +177,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 34. [~] В D.Mine есть локальная кнопка включения/выключения website route. Она не отключает уже опубликованный Netlify-сайт и не включает платёжный сайт публично; публичный туннель/платёжная интеграция не подключены.
 
 Обозначения: [x] сделано в исходниках/документации; [~] частично/ожидает runtime или данных владельца; [ ] не сделано.
-- Последняя исходная CI-сборка: run `50785822288` (29 tests, 0 failures/errors; включает PREPARED AH recovery). После неё JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. Плагин-only ZIP включает актуальные JAR/resource pack/docs; его точный run ID, commit и SHA256SUMS перечислены в `BUILD_VERIFICATION_R8.txt` и `SHA256SUMS.txt` внутри архива.
+- Последняя исходная CI-сборка: 29 tests (14 AhPricing + 4 AhPurchaseRecovery + 5 BurGeometry + 6 ProgressionMath), 0 failures/errors; resource-pack `cmp` и компиляция Paper API 1.20.1 успешны. Точные run ID, commit, JAR SHA-256 конкретной версии и результаты package validation находятся в BUILD_VERIFICATION_R8.txt/SHA256SUMS.txt внутри ZIP.
 
 
 
@@ -259,7 +259,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] Pending-журнал entity сохраняется до удаления source entity; если финальная atomic write прервана, запись остаётся pending и будет повторно обработана на старте.
 - [x] По решению владельца выключен новый спавн CreatureSpawnEvent для всех Creature/мобов во всех мирах (`mobs.enabled: false`). Уже существующие сущности автоматически не удаляются.
 - [x] Историческая сборка `50784685807` проходила 25 тестов; последующие исправления PREPARED recovery добавили 4 теста. Последняя исходная сборка `50785822288` проходит 29 тестов.
-- [x] Финальный JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; ресурс-пак SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- [x] Контрольная сумма конкретного JAR берётся из BUILD_VERIFICATION_R8.txt и SHA256SUMS.txt внутри установочного пакета, а не из статической строки чек-листа.
 - [ ] Runtime Paper проверки, crash/restart тесты и визуальное подтверждение клиента ещё не выполнены. Не ставить на live без полной резервной копии и отдельного теста.
 
 
@@ -268,7 +268,7 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] `reconcileAhPurchases` использует этот helper. Если баланс равен before, PREPARED-журнал очищается без списания; если равен after — списание считается сохранённым и лот переводится в PAID/доставку; любая другая сумма блокирует повторную покупку и требует проверки.
 - [x] Добавлено 4 JUnit-теста PREPARED recovery; итоговый прогон 50785822288: 29 tests, 0 failures/errors.
 - [x] GitHub Actions собрал отдельный plugin-only `TerraMine-R8-Install-Package.zip` с JAR, ресурс-паком, инструкцией, handoff, чек-листом, SHA256SUMS и BUILD_VERIFICATION_R8.txt. Старые R7 world-replacement скрипты в пакет не включаются.
-- [x] JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; ресурс-пак SHA-1/256 прежние и подтверждены.
+- [x] JAR SHA-256 каждого конкретного CI-пакета автоматически записывается в BUILD_VERIFICATION_R8.txt и проверяется через SHA256SUMS.txt.
 - [ ] Paper runtime/restart tests остаются обязательными; GitHub unit tests не моделируют реальную файловую систему при обрыве питания и не заменяют тест в отдельной копии Paper.
 
 
@@ -286,5 +286,5 @@ SHA-256: 8ff7df64626d452501d1f7af850d983f38d96d95919a87f9cfc4686898745048
 - [x] Run `50786409716` собран после обновления install notes/checklist/handoff/README; 29 unit tests passed.
 - [x] В том же CI проверены SHA256SUMS манифест (`sha256sum -c`) и целостность итогового ZIP (`unzip -t`).
 - [x] Plugin-only пакет artifact `17430883162`, standalone JAR `17430858112`, pack `17431552547`.
-- [x] JAR SHA-256 `f47116f37c11b3f0f96eefbc4e2ee4833f05f85de9e2c6fbbd084b289c7ff111`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- [x] JAR SHA-256 каждого конкретного CI-пакета автоматически записывается в BUILD_VERIFICATION_R8.txt и проверяется через SHA256SUMS.txt.
 - [ ] Runtime Paper 1.20.1 QA, аварийное завершение процесса и restart/no-dupe тесты остаются обязательными.
