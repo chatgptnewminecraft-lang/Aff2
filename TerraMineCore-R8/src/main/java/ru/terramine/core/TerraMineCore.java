@@ -143,6 +143,9 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             pc.setTabCompleter(this);
         }
         worldBuilder = new TerraMineWorldBuilder(this);
+        PluginCommand worldCommand = Objects.requireNonNull(getCommand("tmworld"), "Missing command tmworld");
+        worldCommand.setExecutor(worldBuilder);
+        worldCommand.setTabCompleter(worldBuilder);
         gameService = new TerraMineGameService(this);
         Bukkit.getScheduler().runTask(this, () -> {
             String spawnWorldName=getConfig().getString("spawn-protection.world","world");
