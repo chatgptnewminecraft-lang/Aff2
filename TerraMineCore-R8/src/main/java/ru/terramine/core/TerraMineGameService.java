@@ -611,7 +611,9 @@ public final class TerraMineGameService implements Listener {
      */
     public boolean adminResetLocations(Player player) {
         if(player==null || !player.isOnline() || hasPendingTransaction(player.getUniqueId())) return false;
-        ItemStack[] after=player.getInventory().getContents();
+        // Storage is handled separately from armour and offhand so a reset
+        // never overwrites equipped armour or accidentally clears the starter tool.
+        ItemStack[] after=player.getInventory().getStorageContents();
         boolean earthPresent=false;
         for(int i=0;i<after.length;i++) {
             ItemStack item=after[i];
@@ -630,10 +632,15 @@ public final class TerraMineGameService implements Listener {
             else offhandAfter=null;
         }
         if(!earthPresent) {
-            int empty=-1;
-            for(int i=0;i<after.length;i++) if(after[i]==null || after[i].getType().isAir()) { empty=i; break; }
-            if(empty<0) return false;
-            after[empty]=createTool("earth");
+            ItemStack starter=createTool("earth");
+            if(offhandAfter==null || offhandAfter.getType().isAir()) {
+                offhandAfter=starter;
+            } else {
+                int empty=-1;
+                for(int i=0;i<after.length;i++) if(after[i]==null || after[i].getType().isAir()) { empty=i; break; }
+                if(empty<0) return false;
+                after[empty]=starter;
+            }
         }
         String id=uid(player);
         players.set(id+".tools",null);
@@ -651,7 +658,7 @@ public final class TerraMineGameService implements Listener {
             core.getLogger().severe("Admin mine reset failed for "+player.getUniqueId()+": "+ex.getMessage());
             return false;
         }
-        player.getInventory().setContents(after);
+        player.getInventory().setStorageContents(after);
         player.getInventory().setItemInOffHand(offhandAfter);
         refreshCustomUpgradeEnchantments(player);
         return true;
