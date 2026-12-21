@@ -867,18 +867,18 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if(!(sender instanceof Player player)) { sender.sendMessage(msg("Команда доступна в игре.")); return; }
         if(args.length!=1) {
             player.sendMessage(msg("Использование: /setvoidheight <Y>"));
-            player.sendMessage(msg("Текущий порог: §e"+getConfig().getInt("void.return-below-y",74)+"§f. Возврат срабатывает ниже указанной высоты."));
+            player.sendMessage(msg("Текущий порог: §e"+Math.max(74,getConfig().getInt("void.return-below-y",74))+"§f. Возврат срабатывает при Y < порога; минимум порога — 74."));
             return;
         }
         try {
             int y=Integer.parseInt(args[0]);
-            if(y<player.getWorld().getMinHeight() || y>=player.getWorld().getMaxHeight())
+            if(y<74 || y<player.getWorld().getMinHeight() || y>=player.getWorld().getMaxHeight())
                 throw new NumberFormatException();
             getConfig().set("void.return-below-y",y);
             saveConfig();
             player.sendMessage(msg("Порог VOID сохранён: §eY < "+y+"§f. Возврат будет происходить на спавн текущего мира."));
         } catch(NumberFormatException ex) {
-            player.sendMessage(msg("Высота должна быть целым Y в диапазоне "+player.getWorld().getMinHeight()+"…"+(player.getWorld().getMaxHeight()-1)+"."));
+            player.sendMessage(msg("Порог должен быть целым Y не ниже 74 и не выше "+(player.getWorld().getMaxHeight()-1)+"."));
         }
     }
 
