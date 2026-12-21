@@ -394,21 +394,27 @@ public final class TerraMineGameService implements Listener {
         int after=stackSlots(total);
         return (long)usedSlots(p)-before+after<=capacitySlots(p);
     }
-    private boolean addWarehouse(Player p,Material material,long amount) {
+    private synchronized boolean addWarehouse(Player p,Material material,long amount) {
         String path=uid(p)+".warehouse.items."+material.name();
         long next;
         try { next=Math.addExact(players.getLong(path,0),amount); } catch (ArithmeticException ex) { return false; }
         players.set(path,next);
         if (fishingMaterials.contains(material)) {
-            players.set(uid(p)+".stats.fish-items-collected",players.getLong(uid(p)+".stats.fish-items-collected",0)+amount);
+            players.set(uid(p)+".stats.fish-items-collected",
+                ProgressionMath.saturatedAdd(players.getLong(uid(p)+".stats.fish-items-collected",0),amount,Long.MAX_VALUE/2));
         }
         try {
             saveAtomic(players,playersFile);
             return true;
         } catch (IOException ex) {
             players=YamlConfiguration.loadConfiguration(playersFile);
-            core.getLogger().severe("Warehouse save failed for "+p.getUniqueId()+": "+ex.getMessage());
-            return false;
+            // An atomic rename can succeed immediately before an I/O layer reports
+            // an error. Re-read the durable file before telling the caller to restore
+            // the mined block or keep the source item entity.
+            boolean committed=players.getLong(path,0L)>=next;
+            core.getLogger().log(committed?java.util.logging.Level.WARNING:java.util.logging.Level.SEVERE,
+                "Warehouse save reported an error for "+p.getUniqueId()+"; durableCommit="+committed+": "+ex.getMessage());
+            return committed;
         }
     }
 
@@ -443,8 +449,10 @@ public final class TerraMineGameService implements Listener {
             return true;
         } catch(IOException ex) {
             players=YamlConfiguration.loadConfiguration(playersFile);
-            core.getLogger().severe("Could not deliver /ah purchase "+transactionId+" to warehouse for "+p.getUniqueId()+": "+ex.getMessage());
-            return false;
+            boolean committed=players.getBoolean(marker,false);
+            core.getLogger().log(committed?java.util.logging.Level.WARNING:java.util.logging.Level.SEVERE,
+                "Warehouse /ah delivery reported an error for "+transactionId+"; durableCommit="+committed+": "+ex.getMessage());
+            return committed;
         }
     }
     private Map<Material,Long> warehouseItems(Player p) {
