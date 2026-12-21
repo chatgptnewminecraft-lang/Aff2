@@ -99,3 +99,16 @@ RESOURCE PACK SHA-256:
 
 ПРАВИЛО КОНТРОЛЬНОЙ СУММЫ
 Не используй хэши JAR из старых сообщений/исторических записей. Сверяй только хэш JAR, указанный в BUILD_VERIFICATION_R8.txt и SHA256SUMS.txt внутри того же самого установочного ZIP.
+
+R9 UPDATE — Paper 1.20.1 / Java 21
+
+The R9 package contains TerraMineCore-0.5.6-R9.jar and TerraMine-ResourcePack-R9.zip.
+Install only the JAR into plugins/ and restart the server. Do not replace worlds, plugins/TerraMineCore data files, players.yml, balances.yml, lost.yml, transactions.yml, or other player data with files from the package. Existing R8 config.yml is not overwritten by saveDefaultConfig; the plugin reads the added settings with safe defaults:
+  void.return-below-y: 35
+  spawn-protection.spawn-initialized: false (set true automatically after migration)
+Use /setspawn while standing at the desired global spawn location. Use /setvoidheight <Y> to set the VOID auto-return threshold. /tmvoid on disables auto-return for the operator; /tmvoid off restores it.
+Admin economy/progression:
+  /tmbalance <set|add> <player> <TM> (aliases /tmcoin, /tmcoins)
+  /tmlevel <set|add> <player> <level>
+  /tmreset <player> <locations|coins|levels>
+R9 code changes are not a substitute for Paper runtime QA. Verify the console, world spawn, VOID, commands and menus on a test server before public installation.
