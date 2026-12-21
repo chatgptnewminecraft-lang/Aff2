@@ -39,3 +39,57 @@ jobs:
           name: TerraMineCore-0.5.5-R8
           path: TerraMineCore-R8/target/TerraMineCore-0.5.5-R8.jar
           if-no-files-found: error
+      - name: Assemble plugin-only test package with current docs and checksums
+        run: |
+          set -euo pipefail
+          ROOT="dist/TerraMine-R8-Install-Package"
+          mkdir -p "$ROOT/plugin" "$ROOT/resource-pack" "$ROOT/docs"
+          cp TerraMineCore-R8/target/TerraMineCore-0.5.5-R8.jar "$ROOT/plugin/"
+          cp dist/TerraMine-ResourcePack-R8.zip "$ROOT/resource-pack/"
+          cp INSTALL_NOTES_R8_RU.txt "$ROOT/docs/"
+          cp CHECKLIST_R8_RU.md "$ROOT/docs/"
+          cp AI_HANDOFF_R8_RU.md "$ROOT/docs/"
+          cp README_R8_BUILD.md "$ROOT/docs/"
+          cat > "$ROOT/SCREENSHOTS_PENDING.txt" <<'EOF'
+          Скриншоты из Paper 1.20.1 пока не приложены.
+          Причина: плагин ещё не установлен и не проверен в игровом сервере.
+          Не заменять этот файл выдуманными или mockup-изображениями.
+          После runtime QA добавить реальные скриншоты /menu, /ah, БУРа, склада,
+          спавна и настроек сервера.
+          EOF
+          cat > "$ROOT/BUILD_VERIFICATION_R8.txt" <<'EOF'
+          TerraMine V2 R8 — результат CI-сборки
+          Цель: Paper API 1.20.1 / Java 21
+          Этот файл формируется внутри GitHub Actions после успешной компиляции.
+          Runtime Paper QA не выполняется GitHub Actions.
+          EOF
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          files = glob.glob("TerraMineCore-R8/target/surefire-reports/TEST-*.xml")
+          totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+          for path in files:
+              root = ET.parse(path).getroot()
+              for key in totals:
+                  totals[key] += int(root.attrib.get(key, 0))
+          with open("dist/TerraMine-R8-Install-Package/BUILD_VERIFICATION_R8.txt", "a", encoding="utf-8") as out:
+              out.write("\nUnit tests (Surefire XML):\n")
+              out.write(f"Tests: {totals['tests']}\nFailures: {totals['failures']}\nErrors: {totals['errors']}\nSkipped: {totals['skipped']}\n")
+          PY
+          {
+            echo "Plugin JAR SHA-256:"
+            sha256sum "$ROOT/plugin/TerraMineCore-0.5.5-R8.jar"
+            echo
+            echo "Resource pack SHA-1:"
+            sha1sum "$ROOT/resource-pack/TerraMine-ResourcePack-R8.zip"
+            echo
+            echo "Resource pack SHA-256:"
+            sha256sum "$ROOT/resource-pack/TerraMine-ResourcePack-R8.zip"
+          } >> "$ROOT/BUILD_VERIFICATION_R8.txt"
+          (cd "$ROOT" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
+          (cd dist && zip -qr TerraMine-R8-Install-Package.zip TerraMine-R8-Install-Package)
+      - name: Upload complete plugin-only test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: TerraMine-R8-Install-Package
+          path: dist/TerraMine-R8-Install-Package.zip
+          if-no-files-found: error
