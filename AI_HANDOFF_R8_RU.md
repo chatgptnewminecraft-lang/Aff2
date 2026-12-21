@@ -119,7 +119,7 @@ Other limits:
 - Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
 - The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
 - No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
-- Latest source audit and /ah updates are on `terramine-v2-r8-development`; check GitHub Actions run 50777983225 for the build result after the last source change. Site checks run 50775527051 and 50775521211 success. CI is not Paper runtime QA.
+- Latest build: GitHub Actions run `50779055727` success, commit `9fc096b8a55672ed8979c3340547868862308774`, plugin artifact `17427719863`, resource pack artifact `17428571565`. Dedicated JUnit run `50778830065`: 7 tests, 0 failures/errors. CI is not Paper runtime QA.
 
 
 ## /ah follow-up — owner clarification and R8 implementation update (21.12.2026)
@@ -129,3 +129,14 @@ Other limits:
 - Purchase journal stages: PREPARED → PAID → DELIVERED. Debit uses atomic balance save. Warehouse writes the transaction marker and item quantity atomically in `players.yml`; inventory delivery uses an item PDC claim token and checks for an existing token before retrying.
 - Direct mine-break overflow now mirrors the required flow: Warehouse → inventory → personal `/ah` for Very Rare+ only. Common resources never enter `/ah`; if there is nowhere safe to store them, the broken block is restored.
 - Do not claim runtime safety based on source/build alone. Must test 1 / 64 / 65 quantity prices, two-slot threshold in both storage types, full storage, 0-price resource, long overflow, repeated clicks, restart during PREPARED and PAID states, and no duplicates on Paper 1.20.1. Test only with a backup; do not install to live server until explicitly approved.
+
+
+## Latest continuation and verification — 21.12.2026
+- Personal AH clarified by owner: no player-to-player public marketplace. Each UUID sees only their own lost/overflow lots.
+- `/ah` buyback uses per-item base price × 2 × stack quantity, exact arithmetic, minimum two free slots in Warehouse or inventory, full-stack fit, Warehouse-first delivery and inventory fallback. If neither destination is available, no debit occurs and the user is told to free two slots.
+- The direct mine-break path now routes accepted mined resources to Warehouse, then inventory, then owner-only AH for Very Rare+ only. Common resources never enter AH; if they cannot be stored, the block is restored.
+- Purchase state is journaled as PREPARED/PAID/DELIVERED; Warehouse delivery is idempotent by transaction marker; inventory delivery uses an item PDC claim key. Runtime crash/no-dupe testing remains required.
+- `AhPricing` is used directly by the live Core code. Seven JUnit tests cover quantity 1/64/65, invalid prices/amounts, per-unit overflow, total overflow and the maximum representable valid result. Run 50778830065 passed all 7.
+- Upgrade cards now show required player level for next upgrade. Warehouse sale preview totals are guarded by exact multiplication.
+- Latest plugin+pack build: run 50779055727, success, head `9fc096b8a55672ed8979c3340547868862308774`. Artifact IDs: JAR `17427719863`, resource pack `17428571565`.
+- Do not install on live server yet. Prices under `game.yml` default to 0; overflow lots will not be generated until the owner configures positive block prices. Do not invent prices. No runtime Paper server tests were run in this session.
