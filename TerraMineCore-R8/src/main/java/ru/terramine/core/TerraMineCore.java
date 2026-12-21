@@ -188,10 +188,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
 
     private void reconcilePendingAhItems() {
-        ConfigurationSection root=lost.getConfigurationSection("");
-        if(root==null) return;
         boolean changed=false;
-        for(String playerId:root.getKeys(false)) {
+        for(String playerId:lost.getKeys(false)) {
             ConfigurationSection items=lost.getConfigurationSection(playerId+".items");
             if(items==null) continue;
             for(String entry:items.getKeys(false)) {
