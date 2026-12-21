@@ -4,7 +4,7 @@ map-world: world
 resource-pack:
   enabled: false
   url: ""
-  sha1: "ec18f3d74f4a088af0bf200d143fef5be2af4c0"
+  sha1: "86dd6a41bf44c97c7fee613b1c9963d07b8bb38a"
   required: true
   prompt: "Для игры на TerraMine необходимо принять ресурспак."
   site-url: ""
