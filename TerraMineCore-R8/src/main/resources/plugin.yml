@@ -1,5 +1,5 @@
 name: TerraMineCore
-version: 0.5.5-R8
+version: 0.5.6-R9
 main: ru.terramine.core.TerraMineCore
 api-version: '1.20'
 author: TerraMine
@@ -63,6 +63,24 @@ commands:
   tmbalance:
     description: "Управление балансом TM"
     usage: "/tmbalance <set|add> <игрок> <TM>"
+    aliases: [tmcoin, tmcoins]
+    permission: terramine.admin
+  tmlevel:
+    description: "Выдать или установить уровень TerraMine"
+    usage: "/tmlevel <set|add> <игрок> <уровень>"
+    permission: terramine.admin
+  tmreset:
+    description: "Сброс локаций, монет или уровня игрока"
+    usage: "/tmreset <игрок> <locations|coins|levels>"
+    permission: terramine.admin
+  setspawn:
+    description: "Сохранить текущую точку спавна мира"
+    usage: "/setspawn"
+    permission: terramine.admin
+  setvoidheight:
+    description: "Настроить высоту автоматического возврата из пустоты"
+    usage: "/setvoidheight <Y>"
+    permission: terramine.admin
   tmimport:
     description: "Вставка схемы WorldEdit"
     usage: "/tmimport <файл.schem> <мир> <x> <y> <z>"
