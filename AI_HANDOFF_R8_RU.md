@@ -119,7 +119,7 @@ Other limits:
 - Admin interaction command is wired and block break/place honor adminInteractEnabled; runtime test remains required.
 - The checklist ZIP contains PDF/TXT, install notes, JAR and pack but no actual in-game photos; SCREENSHOTS_PENDING.txt is explicit.
 - No complete 30-pass audit, no Paper runtime anti-dupe/crash-recovery test, no live IP configuration, and no spawn attraction build.
-- Latest final build: GitHub Actions run `50783289306` success, commit `6bfdc0512896e019302ee84dabd72768595927ba`, plugin artifact `17428639140`, resource pack artifact `17428763936`. The same run passed 21 JUnit tests (10 AH pricing + 5 BÜR geometry + 6 progression; 0 failures/errors) and reproducibility `cmp`. JAR SHA-256 `0daea8c75fe93e1736062ef9750f4d7af91a7e769cb5463744abacdedca9a884`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. CI is not Paper runtime QA.
+- Latest code build: GitHub Actions run `50783640049` success, source commit `9b7f60155622c73dec9641264e619cfda3ebae64`, plugin artifact `17429258759`, resource pack artifact `17429054277`. The run passed 21 JUnit tests (10 AH pricing + 5 BÜR geometry + 6 progression; 0 failures/errors) and reproducibility `cmp`. JAR SHA-256 `c1c9d8cf417e74e47d25169214d785695e3cd58e854f259cf01185ba54d19a48`; pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`, SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`. Docs-only commits followed; no plugin source changed after this build. CI is not Paper runtime QA.
 
 
 ## /ah follow-up — owner clarification and R8 implementation update (21.12.2026)
@@ -174,3 +174,13 @@ Other limits:
 - Final CI run `50783289306`, commit `6bfdc0512896e019302ee84dabd72768595927ba`: 21 JUnit tests pass (10+5+6), resource-pack reproducibility check and Paper 1.20.1 plugin compilation both passed.
 - Current artifact IDs: JAR `17428639140`; resource pack `17428763936`. JAR SHA-256 `0daea8c75fe93e1736062ef9750f4d7af91a7e769cb5463744abacdedca9a884`; resource pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; pack SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
 - Runtime tests still required: confirm actual fishing/mining drops, Magnet IV with each storage state, stack pricing in GUI and purchase, no duplicate pickup after restart, and lag with many entities. No live server data touched.
+
+
+## AH delivery lock and fishing overflow follow-up — 21.12.2026
+- `Core.isPendingAhClaimItem(ItemStack)` parses the item's PDC transaction ID and checks journal status PREPARED/PAID. GameService blocks movement, drag, hopper transfer, drop and use while paid journal not DELIVERED. Once finalized, the item can be used/moved normally.
+- Fishing no longer deletes an allowed catch when Warehouse is full. It tries a complete random loot item in the player's storage inventory with snapshot rollback. If both destinations are full, cancels the fish event but preserves the original allowed catch entity on the ground; the player can pick it up after clearing space. The regular EntityPickup flow handles Warehouse/inventory delivery.
+- Magnet IV now uses Warehouse → inventory → private AH (Very Rare+ only, positive base price); the entity journal records/removes the source item before finalizing. Common resources stay in world/inventory and are not sold via AH.
+- XP, lifetime XP, earned-XP, and caught-fish counters use `ProgressionMath.saturatedAdd` to avoid signed-long wrap.
+- Final code build run `50783640049`, source commit `9b7f60155622c73dec9641264e619cfda3ebae64`, compiled successfully and passed 21 tests. Resource-pack reproducibility check passed. Artifacts: plugin `17429258759`, pack `17429054277`.
+- Final JAR SHA-256 `c1c9d8cf417e74e47d25169214d785695e3cd58e854f259cf01185ba54d19a48`. Pack SHA-1 `86dd6a41bf44c97c7fee613b1c9963d07b8bb38a`; SHA-256 `1fe553ad2c5434a87e14aac4a45108a68c3bd6047d14dbe8909cf2ac6f625cd7`.
+- Manual Paper 1.20.1 runtime tests remain mandatory: full AH purchase/restart, claim lock and no duplicates; full fishing storage and item pickup; Magnet IV; BUR face orientation and full-storage; portal zones. Never install to live before full backup and explicit approval.
