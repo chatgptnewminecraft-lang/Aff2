@@ -1,4 +1,4 @@
-# TerraMineCore 0.5.7-R10 — Paper 1.20.1 / Java 21
+# TerraMineCore 0.5.9-R12 — Paper 1.20.1 / Java 21
 language: ru
 map-world: world
 
@@ -14,7 +14,7 @@ resource-pack:
   site-url: ""
 void:
   # Auto-return when a player drops below this Y in the TerraMine void world.
-  return-below-y: 74
+  return-below-y: 74 # legacy setting; automatic void return is disabled
 
 spawn-protection:
   enabled: true
