@@ -26,6 +26,18 @@ spawn-protection:
   radius: 48
   admin-interact-enabled: true
 
+# Автоматическая посадка после входа в портал шахты "Рыбалка".
+# Координаты сверены с приложенным пользователем миром; команда OP /tmfishroad setspawn меняет их на безопасную текущую позицию.
+fishing:
+  entry:
+    auto-teleport: true
+    world: world
+    x: 289.5
+    y: 110.0
+    z: 6.5
+    yaw: 90.0
+    pitch: 0.0
+
 # Публичная ссылка на TerraMine Support. Пока пусто — внешние переходы отключены.
 donate:
   url: ""

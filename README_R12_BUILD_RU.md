@@ -44,3 +44,6 @@ D.Mine package contents:
 Latest verified CI run: #232 (commit `ec02bc900a46a3f68151de3a6e842d096ef95e0c`), 37 tests passed; the package copy contains both preview sites and passes all SHA256SUMS checks. Fishing cast/catch is restricted to the fishing mine area and hooking another player is cancelled. The build removes Flask-generated `instance/`, `runtime/`, `session.key` and Python bytecode before zipping.
 
 R12.3 fishing guard: cast/catch require both the player and fishing hook to remain inside the fishing region; `CAUGHT_ENTITY` hooking a player is cancelled. Pure policy unit tests cover zone, tool/mode and operator rules. Paper multiplayer runtime testing remains required.
+
+
+Fishing entry point (R12.4): entering the portal with ID `fishing` routes directly to the configured safe pad in the fishing mine, not to the generic portal target. The default `world` landing is `289.5 110 6.5` (facing west), verified against the supplied map snapshot: solid stone-brick floor with two air blocks above and adjacent to the pond. OP can stand at another safe spot inside the fishing mine and run `/tmfishroad setspawn` to update the target. Set `fishing.entry.auto-teleport: false` to use the normal portal destination.

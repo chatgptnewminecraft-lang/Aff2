@@ -12,4 +12,9 @@ final class FishingAccessPolicy {
     static boolean canHookPlayer(boolean caughtPlayer) {
         return !caughtPlayer;
     }
+
+    static boolean isSafeLanding(boolean insideFishingRegion, boolean feetPassable,
+                                 boolean headPassable, boolean solidFloor, boolean liquidAtBody) {
+        return insideFishingRegion && feetPassable && headPassable && solidFloor && !liquidAtBody;
+    }
 }

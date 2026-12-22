@@ -31,4 +31,13 @@ class FishingAccessPolicyTest {
         assertFalse(FishingAccessPolicy.canHookPlayer(true));
         assertTrue(FishingAccessPolicy.canHookPlayer(false));
     }
+    @Test
+    void fishingLandingMustBeInsideTheZoneDryAndHaveTwoFreeBlocks() {
+        assertTrue(FishingAccessPolicy.isSafeLanding(true,true,true,true,false));
+        assertFalse(FishingAccessPolicy.isSafeLanding(false,true,true,true,false));
+        assertFalse(FishingAccessPolicy.isSafeLanding(true,false,true,true,false));
+        assertFalse(FishingAccessPolicy.isSafeLanding(true,true,false,true,false));
+        assertFalse(FishingAccessPolicy.isSafeLanding(true,true,true,false,false));
+        assertFalse(FishingAccessPolicy.isSafeLanding(true,true,true,true,true));
+    }
 }

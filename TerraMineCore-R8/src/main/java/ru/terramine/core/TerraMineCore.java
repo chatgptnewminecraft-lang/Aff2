@@ -1392,8 +1392,29 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             if(destination==null) { p.sendMessage(msg("Мир портала временно недоступен.")); return; }
             Location dest=new Location(destination,getConfig().getDouble(base+".target-x"),
                 getConfig().getDouble(base+".target-y"),getConfig().getDouble(base+".target-z"));
+            if(id.equalsIgnoreCase("fishing") && getConfig().getBoolean("fishing.entry.auto-teleport",true)) {
+                String fishingWorldName=getConfig().getString("fishing.entry.world","world");
+                World fishingWorld=Bukkit.getWorld(fishingWorldName);
+                if(fishingWorld==null) {
+                    p.sendMessage(msg("Мир для входа в шахту «Рыбалка» не загружен: "+fishingWorldName));
+                    return;
+                }
+                Location fishingLanding=new Location(fishingWorld,
+                    getConfig().getDouble("fishing.entry.x",289.5),
+                    getConfig().getDouble("fishing.entry.y",110.0),
+                    getConfig().getDouble("fishing.entry.z",6.5),
+                    (float)getConfig().getDouble("fishing.entry.yaw",90.0),
+                    (float)getConfig().getDouble("fishing.entry.pitch",0.0));
+                if(gameService==null || !gameService.isSafeFishingLanding(fishingLanding)) {
+                    p.sendMessage(msg("Безопасная точка входа в рыбалку не настроена или занята. OP: встань на сухую площадку шахты «Рыбалка» и выполни /tmfishroad setspawn."));
+                    return;
+                }
+                dest=fishingLanding;
+            }
             portalCooldown.put(p.getUniqueId(),System.currentTimeMillis()+2500L);
-            p.teleport(dest); p.sendMessage(msg("Перемещение через портал: §e"+id)); return;
+            p.teleport(dest);
+            p.sendMessage(msg(id.equalsIgnoreCase("fishing")?"Перемещение прямо в рыболовную зону.":"Перемещение через портал: §e"+id));
+            return;
         }
     }
 

@@ -2650,6 +2650,27 @@ private String toolDisplayName(String mine) {
         if (command.equalsIgnoreCase("tmfishroad")) {
             if (!core.isAuthenticated(p)) { p.sendMessage("§cСначала войди в аккаунт."); return true; }
             String action=args.length==0?"give":args[0].toLowerCase(Locale.ROOT);
+            if(action.equals("setspawn")) {
+                if(!p.isOp()) {
+                    p.sendMessage("§cТочка входа на рыбалку настраивается только OP.");
+                    return true;
+                }
+                Location landing=p.getLocation();
+                if(!isSafeFishingLanding(landing)) {
+                    p.sendMessage("§cВстань на безопасную площадку внутри зоны «Рыбалка» (полный блок под ногами и два свободных блока сверху).");
+                    return true;
+                }
+                core.getConfig().set("fishing.entry.auto-teleport",true);
+                core.getConfig().set("fishing.entry.world",landing.getWorld().getName());
+                core.getConfig().set("fishing.entry.x",landing.getX());
+                core.getConfig().set("fishing.entry.y",landing.getY());
+                core.getConfig().set("fishing.entry.z",landing.getZ());
+                core.getConfig().set("fishing.entry.yaw",landing.getYaw());
+                core.getConfig().set("fishing.entry.pitch",landing.getPitch());
+                core.saveConfig();
+                p.sendMessage("§aБезопасная точка входа в шахту «Рыбалка» сохранена. Портал fishing будет вести сюда.");
+                return true;
+            }
             if (action.equals("give")) {
                 if (!p.isOp() && !mineUnlocked(p,"fishing")) {
                     p.sendMessage("§cУдочка выдаётся после покупки пропуска и инструмента шахты «Рыбалка».");
@@ -2700,7 +2721,7 @@ private String toolDisplayName(String mine) {
                 p.sendMessage(on?"§aРежим рыбалки включён. Лови только разрешённые предметы из списка TerraMine.":"§eРежим рыбалки выключен.");
                 return true;
             }
-            p.sendMessage("§eИспользование: /tmfishroad [give|on|off|status]");
+            p.sendMessage("§eИспользование: /tmfishroad [give|on|off|status|setspawn]");
             return true;
         }
         if (command.equalsIgnoreCase("bur")) {
@@ -2951,6 +2972,20 @@ private String toolDisplayName(String mine) {
         flushPlaytime(e.getPlayer());
         fishingMode.remove(e.getPlayer().getUniqueId());
         sessionStarted.remove(e.getPlayer().getUniqueId());
+    }
+
+    public boolean isFishingRegion(Location location) {
+        MineDef fishing=mines.get("fishing");
+        return fishing!=null && fishing.contains(location);
+    }
+
+    public boolean isSafeFishingLanding(Location location) {
+        if(location==null || location.getWorld()==null || !isFishingRegion(location)) return false;
+        Block feet=location.getBlock();
+        Block head=feet.getRelative(0,1,0);
+        Block floor=feet.getRelative(0,-1,0);
+        return FishingAccessPolicy.isSafeLanding(true,feet.isPassable(),head.isPassable(),
+            floor.getType().isSolid(),feet.isLiquid() || head.isLiquid() || floor.isLiquid());
     }
 
     public boolean isMineRegion(Location location) { return mineAt(location)!=null; }
