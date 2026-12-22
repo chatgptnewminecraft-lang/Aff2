@@ -1902,7 +1902,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         return Math.abs(loc.getBlockX() - spawn.getBlockX()) <= radius && Math.abs(loc.getBlockZ() - spawn.getBlockZ()) <= radius;
     }
     private boolean canAdminInteract(Player p) { return p.isOp() && adminInteractEnabled; }
-    @EventHandler public void onBreak(BlockBreakEvent e) {
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
+    public void onBreak(BlockBreakEvent e) {
         if (!logged(e.getPlayer())) { e.setCancelled(true); return; }
         Material brokenType = e.getBlock().getType();
         if (!e.getPlayer().isOp() && isCommandBlockMaterial(brokenType)) {
@@ -1910,7 +1911,10 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             e.getPlayer().sendMessage(msg("Командные блоки доступны только OP."));
             return;
         }
-        if (inProtectedSpawn(e.getBlock().getLocation()) && !canAdminInteract(e.getPlayer())) { e.setCancelled(true); return; }
+        if(inProtectedSpawn(e.getBlock().getLocation())) {
+            if(!canAdminInteract(e.getPlayer())) { e.setCancelled(true); return; }
+            e.setCancelled(false);
+        }
         String key = waterBlockKey(e.getBlock().getLocation());
         if (waterBlocks.contains("blocks." + key)) { waterBlocks.set("blocks." + key, null); save(waterBlocks, waterBlocksFile); }
     }
@@ -1930,7 +1934,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onPlace(BlockPlaceEvent e) {
         if (!logged(e.getPlayer())) { e.setCancelled(true); return; }
         if (!e.getPlayer().isOp() && isCommandBlockMaterial(e.getBlockPlaced().getType())) {
@@ -1938,7 +1942,10 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             e.getPlayer().sendMessage(msg("Устанавливать командные блоки могут только OP."));
             return;
         }
-        if (inProtectedSpawn(e.getBlock().getLocation()) && !canAdminInteract(e.getPlayer())) { e.setCancelled(true); return; }
+        if(inProtectedSpawn(e.getBlock().getLocation())) {
+            if(!canAdminInteract(e.getPlayer())) { e.setCancelled(true); return; }
+            e.setCancelled(false);
+        }
         if (!isWaterproofItem(e.getItemInHand())) return;
 
         Block placed = e.getBlockPlaced();
@@ -2115,6 +2122,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             return List.of("reset","restore").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if(name.equals("leaderboard") && args.length==2)
             return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+        if(name.equals("leaderboard") && args.length==3)
+            return List.of("blocks","coins","level","playtime","all").stream().filter(x -> x.startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
         if (name.equals("tmvoid") && args.length == 1) return List.of("on", "off").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (name.equals("tmdoor") && args.length == 1) return List.of("wand", "allow", "remove", "list").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (name.equals("tmwater") && args.length == 1) return List.of("give");
