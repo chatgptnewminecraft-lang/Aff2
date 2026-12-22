@@ -1628,7 +1628,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         )));
         inv.setItem(48,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         if(page<pages-1) inv.setItem(51,menuItem(Material.ARROW,"§eВперёд",List.of("§7Следующая страница")));
-        inv.setItem(53,menuItem(Material.BOOK,"§bПравила личного выкупа",List.of(
+        inv.setItem(53,menuItem(Material.ENDER_CHEST,"§bДоставка лота",List.of(
             "§7Цена каждого лота указана на его иконке.",
             "§7Выкуп возвращает предмет на склад,",
             "§7а при нехватке места — в инвентарь."
