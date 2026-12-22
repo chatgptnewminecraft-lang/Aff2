@@ -130,7 +130,7 @@ jobs:
           )
           # Flask runtime checks create temporary instance data and Python bytecode.
           # Never ship a test database, generated session key, or __pycache__ in the install ZIP.
-          rm -rf "$ROOT/dmine/instance" "$ROOT/dmine/__pycache__"
+          rm -rf "$ROOT/dmine/instance" "$ROOT/dmine/runtime" "$ROOT/dmine/__pycache__"
           find "$ROOT/dmine" -type d -name "__pycache__" -prune -exec rm -rf {} +
           find "$ROOT/dmine" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
           if find "$ROOT/dmine" -type f \( -name '*.sqlite' -o -name '*.sqlite3' -o -name 'session.key' -o -name '*.pyc' -o -name '*.pyo' \) | grep -q .; then

@@ -226,9 +226,20 @@ CI НЕ подтверждает Paper startup, Bukkit event ordering, визу�
 
 
 ## 10. УПАКОВКА D.MINE — ИСПРАВЛЕНИЕ R12
-[~] Установочный ZIP теперь должен включать `dmine/websites/terramine-network` и `dmine/websites/terramine-store` вместе с локальными ассетами и site.json.
-[~] Сборка дополнительно запускает `check_dmine_bundle.py`, `check_dmine_runtime.py` и `check_dmine_websites.py` уже из скопированной папки пакета — не только из исходного репозитория.
-[~] Инструкция запрещает перезаписывать имеющийся пользовательский `websites/`; допускается только резервная копия и безопасное добавление отсутствующих файлов/папок.
+[x] Установочный ZIP включает `dmine/websites/terramine-network` и `dmine/websites/terramine-store` вместе с локальными ассетами и site.json; проверено в workflow #225.
+[x] Сборка запускает `check_dmine_bundle.py`, `check_dmine_runtime.py` и `check_dmine_websites.py` из скопированной папки пакета — пройдено в workflow #225.
+[x] Инструкция запрещает перезаписывать имеющийся пользовательский `websites/`; только резервная копия и безопасное добавление отсутствующих файлов/папок.
 После успешного GitHub Actions run заменить [~] на [x] только для проверок, которые реально прошли.
 
 [~] После выполнения тестов предпросмотра удалять тестовую `dmine/instance/`, сессионный ключ и `__pycache__`; ZIP обязан завершать сборку без SQLite, session.key и Python bytecode.
+
+## 11. CI R12.1 — ПАКЕТ И ПРЕДПРОСМОТР D.MINE
+- Run #225: `51030082323`, commit `fe75e824b1742a590656c40edded36603b8653ec`, conclusion: success.
+- Unit tests: 33 passed, 0 failures, 0 errors, 0 skipped.
+- D.Mine website validator: `terramine-network` and `terramine-store` each pass from the packaged copy.
+- Package SHA256SUMS: all entries pass; ZIP CRC: pass.
+- Package is clean of SQLite, `session.key`, `pyc/pyo` and `__pycache__`.
+- Temporary empty `dmine/runtime/` directories are created by the Flask smoke test and are also removed before packing (verified in subsequent CI run).
+- Plugin JAR SHA-256: `3995f1551965bab69c0a050a8c860ad6c0120a093cea122df24476f4862c7db1`.
+- Resource pack SHA-1: `d0787497c7f823ace17eba2f0cadc00832ded01a`; SHA-256: `ab3bc7d6726f285141828a7db99c1cc5ccfe0d298c6c1ef28e58294ea909f52d`.
+- This confirms CI/static validation only; Paper runtime, game-client rendering, anti-dupe crash/restart, portals, and Windows-local D.Mine operation remain untested.

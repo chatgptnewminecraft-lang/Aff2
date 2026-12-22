@@ -41,3 +41,4 @@ D.Mine package contents:
 - The build validates the copied D.Mine bundle and both bundled site folders from inside the extracted package before checksums and ZIP creation.
 - During installation, preserve existing `websites/` content: back it up and merge only missing site folders/files; do not overwrite user changes.
 - The CI Flask smoke test may create a temporary `dmine/instance/` database/session key and Python bytecode; the packaging step removes these before checksums and fails if any SQLite/session-key/pyc artifacts remain.
+Latest verified CI run before this update: #225 (commit `fe75e824b1742a590656c40edded36603b8653ec`), 33 tests passed; the package copy contains both preview sites and passes all SHA256SUMS checks. The build also cleans Flask-generated `instance/`, `runtime/`, `session.key` and Python bytecode before zipping.
