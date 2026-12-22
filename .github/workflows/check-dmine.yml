@@ -7,6 +7,9 @@ on:
       - "app.html"
       - "app.js"
       - "app.css"
+      - "auth.html"
+      - "static/**"
+      - "scripts/check_dmine_bundle.py"
       - "index.html"
       - "styles.css"
       - "app.min.js"
@@ -35,6 +38,8 @@ jobs:
           node --check app.min.js
           node --check websites/terramine-network/app.min.js
           node --check websites/terramine-store/app.min.js
+      - name: Validate D.Mine template and asset bundle
+        run: python scripts/check_dmine_bundle.py
       - name: Validate website preview assets
         run: python scripts/check_dmine_websites.py
       - name: Verify D.Mine website preview payload
