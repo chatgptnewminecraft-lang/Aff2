@@ -579,8 +579,23 @@ public final class TerraMineGameService implements Listener {
             (line.contains("TerraMine tool id:") || line.contains("Нельзя выбросить или передать")));
     }
     private String toolMine(ItemStack item) {
-        if (!isSpecialTool(item)) return "";
-        return item.getItemMeta().getPersistentDataContainer().get(toolKey,PersistentDataType.STRING);
+        if(!isSpecialTool(item)) return "";
+        ItemMeta meta=item.getItemMeta();
+        String id=meta.getPersistentDataContainer().get(toolKey,PersistentDataType.STRING);
+        if(id!=null && !id.isBlank()) return id;
+        String display=meta.hasDisplayName()?meta.getDisplayName():"";
+        if(display.contains("Лопата новичка") || display.contains("Инструмент TerraMine: Земля")
+            || display.contains("TerraMine Tool: Earth")) return "earth";
+        List<String> lore=meta.getLore();
+        if(lore!=null) for(String line:lore) {
+            if(line==null) continue;
+            int marker=line.indexOf("TerraMine tool id:");
+            if(marker>=0) {
+                String candidate=line.substring(marker+"TerraMine tool id:".length()).trim().toLowerCase(Locale.ROOT);
+                if(Set.of("earth","stone","depths","logging","wool","hoe","fishing").contains(candidate)) return candidate;
+            }
+        }
+        return "";
     }
     private boolean hasTool(Player p,String mine) {
         for (ItemStack item:p.getInventory().getContents()) if (mine.equals(toolMine(item))) return true;
@@ -1381,7 +1396,7 @@ public final class TerraMineGameService implements Listener {
 
 private String toolDisplayName(String mine) {
         return switch(mine) {
-            case "earth" -> "Железная лопата";
+            case "earth" -> "Лопата новичка";
             case "stone" -> "Железная кирка";
             case "logging" -> "Деревянный топор";
             case "wool" -> "Ножницы";
