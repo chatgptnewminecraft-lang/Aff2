@@ -1428,30 +1428,70 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
 
     private void openAdminPanel(Player player) {
-        if (!player.isOp()) { player.sendMessage(msg("Админ-панель доступна только OP.")); return; }
-        Inventory inv = Bukkit.createInventory(new AdminPanelHolder(), 54, "§4TerraMine • Управление");
+        if(!player.isOp()) { player.sendMessage(msg("Админ-панель доступна только OP.")); return; }
+        Inventory inv=Bukkit.createInventory(new AdminPanelHolder(),54,"§6TerraMine • Админ-панель");
         fillAdminPanelFrame(inv);
-        inv.setItem(4, menuItem(Material.NETHER_STAR, "§c§lАДМИНИСТРАТОР", List.of("§7Доступ: §aOP подтверждён", "§8Инструменты управления сервером")));
-        inv.setItem(10, menuItem(Material.IRON_AXE, "§6Инструмент порталов", List.of("§7Выдать Portal Wand для шахты Земля", "§eКоманда /tmportal wand earth")));
-        inv.setItem(12, menuItem(Material.EMERALD, "§aСписок порталов", List.of("§7Показывает настроенные порталы", "§eКоманда /tmportal list")));
-        inv.setItem(14, menuItem(Material.COMPARATOR, "§cСтатус генератора карты", List.of("§7Показывает состояние TerraMine", "§eКоманда /tmworld status")));
-        inv.setItem(16, menuItem(Material.IRON_INGOT, "§6Инструмент дверей", List.of("§7Отдельный инструмент /tmdoor", "§7Двери, люки, калитки", "§eОткрыть настройки зон")));
-        inv.setItem(19, menuItem(Material.PAPER, "§bЗоны дверей", List.of("§7Список настроенных зон дверей", "§eКоманда /tmdoor list")));
-        inv.setItem(21, menuItem(Material.ECHO_SHARD, "§dРежим пустоты", List.of("§7Сейчас: " + (voidMode.contains(player.getUniqueId()) ? "§aВКЛ" : "§cВЫКЛ"), "§eПереключить /tmvoid")));
-        inv.setItem(23, menuItem(Material.RED_DYE, "§eВзаимодействие в спавне", List.of("§7Сейчас: " + (adminInteractEnabled ? "§aВКЛ" : "§cВЫКЛ"), "§eПереключить /tmadmininteract")));
-        inv.setItem(25, menuItem(Material.BLACK_DYE, "§cОткрытые жалобы", List.of("§7Список жалоб игроков", "§eКоманда /reports")));
-        inv.setItem(28, menuItem(Material.REDSTONE, "§cКомандный блок", List.of("§7Выдать себе 1 обычный", "§8Только если у тебя OP")));
-        inv.setItem(29, menuItem(Material.LAPIS_LAZULI, "§cЦепной командный блок", List.of("§7Выдать себе 1 цепной")));
-        inv.setItem(30, menuItem(Material.COMPARATOR, "§cПовторяющийся командный блок", List.of("§7Выдать себе 1 повторяющийся")));
-        inv.setItem(32, menuItem(Material.PRISMARINE_SHARD, "§bВодостойкая кнопка", List.of("§7Выдать себе 8 кнопок с NBT", "§7Waterlogged поддерживается ванильно")));
-        inv.setItem(33, menuItem(Material.LIME_DYE, "§aМох под водой (декор)", List.of("§7Сохраняет воду через BlockDisplay", "§7Декоративный: без коллизии")));
-        inv.setItem(34, menuItem(Material.LIGHT_BLUE_DYE, "§aМоховой ковёр под водой", List.of("§7Сохраняет воду через BlockDisplay", "§7Декоративный: без коллизии")));
-        inv.setItem(37, menuItem(Material.FIREWORK_STAR, "§eРежим бога", List.of("§7Переключить /god")));
-        inv.setItem(39, menuItem(Material.FEATHER, "§bПолёт", List.of("§7Переключить /fly")));
-        inv.setItem(41, menuItem(Material.BEACON, "§aТочка спавна", List.of("§7Сохранить текущую позицию", "§eНажми: /setspawn")));
-        inv.setItem(42, menuItem(Material.CLOCK, "§7Автовозврат VOID отключён", List.of()));
-        inv.setItem(43, menuItem(Material.COMPASS, "§bСтатус карты", List.of("§7Выполнить /tmworld status")));
-        inv.setItem(49, menuItem(Material.BARRIER, "§cЗакрыть", List.of("§7Закрыть админ-панель")));
+        inv.setItem(4,menuItem(Material.NETHER_STAR,"§6§lTERRAMINE • АДМИНИСТРИРОВАНИЕ",List.of(
+            "§7Только OP • изменения применяются сразу",
+            "§8Личные ресурсы/уровни изменяются через отдельный ввод."
+        )));
+        inv.setItem(10,menuItem(Material.IRON_AXE,"§6Портальная палочка",List.of(
+            "§7Выдать инструмент выделения зоны",
+            "§e/tmportal wand <шахта>"
+        )));
+        inv.setItem(12,menuItem(Material.ENDER_PEARL,"§aНастроенные порталы",List.of(
+            "§7Просмотреть список и назначения",
+            "§e/tmportal list"
+        )));
+        inv.setItem(14,menuItem(Material.COMPASS,"§bСостояние карты",List.of(
+            "§7Проверить карту и миры",
+            "§e/tmworld status"
+        )));
+        inv.setItem(16,menuItem(Material.IRON_INGOT,"§6Дверные зоны",List.of(
+            "§7Палочка дверей и список зон",
+            "§e/tmdoor wand /tmdoor list"
+        )));
+        inv.setItem(19,menuItem(Material.LIME_DYE,"§aВыдать себе уровни",List.of(
+            "§7Введи количество уровней в чат",
+            "§eУвеличит текущий уровень"
+        )));
+        inv.setItem(21,menuItem(Material.GOLD_NUGGET,"§6Выдать себе TM",List.of(
+            "§7Введи сумму TM в чат",
+            "§eМонеты будут добавлены к балансу"
+        )));
+        inv.setItem(23,menuItem(Material.BARRIER,"§cОбнулить свои локации",List.of(
+            "§7Оставить Землю и стартовую лопату",
+            "§8Баланс и уровень не изменятся"
+        )));
+        inv.setItem(25,menuItem(Material.REDSTONE,"§cОбнулить свои TM",List.of(
+            "§7Установить баланс в 0",
+            "§8Уровень и проходки не изменятся"
+        )));
+        inv.setItem(28,menuItem(Material.EXPERIENCE_BOTTLE,"§cОбнулить свой уровень",List.of(
+            "§7Установить уровень 1 и 0 EXP",
+            "§8Монеты и проходки не изменятся"
+        )));
+        inv.setItem(30,menuItem(Material.BEACON,"§bУстановить спавн",List.of(
+            "§7Сохраняет точную безопасную точку под ногами",
+            "§e/setspawn"
+        )));
+        inv.setItem(32,menuItem(Material.RED_DYE,"§eВзаимодействие в спавне",List.of(
+            "§7Сейчас: "+(adminInteractEnabled?"§aВКЛ":"§cВЫКЛ"),
+            "§eНажми для переключения"
+        )));
+        inv.setItem(34,menuItem(Material.GOLDEN_HELMET,"§6Таблица лидеров",List.of(
+            "§7Открыть таблицу",
+            "§e/leaderboard reset <ник> <тип>"
+        )));
+        inv.setItem(37,menuItem(Material.FIREWORK_STAR,"§eРежим бога",List.of("§7Переключить /god")));
+        inv.setItem(39,menuItem(Material.FEATHER,"§bПолёт",List.of("§7Переключить /fly")));
+        inv.setItem(41,menuItem(Material.WATER_BUCKET,"§bВодостойкий декор",List.of(
+            "§7Отдельная выдача декора через /tmwater"
+        )));
+        inv.setItem(43,menuItem(Material.PAPER,"§7Автовозврат VOID выключен",List.of(
+            "§7При падении нет принудительной телепортации"
+        )));
+        inv.setItem(49,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         player.openInventory(inv);
     }
 
@@ -1476,31 +1516,36 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
 
     @EventHandler public void onAdminPanelClick(InventoryClickEvent event) {
-        if (!(event.getView().getTopInventory().getHolder() instanceof AdminPanelHolder)) return;
+        if(!(event.getView().getTopInventory().getHolder() instanceof AdminPanelHolder)) return;
         event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof Player player)) return;
-        if (!player.isOp()) { player.closeInventory(); player.sendMessage(msg("OP-права не обнаружены. Панель закрыта.")); return; }
-        int slot = event.getRawSlot();
-        switch (slot) {
+        if(!(event.getWhoClicked() instanceof Player player)) return;
+        if(!player.isOp()) { player.closeInventory(); player.sendMessage(msg("OP-права не обнаружены. Панель закрыта.")); return; }
+        int slot=event.getRawSlot();
+        switch(slot) {
             case 10 -> { player.closeInventory(); player.performCommand("tmportal wand earth"); }
             case 12 -> { player.closeInventory(); player.performCommand("tmportal list"); }
             case 14 -> { player.closeInventory(); player.performCommand("tmworld status"); }
-            case 16 -> { player.closeInventory(); player.performCommand("tmdoor"); }
-            case 19 -> { player.closeInventory(); player.performCommand("tmdoor list"); }
-            case 21 -> { player.closeInventory(); player.performCommand("tmvoid " + (voidMode.contains(player.getUniqueId()) ? "off" : "on")); }
-            case 23 -> { player.closeInventory(); player.performCommand("tmadmininteract " + (adminInteractEnabled ? "off" : "on")); }
-            case 25 -> { player.closeInventory(); player.performCommand("reports"); }
-            case 28 -> { player.closeInventory(); player.performCommand("tmcmd give " + player.getName() + " normal 1"); }
-            case 29 -> { player.closeInventory(); player.performCommand("tmcmd give " + player.getName() + " chain 1"); }
-            case 30 -> { player.closeInventory(); player.performCommand("tmcmd give " + player.getName() + " repeating 1"); }
-            case 32 -> { player.closeInventory(); player.performCommand("tmwater give " + player.getName() + " STONE_BUTTON 8"); }
-            case 33 -> { player.closeInventory(); player.performCommand("tmwater give " + player.getName() + " MOSS_BLOCK 16"); }
-            case 34 -> { player.closeInventory(); player.performCommand("tmwater give " + player.getName() + " MOSS_CARPET 16"); }
+            case 16 -> { player.closeInventory(); player.performCommand("tmdoor wand"); }
+            case 19 -> {
+                pendingAdminInput.put(player.getUniqueId(),"give_level_self");
+                player.closeInventory();
+                player.sendMessage(msg("Введи в чат число уровней для добавления (1–10000). cancel — отмена."));
+            }
+            case 21 -> {
+                pendingAdminInput.put(player.getUniqueId(),"give_coins_self");
+                player.closeInventory();
+                player.sendMessage(msg("Введи сумму TM для добавления (1–9000000000000000). cancel — отмена."));
+            }
+            case 23 -> { player.closeInventory(); player.performCommand("tmreset "+player.getName()+" locations"); }
+            case 25 -> { player.closeInventory(); player.performCommand("tmreset "+player.getName()+" coins"); }
+            case 28 -> { player.closeInventory(); player.performCommand("tmreset "+player.getName()+" levels"); }
+            case 30 -> { player.closeInventory(); player.performCommand("setspawn"); }
+            case 32 -> { player.closeInventory(); player.performCommand("tmadmininteract "+(adminInteractEnabled?"off":"on")); }
+            case 34 -> { player.closeInventory(); if(gameService!=null) gameService.openMainMenu(player); player.performCommand("menu"); }
             case 37 -> { player.closeInventory(); player.performCommand("god"); }
             case 39 -> { player.closeInventory(); player.performCommand("fly"); }
-            case 41 -> { player.closeInventory(); player.performCommand("setspawn"); }
-            case 42 -> { player.closeInventory(); player.sendMessage(msg("Автовозврат из пустоты отключён.")); }
-            case 43 -> { player.closeInventory(); player.performCommand("tmworld status"); }
+            case 41 -> { player.closeInventory(); player.performCommand("tmwater give "+player.getName()+" STONE_BUTTON 8"); }
+            case 43 -> { player.closeInventory(); player.sendMessage(msg("Автовозврат из пустоты отключён.")); }
             case 49 -> player.closeInventory();
             default -> { }
         }
@@ -1816,10 +1861,26 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             Bukkit.getScheduler().runTask(this, () -> {
                 if (!player.isOnline()) return;
                 if (!player.isOp()) { player.sendMessage(msg("OP-права отсутствуют. Команда не выполнена.")); return; }
-                if (input.equalsIgnoreCase("cancel")) { player.sendMessage(msg("Действие отменено.")); return; }
-                if (!input.matches("[A-Za-z0-9_-]{1,32}")) { player.sendMessage(msg("Неверное имя зоны. Разрешены A-Z, 0-9, _ и -.")); return; }
-                String sub = pending.equals("zone_allow") ? "allow" : "remove";
-                player.performCommand("tmzone " + sub + " " + input);
+                if(input.equalsIgnoreCase("cancel")) { player.sendMessage(msg("Действие отменено.")); return; }
+                if(pending.equals("give_level_self")) {
+                    try {
+                        int amount=Integer.parseInt(input);
+                        if(amount<1 || amount>10000) throw new NumberFormatException();
+                        player.performCommand("tmlevel add "+player.getName()+" "+amount);
+                    } catch(NumberFormatException ex) { player.sendMessage(msg("Введи целое число от 1 до 10000. Повтори действие в /adminpanel.")); }
+                    return;
+                }
+                if(pending.equals("give_coins_self")) {
+                    try {
+                        long amount=Long.parseLong(input);
+                        if(amount<1 || amount>9_000_000_000_000_000L) throw new NumberFormatException();
+                        player.performCommand("tmbalance add "+player.getName()+" "+amount);
+                    } catch(NumberFormatException ex) { player.sendMessage(msg("Введи целое число от 1 до 9000000000000000. Повтори действие в /adminpanel.")); }
+                    return;
+                }
+                if(!input.matches("[A-Za-z0-9_-]{1,32}")) { player.sendMessage(msg("Неверное имя зоны. Разрешены A-Z, 0-9, _ и -.")); return; }
+                String sub=pending.equals("zone_allow")?"allow":"remove";
+                player.performCommand("tmzone "+sub+" "+input);
             });
             return;
         }
