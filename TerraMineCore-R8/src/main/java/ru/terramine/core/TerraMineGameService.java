@@ -571,15 +571,9 @@ public final class TerraMineGameService implements Listener {
                 return ResourceDeliveryPlan.Destination.WAREHOUSE;
             }
             case INVENTORY -> {
-                ItemStack[] before=player.getInventory().getStorageContents();
-                for(int i=0;i<before.length;i++) if(before[i]!=null) before[i]=before[i].clone();
-                Map<Integer,ItemStack> overflow=player.getInventory().addItem(stack.clone());
-                if(!overflow.isEmpty()) {
-                    player.getInventory().setStorageContents(before);
-                    return ResourceDeliveryPlan.Destination.REJECT;
-                }
-                player.saveData();
-                entity.remove();
+                // Leave the entity to Bukkit's native pickup pipeline. EntityPickupItemEvent
+                // will be allowed through because the full-stack simulation passed.
+                // This avoids a playerdata-save/entity-remove crash window in Magnet IV.
                 return ResourceDeliveryPlan.Destination.INVENTORY;
             }
             case PRIVATE_AH -> {
@@ -2837,8 +2831,13 @@ private String toolDisplayName(String mine) {
     private void collectMagnetItem(Player p,Item item) {
         if(item==null || item.isDead() || !item.isValid()) return;
         ResourceDeliveryPlan.Destination destination=deliverItemEntity(p,item,"magnet");
-        if(!resourceDelivered(destination) && item.isValid())
+        if(destination==ResourceDeliveryPlan.Destination.INVENTORY) {
+            Location target=p.getLocation().add(0,0.65,0);
+            org.bukkit.util.Vector velocity=target.toVector().subtract(item.getLocation().toVector());
+            if(velocity.lengthSquared()>0.01) item.setVelocity(velocity.normalize().multiply(0.35));
+        } else if(!resourceDelivered(destination) && item.isValid()) {
             p.sendMessage("§eМагнит не смог сохранить предмет. Предмет оставлен на земле.");
+        }
     }
 
     private void tickMagnet() {
