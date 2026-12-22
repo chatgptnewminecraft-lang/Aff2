@@ -1570,16 +1570,12 @@ private String toolDisplayName(String mine) {
                 else if (slot==29) sellAll(p);
             }
             case "UPGRADES" -> {
-                if (slot==45) openMainMenu(p);
-                else if (slot==53) p.closeInventory();
-                else {
-                    int[] slots={10,12,14,16,19,21,23,25};
-                    if (slot==37 && upgrade(p,"bur")>0) {
-                        openBurMenu(p);
-                    } else {
-                        for (int i=0;i<slots.length;i++) if (slot==slots[i]) { buyUpgrade(p,UPGRADE_KEYS[i]); break; }
-                    }
-                }
+                if(slot==45) openMainMenu(p);
+                else if(slot==53) p.closeInventory();
+                else if(slot==46 && holder.pageIndex>0) openUpgrades(p,holder.pageIndex-1);
+                else if(slot==52 && holder.pageIndex<1) openUpgrades(p,holder.pageIndex+1);
+                else if(slot==47 && upgrade(p,"bur")>0) openBurMenu(p);
+                else if(holder.stringSlots.containsKey(slot)) buyUpgrade(p,holder.stringSlots.get(slot));
             }
             case "BUR" -> {
                 if (slot==18) openUpgrades(p);
