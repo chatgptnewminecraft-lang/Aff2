@@ -38,6 +38,16 @@ jobs:
           name: TerraMine-ResourcePack-R11
           path: dist/TerraMine-ResourcePack-R11.zip
           if-no-files-found: error
+      - name: Sync packaged resource pack SHA-1
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib, re
+          pack=pathlib.Path("dist/TerraMine-ResourcePack-R11.zip")
+          config=pathlib.Path("TerraMineCore-R8/src/main/resources/config.yml")
+          data=config.read_text(encoding="utf-8")
+          data=data.replace("7ee1ecd1950179b4ebf6727b5b2887f21d38a095",hashlib.sha1(pack.read_bytes()).hexdigest())
+          config.write_text(data,encoding="utf-8")
+          PY
       - name: Compile Paper 1.20.1 plugin
         run: mvn -B -f TerraMineCore-R8/pom.xml clean package
       - uses: actions/upload-artifact@v4
