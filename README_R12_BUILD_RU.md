@@ -42,3 +42,5 @@ D.Mine package contents:
 - During installation, preserve existing `websites/` content: back it up and merge only missing site folders/files; do not overwrite user changes.
 - The CI Flask smoke test may create a temporary `dmine/instance/` database/session key and Python bytecode; the packaging step removes these before checksums and fails if any SQLite/session-key/pyc artifacts remain.
 Latest verified CI run: #226 (commit `eccae65d7ed9779544db5bed5b5c403b5be93ae1`), 33 tests passed; the package copy contains both preview sites and passes all SHA256SUMS checks. The build removes Flask-generated `instance/`, `runtime/`, `session.key` and Python bytecode before zipping.
+
+R12.3 fishing guard: cast/catch require both the player and fishing hook to remain inside the fishing region; `CAUGHT_ENTITY` hooking a player is cancelled. Pure policy unit tests cover zone, tool/mode and operator rules. Paper multiplayer runtime testing remains required.
