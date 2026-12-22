@@ -65,7 +65,7 @@ BACKUPS_ROOT = Path(os.environ.get("DMINE_BACKUPS_DIR", str(DEFAULT_BACKUPS_ROOT
 SERVERS_ROOT.mkdir(parents=True, exist_ok=True)
 BACKUPS_ROOT.mkdir(parents=True, exist_ok=True)
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder=str(APP_DIR), static_folder=str(APP_DIR / "static"), static_url_path="/static")
 app.config.update(
     SECRET_KEY=os.environ.get("DMINE_SECRET_KEY") or secrets.token_urlsafe(48),
     SESSION_COOKIE_HTTPONLY=True,
