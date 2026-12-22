@@ -1559,7 +1559,12 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         )));
         inv.setItem(37,menuItem(Material.NETHER_STAR,"§eРежим бога",List.of("§7Переключить /god")));
         inv.setItem(39,menuItem(Material.CLOCK,"§bПолёт",List.of("§7Переключить /fly")));
-        inv.setItem(41,menuItem(Material.PRISMARINE_SHARD,"§bВодостойкий декор",List.of(
+        inv.setItem(41,menuItem(Material.COMPARATOR,"§bШансы блоков шахт",List.of(
+            "§7Управление весами случайной регенерации",
+            "§7Вес 0 отключает конкретный блок",
+            "§eОткрыть настройки"
+        )));
+        inv.setItem(42,menuItem(Material.PRISMARINE_SHARD,"§bВодостойкий декор",List.of(
             "§7Отдельная выдача декора через /tmwater"
         )));
         inv.setItem(43,menuItem(Material.PAPER,"§7Автовозврат VOID выключен",List.of(
@@ -1618,7 +1623,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             case 34 -> { player.closeInventory(); if(gameService!=null) gameService.openLeaderboardMenu(player); }
             case 37 -> { player.closeInventory(); player.performCommand("god"); }
             case 39 -> { player.closeInventory(); player.performCommand("fly"); }
-            case 41 -> { player.closeInventory(); player.performCommand("tmwater give "+player.getName()+" STONE_BUTTON 8"); }
+            case 41 -> { player.closeInventory(); if(gameService!=null) gameService.openMineWeightsMenu(player); }
+            case 42 -> { player.closeInventory(); player.performCommand("tmwater give "+player.getName()+" STONE_BUTTON 8"); }
             case 43 -> { player.closeInventory(); player.sendMessage(msg("Автовозврат из пустоты отключён.")); }
             case 49 -> player.closeInventory();
             default -> { }

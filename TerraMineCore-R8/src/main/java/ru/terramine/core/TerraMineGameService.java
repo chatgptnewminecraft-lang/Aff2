@@ -1908,6 +1908,33 @@ private String toolDisplayName(String mine) {
                 else if(slot==53) p.closeInventory();
                 else if(slot==33 && holder.stringSlots.containsKey(slot)) buyTool(p,holder.stringSlots.get(slot));
             }
+            case "MINE_WEIGHTS" -> {
+                if(slot==45)p.performCommand("adminpanel");
+                else if(slot==53)p.closeInventory();
+                else if(slot==4) {
+                    cfg.set("mining.random-regeneration.enabled",!cfg.getBoolean("mining.random-regeneration.enabled",true));
+                    save(cfg,gameFile);
+                    openMineWeightsMenu(p);
+                } else if(holder.stringSlots.containsKey(slot)) {
+                    openMineBlockWeights(p,holder.stringSlots.get(slot));
+                }
+            }
+            case "MINE_WEIGHT_BLOCKS" -> {
+                String mineId=holder.stringSlots.get(4);
+                if(slot==45)openMineWeightsMenu(p);
+                else if(slot==53)p.closeInventory();
+                else if(slot==4) {
+                    cfg.set("mining.random-regeneration.enabled",!cfg.getBoolean("mining.random-regeneration.enabled",true));
+                    save(cfg,gameFile);
+                    openMineBlockWeights(p,mineId);
+                } else if(holder.materialSlots.containsKey(slot)) {
+                    Material material=holder.materialSlots.get(slot);
+                    String path="mining.block-weights."+mineId+"."+material.name();
+                    cfg.set(path,nextBlockWeight(cfg.getDouble(path,0.0)));
+                    save(cfg,gameFile);
+                    openMineBlockWeights(p,mineId);
+                }
+            }
             case "MINES" -> { if (slot==45) openMainMenu(p); else if (slot==53) p.closeInventory(); }
             case "HISTORY" -> {
                 if (slot==45) openMainMenu(p);
@@ -1929,6 +1956,68 @@ private String toolDisplayName(String mine) {
                 else if (slot==53) p.closeInventory();
             }
         }
+    }
+
+    public void openMineWeightsMenu(Player player) {
+        if(player==null||!player.isOp()) return;
+        MenuHolder holder=new MenuHolder("MINE_WEIGHTS");
+        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Шансы регенерации");
+        fillUpgradeFrame(inv);
+        boolean enabled=cfg.getBoolean("mining.random-regeneration.enabled",true);
+        inv.setItem(4,menuItem(enabled?Material.LIME_DYE:Material.GRAY_DYE,"§6§lСЛУЧАЙНАЯ РЕГЕНЕРАЦИЯ",
+            List.of("§7Сейчас: "+(enabled?"§aВКЛ":"§cВЫКЛ"),
+                "§7Интервал: §e"+cfg.getLong("mining.regeneration-seconds",300)+" сек.",
+                "§eНажми, чтобы переключить")));
+        int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34};
+        int index=0;
+        for(MineDef mine:mines.values()) {
+            if(mine.blocks.isEmpty()||index>=slots.length) continue;
+            int slot=slots[index++];
+            inv.setItem(slot,menuItem(Material.COBBLESTONE,"§b"+mine.name,
+                List.of("§7Блоков: §e"+mine.blocks.size(),"§7Настроить веса регенерации","§eНажми, чтобы открыть")));
+            holder.stringSlots.put(slot,mine.id);
+        }
+        inv.setItem(45,menuItem(Material.ARROW,"§eВ админ-панель",List.of()));
+        inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        player.openInventory(inv);
+    }
+
+    private void openMineBlockWeights(Player player,String mineId) {
+        MineDef mine=mines.get(mineId);
+        if(mine==null){openMineWeightsMenu(player);return;}
+        MenuHolder holder=new MenuHolder("MINE_WEIGHT_BLOCKS");
+        holder.stringSlots.put(4,mineId);
+        Inventory inv=Bukkit.createInventory(holder,54,"§6Шансы • "+mine.name);
+        fillUpgradeFrame(inv);
+        boolean enabled=cfg.getBoolean("mining.random-regeneration.enabled",true);
+        double total=blockWeightTotal(mine);
+        inv.setItem(4,menuItem(enabled?Material.LIME_DYE:Material.GRAY_DYE,"§6§lРЕГЕНЕРАЦИЯ: "+(enabled?"§aВКЛ":"§cВЫКЛ"),
+            List.of("§7Интервал: §e"+cfg.getLong("mining.regeneration-seconds",300)+" сек.",
+                "§7Сумма весов: §e"+String.format(Locale.US,"%.2f",total),
+                "§eНажми, чтобы переключить")));
+        int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
+        int index=0;
+        List<Material> materials=new ArrayList<>(mine.blocks.keySet());
+        materials.sort(Comparator.comparing((Material m)->mine.blocks.get(m)).thenComparing(Enum::name));
+        for(Material material:materials) {
+            if(index>=slots.length) break;
+            double weight=cfg.getDouble("mining.block-weights."+mine.id+"."+material.name(),0.0);
+            double percent=total>0.0&&weight>0.0?weight/total*100.0:0.0;
+            int slot=slots[index++];
+            inv.setItem(slot,menuItem(material,"§f"+pretty(material),List.of(
+                "§7Редкость: §f"+mine.blocks.get(material).name(),
+                "§7Вес: §e"+String.format(Locale.US,"%.2f",weight),
+                "§7Шанс: §e"+String.format(Locale.US,"%.2f%%",percent),
+                weight<=0.0?"§cОтключён":"§aУчаствует",
+                "§eНажми, чтобы изменить вес")));
+            holder.materialSlots.put(slot,material);
+        }
+        inv.setItem(45,menuItem(Material.ARROW,"§eНазад к шахтам",List.of()));
+        inv.setItem(49,menuItem(Material.PAPER,"§7Шкала веса",List.of(
+            "§f0 → 0.1 → 0.25 → 0.5 → 1 → 2 → 4 → 10 → 25 → 50 → 100",
+            "§7Вес 0 выключает блок; шанс считается от суммы весов.")));
+        inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        player.openInventory(inv);
     }
 
     private boolean hasUnlockedNinthMine(Player p) {
@@ -2799,6 +2888,20 @@ private String toolDisplayName(String mine) {
         }
         if (command.equalsIgnoreCase("tmgame")) {
             if (!p.isOp()) { p.sendMessage("§cКоманда доступна только OP."); return true; }
+            if(args.length==3 && args[0].equalsIgnoreCase("economy") && args[1].equalsIgnoreCase("draft")) {
+                boolean enabled=args[2].equalsIgnoreCase("on");
+                if(!enabled&&!args[2].equalsIgnoreCase("off")) {
+                    p.sendMessage("§eИспользование: /tmgame economy draft <on|off>");
+                    return true;
+                }
+                cfg.set("economy.draft.enabled",enabled);
+                save(cfg,gameFile);
+                p.sendMessage(enabled
+                    ?"§eЧерновая экономика включена для тестирования — цены не финальные."
+                    :"§aЧерновая экономика выключена.");
+                return true;
+            }
+
             if (args.length==1 && args[0].equalsIgnoreCase("reload")) {
                 cfg=YamlConfiguration.loadConfiguration(gameFile);
                 p.sendMessage("§agame.yml перезагружен.");
