@@ -2497,9 +2497,29 @@ private String toolDisplayName(String mine) {
                     p.sendMessage("§cУдочка выдаётся после покупки пропуска и инструмента шахты «Рыбалка».");
                     return true;
                 }
-                if (!hasTool(p,"fishing")) giveTool(p,"fishing");
-                if (!hasTool(p,"fishing")) {
-                    p.sendMessage("§cОсвободи слот: персональная удочка не помещается в инвентарь.");
+                if(!hasTool(p,"fishing") || !holdingTool(p,"fishing")) {
+                    ItemStack[] prepared=prepareStorageForToolSwitch(p,"fishing");
+                    if(prepared==null) {
+                        p.sendMessage("§cНе удалось подготовить инвентарь для персональной удочки. Освободи место.");
+                        return true;
+                    }
+                    players.set(uid(p)+".tools.fishing",true);
+                    players.set(uid(p)+".passes.fishing",true);
+                    players.set(uid(p)+".current-tool","fishing");
+                    players.set(uid(p)+".current-tool-efficiency",0);
+                    players.set(uid(p)+".upgrades.efficiency",0);
+                    try {
+                        saveAtomic(players,playersFile);
+                        applyToolSwitch(p,"fishing",prepared);
+                    } catch(IOException ex) {
+                        players=YamlConfiguration.loadConfiguration(playersFile);
+                        p.sendMessage("§cНе удалось сохранить выдачу удочки. Проверь консоль.");
+                        core.getLogger().severe("Fishing tool issue failed for "+p.getUniqueId()+": "+ex.getMessage());
+                        return true;
+                    }
+                }
+                if(!holdingTool(p,"fishing")) {
+                    p.sendMessage("§cПерсональная удочка не стала активным инструментом.");
                     return true;
                 }
                 fishingMode.put(p.getUniqueId(),true);
