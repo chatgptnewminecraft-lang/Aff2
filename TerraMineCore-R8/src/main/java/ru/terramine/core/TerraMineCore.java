@@ -1438,15 +1438,15 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             "§7Только OP • изменения применяются сразу",
             "§8Личные ресурсы/уровни изменяются через отдельный ввод."
         )));
-        inv.setItem(10,menuItem(Material.IRON_AXE,"§6Портальная палочка",List.of(
+        inv.setItem(10,menuItem(Material.FIREWORK_STAR,"§6Портальная палочка",List.of(
             "§7Выдать инструмент выделения зоны",
             "§e/tmportal wand <шахта>"
         )));
-        inv.setItem(12,menuItem(Material.ENDER_PEARL,"§aНастроенные порталы",List.of(
+        inv.setItem(12,menuItem(Material.END_PORTAL_FRAME,"§aНастроенные порталы",List.of(
             "§7Просмотреть список и назначения",
             "§e/tmportal list"
         )));
-        inv.setItem(14,menuItem(Material.COMPASS,"§bСостояние карты",List.of(
+        inv.setItem(14,menuItem(Material.COMPARATOR,"§bСостояние карты",List.of(
             "§7Проверить карту и миры",
             "§e/tmworld status"
         )));
@@ -1454,7 +1454,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             "§7Палочка дверей и список зон",
             "§e/tmdoor wand /tmdoor list"
         )));
-        inv.setItem(19,menuItem(Material.LIME_DYE,"§aВыдать себе уровни",List.of(
+        inv.setItem(19,menuItem(Material.EXPERIENCE_BOTTLE,"§aВыдать себе уровни",List.of(
             "§7Введи количество уровней в чат",
             "§eУвеличит текущий уровень"
         )));
@@ -1462,23 +1462,23 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             "§7Введи сумму TM в чат",
             "§eМонеты будут добавлены к балансу"
         )));
-        inv.setItem(23,menuItem(Material.BARRIER,"§cОбнулить свои локации",List.of(
+        inv.setItem(23,menuItem(Material.BLACK_DYE,"§cОбнулить свои локации",List.of(
             "§7Оставить Землю и стартовую лопату",
             "§8Баланс и уровень не изменятся"
         )));
-        inv.setItem(25,menuItem(Material.REDSTONE,"§cОбнулить свои TM",List.of(
+        inv.setItem(25,menuItem(Material.RED_DYE,"§cОбнулить свои TM",List.of(
             "§7Установить баланс в 0",
             "§8Уровень и проходки не изменятся"
         )));
-        inv.setItem(28,menuItem(Material.EXPERIENCE_BOTTLE,"§cОбнулить свой уровень",List.of(
+        inv.setItem(28,menuItem(Material.LAPIS_LAZULI,"§cОбнулить свой уровень",List.of(
             "§7Установить уровень 1 и 0 EXP",
             "§8Монеты и проходки не изменятся"
         )));
-        inv.setItem(30,menuItem(Material.BEACON,"§bУстановить спавн",List.of(
+        inv.setItem(30,menuItem(Material.FIREWORK_STAR,"§bУстановить спавн",List.of(
             "§7Сохраняет точную безопасную точку под ногами",
             "§e/setspawn"
         )));
-        inv.setItem(32,menuItem(Material.RED_DYE,"§eВзаимодействие в спавне",List.of(
+        inv.setItem(32,menuItem(Material.REDSTONE,"§eВзаимодействие в спавне",List.of(
             "§7Сейчас: "+(adminInteractEnabled?"§aВКЛ":"§cВЫКЛ"),
             "§eНажми для переключения"
         )));
@@ -1486,9 +1486,9 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             "§7Открыть таблицу",
             "§e/leaderboard reset <ник> <тип>"
         )));
-        inv.setItem(37,menuItem(Material.FIREWORK_STAR,"§eРежим бога",List.of("§7Переключить /god")));
-        inv.setItem(39,menuItem(Material.FEATHER,"§bПолёт",List.of("§7Переключить /fly")));
-        inv.setItem(41,menuItem(Material.WATER_BUCKET,"§bВодостойкий декор",List.of(
+        inv.setItem(37,menuItem(Material.NETHER_STAR,"§eРежим бога",List.of("§7Переключить /god")));
+        inv.setItem(39,menuItem(Material.CLOCK,"§bПолёт",List.of("§7Переключить /fly")));
+        inv.setItem(41,menuItem(Material.PRISMARINE_SHARD,"§bВодостойкий декор",List.of(
             "§7Отдельная выдача декора через /tmwater"
         )));
         inv.setItem(43,menuItem(Material.PAPER,"§7Автовозврат VOID выключен",List.of(
