@@ -2894,6 +2894,7 @@ private String toolDisplayName(String mine) {
             return saveEconomyConfig(sender,"Таймер "+target+" установлен: "+seconds+" сек.");
         }
         if(action.equals("blocks")) return handleBlockWeightsCommand(sender,Arrays.copyOfRange(args,1,args.length));
+        if(action.equals("quest")) return handleQuestAdminCommand(sender,Arrays.copyOfRange(args,1,args.length));
         if(action.equals("ah")) {
             if(args.length==4 && args[1].equalsIgnoreCase("formula")) {
                 try {
@@ -2922,6 +2923,50 @@ private String toolDisplayName(String mine) {
         }
         sender.sendMessage("§e/tmeconomy status | set/free/disable | level | regen | ah | luck");
         return true;
+    }
+
+    private boolean handleQuestAdminCommand(CommandSender sender,String[] args) {
+        if(args.length==0 || args[0].equalsIgnoreCase("list")) {
+            List<String> ids=activeQuestIds();
+            if(ids.isEmpty()) { sender.sendMessage("§7Активных заданий нет. Используй /tmeconomy quest set <id> <daily|weekly> <mine> <material|*> <target> <xp>."); return true; }
+            for(String id:ids) {
+                String base="quests."+id;
+                sender.sendMessage("§e"+id+" §7— "+cfg.getString(base+".period")+" / "+cfg.getString(base+".mine")+" / "+
+                    cfg.getString(base+".material")+" × "+cfg.getLong(base+".target")+" → "+cfg.getLong(base+".xp-reward")+" EXP");
+            }
+            return true;
+        }
+        if(args.length==2 && args[0].equalsIgnoreCase("disable")) {
+            String id=args[1].toLowerCase(Locale.ROOT);
+            if(!id.matches("[a-z0-9_-]{1,32}") || !cfg.contains("quests."+id)) { sender.sendMessage("§cЗадание не найдено."); return true; }
+            cfg.set("quests."+id+".enabled",false);
+            return saveEconomyConfig(sender,"Задание "+id+" отключено; сохранённый прогресс игроков не удалён.");
+        }
+        if(args.length!=7 || !args[0].equalsIgnoreCase("set")) {
+            sender.sendMessage("§e/tmeconomy quest set <id> <daily|weekly> <mine> <material|*> <target> <xp> | quest disable <id> | quest list");
+            return true;
+        }
+        String id=args[1].toLowerCase(Locale.ROOT),period=args[2].toLowerCase(Locale.ROOT),mineId=args[3].toLowerCase(Locale.ROOT);
+        String materialName=args[4].toUpperCase(Locale.ROOT);
+        MineDef mine=mines.get(mineId);
+        long target=parseLong(args[5],1L,1_000_000L),reward=parseLong(args[6],1L,1_000_000L);
+        Material material="*".equals(materialName)?null:Material.matchMaterial(materialName);
+        if(!id.matches("[a-z0-9_-]{1,32}") || !Set.of("daily","weekly").contains(period) || mine==null
+            || target<1L || reward<1L || (!"*".equals(materialName) && (material==null || !mine.blocks.containsKey(material)))) {
+            sender.sendMessage("§cПроверь ID, период, шахту, блок, цель 1–1000000 и награду EXP 1–1000000.");
+            return true;
+        }
+        String base="quests."+id;
+        int revision=Math.max(0,cfg.getInt(base+".revision",0))+1;
+        cfg.set(base+".name",id);
+        cfg.set(base+".period",period);
+        cfg.set(base+".mine",mineId);
+        cfg.set(base+".material",materialName);
+        cfg.set(base+".target",target);
+        cfg.set(base+".xp-reward",reward);
+        cfg.set(base+".revision",revision);
+        cfg.set(base+".enabled",true);
+        return saveEconomyConfig(sender,"Задание "+id+" опубликовано: "+target+" блоков, награда "+reward+" EXP. Новая версия начинает прогресс заново.");
     }
 
     private String resolveEconomyPricePath(String[] args,String action) {
