@@ -159,19 +159,22 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 getLogger().warning("Spawn world is not loaded: "+spawnWorldName);
                 return;
             }
-            // R8 forced the old coordinates on every start. R9 applies the
-            // legacy default once only; /setspawn becomes persistent afterward.
+            // R12 default: the owner asked for 162 77 132. If an exact /setspawn
+            // location already exists, preserve it. Otherwise migrate old world spawns
+            // (including the old 162 135 122 map spawn) to the approved foot coordinate.
             if(!getConfig().getBoolean("spawn-protection.spawn-initialized",false)) {
-                Location existing=spawnWorld.getSpawnLocation();
-                // Preserve an already customised world spawn when upgrading an existing
-                // R8 server. Only a brand-new vanilla world receives the legacy default.
-                if(existing.getBlockX()==0 && existing.getBlockY()==64 && existing.getBlockZ()==0) {
-                    spawnWorld.setSpawnLocation(162,77,132);
-                    spawnWorld.save();
-                    getLogger().info("Initial TerraMine spawn created at "+spawnWorldName+" 162 77 132.");
+                Location saved=getConfig().getLocation("spawn-protection.location");
+                if(saved!=null && saved.getWorld()!=null && saved.getWorld().equals(spawnWorld)) {
+                    spawnWorld.setSpawnLocation(saved.getBlockX(),saved.getBlockY(),saved.getBlockZ());
+                    getLogger().info("Preserving saved /setspawn location during R12 migration: "+saved);
                 } else {
-                    getLogger().info("Preserving existing world spawn during migration: "+existing);
+                    saved=new Location(spawnWorld,162.5,77.0,132.5);
+                    spawnWorld.setSpawnLocation(162,77,132);
+                    getConfig().set("spawn-protection.location",saved);
+                    getLogger().info("R12 default spawn set to 162 77 132.");
                 }
+                spawnWorld.save();
+                getConfig().set("spawn-protection.world",spawnWorldName);
                 getConfig().set("spawn-protection.spawn-initialized",true);
                 saveConfig();
             } else {
@@ -180,7 +183,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         });
         Bukkit.getScheduler().runTaskTimer(this, this::publishOnlineList, 20L, 20L);
         publishOnlineList();
-        getLogger().info("TerraMineCore 0.5.7-R10 включён. Авторизация, модерация, карта и игровые команды подключены.");
+        getLogger().info("TerraMineCore 0.5.9-R12 включён. Авторизация, модерация, карта и игровые команды подключены.");
     }
 
     @Override public void onDisable() {
