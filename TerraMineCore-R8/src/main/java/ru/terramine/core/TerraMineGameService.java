@@ -3066,6 +3066,7 @@ private String toolDisplayName(String mine) {
         sender.sendMessage("§7Улучшения: §e"+upgradeCount+"/"+upgradeTotal+"; склад: §e"+warehouseCount+"/9 уровней");
         sender.sendMessage("§7/ah: §e"+String.format(Locale.US,"%.2f",core.getAhBaseMultiplier())+"× + "+String.format(Locale.US,"%.2f",core.getAhBulkPremiumPercent())+"%/предмет");
         sender.sendMessage("§7Регенерация по умолчанию: §e"+Math.max(1,cfg.getLong("warehouse.regen-ticks",6000L)/20L)+" сек.");
+        sender.sendMessage("§7Активные задания: §e"+activeQuestIds().size());
         sendEconomyUsage(sender);
     }
     private void sendEconomyUsage(CommandSender sender) {
@@ -3075,6 +3076,7 @@ private String toolDisplayName(String mine) {
         sender.sendMessage("§e/tmeconomy level mine <mine> <level> | level upgrade <id> <level> <player-level>");
         sender.sendMessage("§e/tmeconomy regen <default|mine> <seconds> | regen reset <mine>");
         sender.sendMessage("§e/tmeconomy blocks list|reset|<mine> <material> <weight>");
+        sender.sendMessage("§e/tmeconomy quest set|disable|list ...");
         sender.sendMessage("§e/tmeconomy ah formula <multiplier> <premium-%> | ah status | luck <level> <chance-%>");
     }
 
