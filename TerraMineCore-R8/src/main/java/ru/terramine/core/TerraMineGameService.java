@@ -785,7 +785,8 @@ public final class TerraMineGameService implements Listener {
         List<String> order=new ArrayList<>(mines.keySet());
         int targetIndex=order.indexOf(mineId);
         if (targetIndex<0) return false;
-        if (!hasTool(player,mineId) && player.getInventory().firstEmpty()<0) return false;
+        ItemStack[] preparedStorage=prepareStorageForToolSwitch(player,mineId);
+        if(preparedStorage==null) return false;
         long previousBalance=core.getTMBalance(player.getUniqueId());
         String playerPath=uid(player);
         try {
@@ -810,7 +811,8 @@ public final class TerraMineGameService implements Listener {
         }
         player.setLevel(targetLevel);
         player.setExp(0.0f);
-        if (!hasTool(player,mineId)) giveTool(player,mineId);
+        applyToolSwitch(player,mineId,preparedStorage);
+        save(players,playersFile);
         refreshCustomUpgradeEnchantments(player);
         applyOwnedEffects(player);
         return true;
@@ -1882,8 +1884,8 @@ private String toolDisplayName(String mine) {
 
         long xpGain=cfg.getLong("xp.blocks."+type.name(),cfg.getLong("xp.mine."+mine.id,0L));
         addXp(p,xpGain,"БУР: добыча "+type.name());
-        players.set(uid(p)+".stats.blocks-mined",players.getLong(uid(p)+".stats.blocks-mined",0L)+1L);
-        players.set(uid(p)+".stats.mine."+mine.id,players.getLong(uid(p)+".stats.mine."+mine.id,0L)+1L);
+        players.set(uid(p)+".stats.blocks-mined",ProgressionMath.saturatedAdd(players.getLong(uid(p)+".stats.blocks-mined",0L),1L,Long.MAX_VALUE/2));
+        players.set(uid(p)+".stats.mine."+mine.id,ProgressionMath.saturatedAdd(players.getLong(uid(p)+".stats.mine."+mine.id,0L),1L,Long.MAX_VALUE/2));
         awardMinerLuck(p,mine,type);
         save(players,playersFile);
         long delay=Math.max(20L,cfg.getLong("warehouse.regen-ticks",6000L));
