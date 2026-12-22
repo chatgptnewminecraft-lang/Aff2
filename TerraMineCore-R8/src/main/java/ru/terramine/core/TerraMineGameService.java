@@ -1716,31 +1716,8 @@ private String toolDisplayName(String mine) {
         Location loc=location.clone();
         block.setType(Material.AIR,false);
         ItemStack mined=new ItemStack(type,1);
-        boolean stored=false;
-        if(hasWarehouseSpace(p,type,1)) {
-            stored=addWarehouse(p,type,1);
-            if(!stored) {
-                block.setBlockData(restore,false);
-                return false;
-            }
-        } else {
-            if(fitsInPlayerInventory(p,mined)) {
-                ItemStack[] before=p.getInventory().getStorageContents();
-                for(int i=0;i<before.length;i++) if(before[i]!=null) before[i]=before[i].clone();
-                Map<Integer,ItemStack> overflow=p.getInventory().addItem(mined);
-                stored=overflow.isEmpty();
-                if(stored) p.saveData();
-                else {
-                    p.getInventory().setStorageContents(before);
-                    p.saveData();
-                }
-            }
-            if(!stored && isAuctionableRareResource(type)) {
-                long basePrice=salePrice(type);
-                stored=basePrice>0 && core.addOverflowStackToAh(p,mined,basePrice);
-            }
-        }
-        if(!stored) {
+        ResourceDeliveryPlan.Destination destination=deliverMinedStack(p,mined,"bur");
+        if(!resourceDelivered(destination)) {
             block.setBlockData(restore,false);
             return false;
         }
@@ -1749,9 +1726,7 @@ private String toolDisplayName(String mine) {
         addXp(p,xpGain,"БУР: добыча "+type.name());
         players.set(uid(p)+".stats.blocks-mined",players.getLong(uid(p)+".stats.blocks-mined",0L)+1L);
         players.set(uid(p)+".stats.mine."+mine.id,players.getLong(uid(p)+".stats.mine."+mine.id,0L)+1L);
-        int luck=customEnchantLevel(p,"miner_luck");
-        double chance=luck>0?cfg.getDouble("upgrades.miner-luck-chance."+luck,0.0):0.0;
-        if(chance>0.0 && ThreadLocalRandom.current().nextDouble()<chance && hasWarehouseSpace(p,type,1)) addWarehouse(p,type,1);
+        awardMinerLuck(p,mine,type);
         save(players,playersFile);
         long delay=Math.max(20L,cfg.getLong("warehouse.regen-ticks",6000L));
         Bukkit.getScheduler().runTaskLater(core,()->{
