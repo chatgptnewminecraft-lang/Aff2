@@ -105,19 +105,19 @@ def main() -> None:
     pack_meta = (json.dumps({
         "pack": {
             "pack_format": 15,
-            "description": "§6TerraMine V2 R10 — Medieval Gold GUI",
+            "description": "§6TerraMine V2 R12 — Medieval Gold GUI",
         },
     }, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    readme = """TERRAMINE V2 R10 — RESOURCE PACK 1.20.1
+    readme = """TERRAMINE V2 R12 — RESOURCE PACK 1.20.1
 
 Minecraft Java 1.20.1, pack_format 15. Стиль: тёмное дерево, старинное золото, синие кристаллы и фэнтези.
 
-R10: инструменты игрока возвращены к обычным моделям Minecraft без CustomModelData-перерисовки. Кнопки закрытия остаются обычными барьерами без CMD.
+R12: инструменты игрока возвращены к обычным моделям Minecraft без CustomModelData-перерисовки. Кнопки закрытия остаются обычными барьерами без CMD.
 
 CustomModelData:
 - gold_nugget 20261208 — монета TM; chest 20261213 — склад.
 - Инструменты игроков (лопаты, кирки, топоры, ножницы, мотыги и удочки) и кнопка «Инструменты» в /menu используют стандартные модели Minecraft; CustomModelData и пользовательские текстуры инструментов удалены.
-- hopper — Магнит; barrier 20261270 — БУР с пиксельной текстурой по референсу владельца; emerald 20261272 — Удача шахтёра (клевер); sugar 20261273 — Скорость (ботинок); clock — Эффективность.
+- iron_nugget 20261271 — Магнит; barrier 20261270 — БУР с пиксельной текстурой по референсу владельца; emerald 20261272 — Удача шахтёра (клевер); sugar 20261273 — Скорость (ботинок); clock — Эффективность.
 - golden_helmet 20261269 — корона таблицы лидеров; crown и bur_drill — прозрачные PNG-текстуры TerraMine.
 - compass 20261235 — Искатель; blaze_powder 20261232 — Абсолютная мощь.
 - experience_bottle 20261233 — Поток опыта.
@@ -181,10 +181,6 @@ CustomModelData:
         "assets/terramine/models/item/crown.json": generated_model(
             "terramine:item/crown"),
         "assets/terramine/textures/item/crown.png": CROWN_PNG,
-        "assets/minecraft/models/item/lime_dye.json": (
-            json.dumps({"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/lime_dye"},
-                "overrides":[{"predicate":{"custom_model_data":20261272},"model":"terramine:item/clover"}]},indent=2)+"\n"
-        ).encode("utf-8"),
         "assets/terramine/models/item/clover.json": generated_model("terramine:item/clover"),
         "assets/terramine/textures/item/clover.png": CLOVER_PNG,
         "assets/minecraft/models/item/sugar.json": (
