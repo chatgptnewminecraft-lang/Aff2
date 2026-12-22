@@ -2800,8 +2800,7 @@ private String toolDisplayName(String mine) {
         }
 
         // A fishing rod must never hook or pull another player, even inside the fishing mine.
-        if(state==PlayerFishEvent.State.CAUGHT_ENTITY
-            && !FishingAccessPolicy.canHookPlayer(e.getCaught() instanceof Player)) {
+        if(state==PlayerFishEvent.State.CAUGHT_ENTITY && e.getCaught() instanceof Player) {
             e.setCancelled(true);
             p.sendMessage("§cЗацеплять и притягивать других игроков удочкой запрещено.");
             return;
@@ -2814,7 +2813,7 @@ private String toolDisplayName(String mine) {
         boolean playerInside=fishing!=null && fishing.contains(p.getLocation());
         boolean hookInside=fishing!=null && hookLocation!=null && fishing.contains(hookLocation);
         boolean modeEnabled=Boolean.TRUE.equals(fishingMode.get(p.getUniqueId()));
-        boolean hasPersonalRod=holdingTool(p,"fishing");
+        boolean hasPersonalRod=p.isOp() || holdingTool(p,"fishing");
         if(!FishingAccessPolicy.canFish(playerInside,hookInside,modeEnabled,hasPersonalRod,p.isOp())) {
             e.setCancelled(true);
             if(state==PlayerFishEvent.State.CAUGHT_FISH) {
@@ -2858,92 +2857,28 @@ private String toolDisplayName(String mine) {
                 p.sendMessage("§cНе удалось подтвердить сохранение улова. Предмет оставлен на месте; проверь склад.");
                 return;
             }
-            destination="склад";
+            destination="Склад";
         } else if(fitsInPlayerInventory(p,lootStack)) {
-            ItemStack[] before=p.getInventory().getStorageContents();
-            for(int i=0;i<before.length;i++) if(before[i]!=null) before[i]=before[i].clone();
-            Map<Integer,ItemStack> overflow=p.getInventory().addItem(lootStack.clone());
-            if(overflow.isEmpty()) {
-                p.saveData();
-                destination="инвентарь";
+            p.getInventory().addItem(lootStack);
+            destination="Инвентарь";
+        } else {
+            long base=salePrice(loot);
+            if(isAuctionableRareResource(loot) && base>0 && core.addOverflowStackToAh(p,lootStack,base,"fishing-overflow")) {
+                destination="личный /ah";
             } else {
-                // Undo any partial insertion. Keep the vanilla catch entity intact below.
-                p.getInventory().setStorageContents(before);
-                p.saveData();
+                e.setCancelled(true);
+                p.sendMessage("§cСклад и инвентарь заполнены. Улов не удалён, так как его нельзя безопасно сохранить.");
+                return;
             }
         }
-
-        if(destination.isEmpty()) {
-            // Do not remove the vanilla caught entity when both destinations are full.
-            // It remains an allowed fishing item and can be collected once space is freed.
-            e.setCancelled(true);
-            p.sendMessage("§cСклад и инвентарь заполнены. Улов оставлен рядом с тобой — освободи место.");
-            return;
-        }
-
+        e.setCancelled(true);
         item.remove();
         e.setExpToDrop(0);
-        players.set(uid(p)+".stats.fish-caught",ProgressionMath.saturatedAdd(
-            players.getLong(uid(p)+".stats.fish-caught",0L),1L,Long.MAX_VALUE/2L));
+        players.set(uid(p)+".stats.fishing-caught",players.getLong(uid(p)+".stats.fishing-caught",0)+1);
         save(players,playersFile);
-        addXp(p,Math.max(0,cfg.getLong("xp.fishing",0)),"Рыбалка");
-        p.sendMessage("§bУлов: §f"+pretty(loot)+" §7— отправлен в "+destination+".");
-    }
-
-
-    private void collectMagnetItem(Player p,Item item) {
-        if(item==null || item.isDead() || !item.isValid()) return;
-        ResourceDeliveryPlan.Destination destination=deliverItemEntity(p,item,"magnet");
-        if(destination==ResourceDeliveryPlan.Destination.INVENTORY) {
-            Location target=p.getLocation().add(0,0.65,0);
-            org.bukkit.util.Vector velocity=target.toVector().subtract(item.getLocation().toVector());
-            if(velocity.lengthSquared()>0.01) item.setVelocity(velocity.normalize().multiply(0.35));
-        } else if(!resourceDelivered(destination) && item.isValid()) {
-            p.sendMessage("§eМагнит не смог сохранить предмет. Предмет оставлен на земле.");
-        }
-    }
-
-    private void tickMagnet() {
-        for (Player p:Bukkit.getOnlinePlayers()) {
-            if (!p.getWorld().getName().equalsIgnoreCase(MAP_WORLD) || !core.isAuthenticated(p)) continue;
-            int lv=customEnchantLevel(p,"magnet");
-            if(lv<=0) continue;
-            int radius=lv==1?2:lv==2?4:lv==3?6:8;
-            for (Entity entity:p.getNearbyEntities(radius,radius,radius)) {
-                if (!(entity instanceof Item item) || item.isDead()) continue;
-                Material type=item.getItemStack().getType();
-                if (!isAllowedResource(type)) continue;
-                if (lv>=4) {
-                    collectMagnetItem(p,item);
-                } else {
-                    Location target=p.getLocation().add(0,0.65,0);
-                    org.bukkit.util.Vector velocity=target.toVector().subtract(item.getLocation().toVector());
-                    if (velocity.lengthSquared()>0.01) item.setVelocity(velocity.normalize().multiply(0.28));
-                }
-            }
-        }
-    }
-
-    private void flushPlaytime(Player player) {
-        UUID id=player.getUniqueId();
-        Long started=sessionStarted.get(id);
-        if(started==null) return;
-        long elapsed=Math.max(0L,System.currentTimeMillis()-started);
-        String path=uid(player)+".stats.playtime-ms";
-        long total=players.getLong(path,0L);
-        try {
-            players.set(path,Math.addExact(total,elapsed));
-            players.set(uid(player)+".name",player.getName());
-            saveAtomic(players,playersFile);
-            sessionStarted.put(id,System.currentTimeMillis());
-        } catch (Exception ex) {
-            core.getLogger().severe("Playtime save failed for "+id+": "+ex.getMessage());
-        }
-    }
-
-    public void shutdown() {
-        for(Player player:Bukkit.getOnlinePlayers()) flushPlaytime(player);
-        save(players,playersFile);
+        long award=cfg.getLong("xp.fishing",0);
+        if(award>0) addExperience(p,award);
+        p.sendMessage("§aУлов: §f"+pretty(loot)+" §7→ "+destination+".");
     }
 
     @EventHandler

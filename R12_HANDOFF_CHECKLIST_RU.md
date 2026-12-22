@@ -249,3 +249,14 @@ CI НЕ подтверждает Paper startup, Bukkit event ordering, визу�
 - Plugin JAR SHA-256: `f00dbdbc934ff59fb929bfb166a407010bb83462d1f8025bd4228f172bbaec9b`.
 - Resource pack SHA-1: `d0787497c7f823ace17eba2f0cadc00832ded01a`; SHA-256: `ab3bc7d6726f285141828a7db99c1cc5ccfe0d298c6c1ef28e58294ea909f52d`.
 - This confirms CI/static validation only; Paper runtime, game-client rendering, anti-dupe crash/restart, portals, and Windows-local D.Mine operation remain untested.
+
+## 13. CI R12.3 — ЗАЩИТА РЫБАЛКИ
+- GitHub Actions run #232: `51031888503`, commit `ec02bc900a46a3f68151de3a6e842d096ef95e0c`, conclusion: success.
+- Paper 1.20.1 compile: success. Unit tests: 37 passed, 0 failures, 0 errors, 0 skipped.
+- Проверка зоны требует, чтобы и игрок, и крючок находились внутри прямоугольника шахты «Рыбалка»; отменяется заброс/улов за пределами зоны.
+- Событие `CAUGHT_ENTITY` отменяется для игрока-цели: удочка не притягивает других игроков.
+- Исходная безопасная доставка улова сохранена: снимок инвентаря, откат частичной вставки, исходный пойманный предмет не удаляется при отказе сохранения.
+- Установочный ZIP: CRC pass; SHA256SUMS pass; сайты preview pass; временные SQLite/session/pyc/runtime данные отсутствуют.
+- Plugin JAR SHA-256: `9ca94ae01236d92dfcbb1f0c8d16382fea948e7ef6afce9f97a9754b4c7b16e8`.
+- Resource pack SHA-1: `d0787497c7f823ace17eba2f0cadc00832ded01a`; SHA-256: `ab3bc7d6726f285141828a7db99c1cc5ccfe0d298c6c1ef28e58294ea909f52d`.
+- Paper runtime QA в реальной игре всё ещё не выполнялся. Автоматический вход/телепортация на безопасную точку рыбалки не считается подтверждённой этой проверкой; портал шахты настраивается администратором через `/tmportal`.
