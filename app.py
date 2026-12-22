@@ -28,6 +28,7 @@ from collections import deque
 from datetime import datetime
 from email.message import EmailMessage
 from functools import wraps
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -2457,6 +2458,79 @@ STALE_QUICK_TUNNEL_URLS_CLEARED = clear_stale_quick_tunnel_urls()
 
 
 # -------------------- Static website manager (TerraMine) --------------------
+class _WebsiteAssetParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.refs: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for key, value in attrs:
+            if key.lower() in {"src", "href", "poster"} and value:
+                self.refs.append(value.strip())
+
+
+def website_asset_health(site_dir: Path) -> dict[str, Any]:
+    """Check local preview references so the D.Mine iframe can explain a blank/broken page."""
+    missing: list[str] = []
+    checked: set[str] = set()
+    queue: list[tuple[Path, str]] = [(site_dir / "index.html", "index.html")]
+    css_url = re.compile(r"url\\(\\s*(['\\"]?)(.*?)\\1\\s*\\)", re.IGNORECASE)
+    while queue and len(checked) < 500:
+        source_file, rel_source = queue.pop(0)
+        if not source_file.is_file():
+            if rel_source not in missing:
+                missing.append(rel_source)
+            continue
+        if source_file.suffix.lower() not in {".html", ".htm", ".css"}:
+            continue
+        try:
+            body = source_file.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            missing.append(rel_source)
+            continue
+        if source_file.suffix.lower() in {".html", ".htm"}:
+            parser = _WebsiteAssetParser()
+            try:
+                parser.feed(body)
+                refs = parser.refs
+            except Exception:
+                refs = []
+        else:
+            refs = css_url.findall(body)
+            refs = [item[1] for item in refs]
+        for raw in refs:
+            value = (raw or "").strip()
+            if not value or value.startswith(("#", "//")):
+                continue
+            parsed = urllib.parse.urlsplit(value)
+            if parsed.scheme.lower() in {"http", "https", "data", "mailto", "tel", "javascript"}:
+                continue
+            relative = urllib.parse.unquote(parsed.path).lstrip("/")
+            if not relative:
+                continue
+            parent = Path(rel_source).parent
+            candidate_rel = (parent / relative).as_posix()
+            try:
+                candidate = safe_child(site_dir, candidate_rel)
+            except ValueError:
+                if candidate_rel not in missing:
+                    missing.append(candidate_rel)
+                continue
+            if candidate_rel in checked:
+                continue
+            checked.add(candidate_rel)
+            if not candidate.is_file():
+                if candidate_rel not in missing:
+                    missing.append(candidate_rel)
+            elif candidate.suffix.lower() == ".css":
+                queue.append((candidate, candidate_rel))
+    return {
+        "preview_ok": not missing,
+        "checked_assets": len(checked),
+        "missing_assets": missing[:20],
+    }
+
+
 def website_manifest(site_dir: Path) -> dict[str, Any]:
     manifest_path = site_dir / "site.json"
     try:
@@ -2477,7 +2551,10 @@ def website_manifest(site_dir: Path) -> dict[str, Any]:
         "size": total,
         "active": cfg.get("active_site_slug", "terramine-store") == slug,
         "preview_url": f"/site-preview/{slug}/",
+        "live_enabled": bool(cfg.get(f"site_enabled_{slug}", False)),
+        "live_url": f"/site-live/{slug}/" if cfg.get(f"site_enabled_{slug}", False) else "",
         "public_url": cfg.get(f"netlify_url_{slug}", ""),
+        **website_asset_health(site_dir),
     }
 
 
