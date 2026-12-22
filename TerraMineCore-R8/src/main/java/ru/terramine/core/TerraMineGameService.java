@@ -968,8 +968,8 @@ public final class TerraMineGameService implements Listener {
     }
 
     private boolean isAllowedResource(Material m) { return resourceMaterials.contains(m) && !fishingMaterials.contains(m); }
-    private long salePrice(Material m) { return Math.max(0,cfg.getLong("prices.blocks."+m.name(),0)); }
-    private long price(String path) { return Math.max(0,cfg.getLong(path,0)); }
+    private long salePrice(Material m) { if(!isAllowedResource(m)) return 0L; long value=cfg.getLong("prices.blocks."+m.name(),0L); return value<0L || value>EconomyPricePolicy.MAX_TM_BALANCE?0L:value; }
+    private long price(String path) { long value=cfg.getLong(path,0L); return value<0L || value>EconomyPricePolicy.MAX_TM_BALANCE?0L:value; }
     private String fmt(long value) { return String.format(Locale.US,"%,d",value); }
 
     private void saveAtomic(YamlConfiguration yaml,File file) throws IOException {
@@ -1072,7 +1072,8 @@ public final class TerraMineGameService implements Listener {
         long after;
         try { after=Math.addExact(before,delta); }
         catch (ArithmeticException ex) { return TxResult.OVERFLOW; }
-        if (after<0) return TxResult.INSUFFICIENT;
+        if(after<0L) return TxResult.INSUFFICIENT;
+        if(after>EconomyPricePolicy.MAX_TM_BALANCE) return TxResult.OVERFLOW;
         String txid=UUID.randomUUID().toString();
         List<Map<String,Object>> journalUpdates=new ArrayList<>();
         for (Map.Entry<String,Object> entry:updates.entrySet()) {
@@ -1134,46 +1135,34 @@ public final class TerraMineGameService implements Listener {
     private boolean sellOne(Player p,Material material) {
         String path=uid(p)+".warehouse.items."+material.name();
         long amount=players.getLong(path,0);
+        if(!isAllowedResource(material)) { p.sendMessage("§cРыболовный улов хранится на складе, но не продаётся за TM."); return false; }
         long unit=salePrice(material);
-        if (amount<=0) { p.sendMessage("§cЭтого ресурса нет на складе."); return false; }
-        if (unit<=0) { p.sendMessage("§eЦена "+material.name()+" ещё не утверждена. Продажа отключена."); return false; }
-        long total;
-        try { total=Math.multiplyExact(amount,unit); } catch (ArithmeticException ex) { p.sendMessage("§cСумма слишком большая."); return false; }
-        try { Math.addExact(core.getTMBalance(p.getUniqueId()),total); }
-        catch (ArithmeticException ex) { p.sendMessage("§cБаланс TM переполнен. Продажа отменена."); return false; }
-        Map<String,Object> updates=new LinkedHashMap<>();
-        updates.put(path,null);
-        if (!txSucceeded(p,transact(p,"Продажа "+material.name()+" × "+amount,total,updates))) return false;
+        if(amount<=0) { p.sendMessage("§cЭтого ресурса нет на складе."); return false; }
+        if(unit<=0) { p.sendMessage("§eЦена "+material.name()+" ещё не утверждена. Продажа отключена."); return false; }
+        long total=EconomyPricePolicy.saleTotal(amount,unit);
+        if(total<0L || EconomyPricePolicy.balanceAfter(core.getTMBalance(p.getUniqueId()),total)<0L) { p.sendMessage("§cСумма продажи превышает допустимый баланс TM."); return false; }
+        Map<String,Object> updates=new LinkedHashMap<>(); updates.put(path,null);
+        if(!txSucceeded(p,transact(p,"Продажа "+material.name()+" × "+amount,total,updates))) return false;
         p.sendMessage("§aПродано "+amount+" × "+material.name()+" за §e"+fmt(total)+" TM§a.");
-        openWarehouse(p);
-        return true;
+        openWarehouse(p); return true;
     }
 
     private void sellAll(Player p) {
-        Map<Material,Long> items=warehouseItems(p);
-        if (items.isEmpty()) { p.sendMessage("§eСклад пуст."); openWarehouse(p); return; }
-        long total=0;
-        List<String> missing=new ArrayList<>();
-        try {
-            for (Map.Entry<Material,Long> entry:items.entrySet()) {
-                long unit=salePrice(entry.getKey());
-                if (unit<=0) { missing.add(entry.getKey().name()); continue; }
-                total=Math.addExact(total,Math.multiplyExact(unit,entry.getValue()));
-            }
-        } catch (ArithmeticException ex) {
-            p.sendMessage("§cСумма продажи слишком большая. Операция отменена."); return;
+        Map<Material,Long> items=new TreeMap<>(Comparator.comparing(Enum::name));
+        for(Map.Entry<Material,Long> e:warehouseItems(p).entrySet()) if(isAllowedResource(e.getKey())) items.put(e.getKey(),e.getValue());
+        if(items.isEmpty()) { p.sendMessage("§eНет добытых блоков для продажи. Рыболовный улов остаётся на складе."); openWarehouse(p); return; }
+        long total=0L; List<String> missing=new ArrayList<>();
+        for(Map.Entry<Material,Long> e:items.entrySet()) {
+            long line=EconomyPricePolicy.saleTotal(e.getValue(),salePrice(e.getKey()));
+            if(line<0L) missing.add(e.getKey().name());
+            else { total=EconomyPricePolicy.balanceAfter(total,line); if(total<0L) { p.sendMessage("§cСумма продажи превышает лимит TM."); return; } }
         }
-        if (!missing.isEmpty()) {
-            p.sendMessage("§eПродажа отменена: не заданы цены для "+String.join(", ",missing)+". Ничего не списано.");
-            return;
-        }
-        if (total<=0) { p.sendMessage("§eЦены продажи ещё не утверждены. Ничего не продано."); return; }
-        try { Math.addExact(core.getTMBalance(p.getUniqueId()),total); }
-        catch (ArithmeticException ex) { p.sendMessage("§cБаланс TM переполнен. Продажа отменена."); return; }
+        if(!missing.isEmpty()) { p.sendMessage("§eПродажа отменена: не заданы цены для "+String.join(", ",missing)+". Ничего не списано."); return; }
+        if(total<=0L || EconomyPricePolicy.balanceAfter(core.getTMBalance(p.getUniqueId()),total)<0L) { p.sendMessage("§cСумма продажи нулевая или превысит лимит TM."); return; }
         Map<String,Object> updates=new LinkedHashMap<>();
-        updates.put(uid(p)+".warehouse.items",null);
-        if (!txSucceeded(p,transact(p,"Продажа всего склада",total,updates))) return;
-        p.sendMessage("§aВесь склад продан за §e"+fmt(total)+" TM§a.");
+        for(Material m:items.keySet()) updates.put(uid(p)+".warehouse.items."+m.name(),null);
+        if(!txSucceeded(p,transact(p,"Продажа добытых блоков",total,updates))) return;
+        p.sendMessage("§aДобытые блоки проданы за §e"+fmt(total)+" TM§a. Рыболовный улов сохранён.");
         openWarehouse(p);
     }
 
@@ -1378,13 +1367,15 @@ public final class TerraMineGameService implements Listener {
         MenuHolder holder=new MenuHolder("SELL_ALL");
         Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Подтверждение");
         fillFrame(inv);
-        Map<Material,Long> items=warehouseItems(p);
+        Map<Material,Long> items=new TreeMap<>(Comparator.comparing(Enum::name));
+        for(Map.Entry<Material,Long> e:warehouseItems(p).entrySet()) if(isAllowedResource(e.getKey())) items.put(e.getKey(),e.getValue());
         long total=0; List<String> missing=new ArrayList<>();
         try {
             for (Map.Entry<Material,Long> e:items.entrySet()) {
                 long unit=salePrice(e.getKey());
-                if (unit<=0) missing.add(e.getKey().name());
-                else total=Math.addExact(total,Math.multiplyExact(unit,e.getValue()));
+                long line=EconomyPricePolicy.saleTotal(e.getValue(),unit);
+                if(line<0L) missing.add(e.getKey().name());
+                else { total=EconomyPricePolicy.balanceAfter(total,line); if(total<0L) throw new ArithmeticException("TM cap"); }
             }
         } catch (ArithmeticException ex) { missing.add("СЛИШКОМ_БОЛЬШАЯ_СУММА"); }
         List<String> lore=new ArrayList<>();
@@ -2203,7 +2194,7 @@ private String toolDisplayName(String mine) {
         players.set(playerPath+".stats.mine."+mine.id,ProgressionMath.saturatedAdd(players.getLong(playerPath+".stats.mine."+mine.id,0L),1L,Long.MAX_VALUE/2));
         awardMinerLuck(p,mine,type);
         save(players,playersFile);
-        long delay=Math.max(20,cfg.getLong("warehouse.regen-ticks",6000));
+        long delay=Math.max(20L,Math.min(1_728_000L,cfg.getLong("mining.regen-ticks."+mine.id,cfg.getLong("warehouse.regen-ticks",6000L))));
         Bukkit.getScheduler().runTaskLater(core,()->{
             if (loc.getWorld()!=null && loc.getBlock().getType().isAir()) loc.getBlock().setBlockData(restore,false);
         },delay);
@@ -2644,6 +2635,60 @@ private String toolDisplayName(String mine) {
             } catch(IllegalArgumentException ignored) {}
         }
         return null;
+    }
+
+    public boolean handleEconomyCommand(CommandSender sender,String[] args) {
+        if(sender==null || !sender.hasPermission("terramine.admin")) { if(sender!=null) sender.sendMessage("§cНедостаточно прав."); return true; }
+        if(args.length==0 || args[0].equalsIgnoreCase("status")) {
+            long priced=resourceMaterials.stream().filter(this::isAllowedResource).filter(m->salePrice(m)>0L).count();
+            long count=resourceMaterials.stream().filter(this::isAllowedResource).count();
+            sender.sendMessage("§6Экономика TerraMine • TM");
+            sender.sendMessage("§7Заполнено цен продажи блоков: §e"+priced+"§7 из §e"+count);
+            sender.sendMessage("§7Общий лимит баланса: §e"+fmt(EconomyPricePolicy.MAX_TM_BALANCE)+" TM");
+            sender.sendMessage("§7Таймер восстановления по умолчанию: §e"+cfg.getLong("warehouse.regen-ticks",6000L)/20L+" сек.");
+            sender.sendMessage("§e/tmeconomy set block <MATERIAL> <TM>");
+            sender.sendMessage("§e/tmeconomy set tool|pass <mine> <TM> | set warehouse <2-10> <TM>");
+            sender.sendMessage("§e/tmeconomy set upgrade <id> <level> <TM>");
+            sender.sendMessage("§e/tmeconomy regen <default|mine> <секунды> | regen reset <mine>");
+            return true;
+        }
+        String op=args[0].toLowerCase(Locale.ROOT);
+        if(op.equals("regen")) {
+            if(args.length==3 && args[1].equalsIgnoreCase("reset")) {
+                String mine=args[2].toLowerCase(Locale.ROOT);
+                if(!mines.containsKey(mine)) { sender.sendMessage("§cНеизвестная шахта."); return true; }
+                cfg.set("mining.regen-ticks."+mine,null); return saveEconomyConfig(sender,"Шахта "+mine+" снова использует общее время.");
+            }
+            if(args.length!=3) { sender.sendMessage("§e/tmeconomy regen <default|mine> <секунды>"); return true; }
+            String target=args[1].toLowerCase(Locale.ROOT);
+            if(!target.equals("default") && !mines.containsKey(target)) { sender.sendMessage("§cНеизвестная шахта."); return true; }
+            long seconds=parseLong(args[2],1L,86400L);
+            if(seconds<1L) { sender.sendMessage("§cУкажи секунды от 1 до 86400."); return true; }
+            cfg.set(target.equals("default")?"warehouse.regen-ticks":"mining.regen-ticks."+target,seconds*20L);
+            return saveEconomyConfig(sender,"Таймер "+target+" установлен: "+seconds+" сек.");
+        }
+        if(op.equals("set") && args.length>=4) {
+            String type=args[1].toLowerCase(Locale.ROOT),path=null;
+            long value=parseLong(args[args.length-1],1L,EconomyPricePolicy.MAX_TM_BALANCE);
+            if(value<1L) { sender.sendMessage("§cЦена должна быть целым положительным числом TM."); return true; }
+            switch(type) {
+                case "block" -> { Material m=Material.matchMaterial(args[2]); if(args.length==4 && m!=null && isAllowedResource(m)) path="prices.blocks."+m.name(); }
+                case "tool","pass" -> { String mine=args[2].toLowerCase(Locale.ROOT); if(args.length==4 && approvedToolMines().contains(mine)) path="prices."+type+"."+mine; }
+                case "warehouse" -> { int level=parseInt(args[2],2,10); if(args.length==4 && level>0) path="prices.warehouse."+level; }
+                case "upgrade" -> { if(args.length==5) { String key=args[2].toLowerCase(Locale.ROOT); int i=Arrays.asList(UPGRADE_KEYS).indexOf(key); int lv=i<0?-1:parseInt(args[3],1,UPGRADE_MAX[i]); if(lv>0) path="prices.upgrades."+key+"."+lv; } }
+                default -> {}
+            }
+            if(path==null) { sender.sendMessage("§cНеверная категория, материал, шахта или уровень. /tmeconomy status"); return true; }
+            cfg.set(path,value); return saveEconomyConfig(sender,"Цена "+path+" установлена: "+fmt(value)+" TM.");
+        }
+        sender.sendMessage("§eИспользование: /tmeconomy status | set ... | regen ..."); return true;
+    }
+    private int parseInt(String raw,int min,int max) { try { int n=Integer.parseInt(raw); return n>=min && n<=max?n:-1; } catch(Exception ex) { return -1; } }
+    private long parseLong(String raw,long min,long max) { try { long n=Long.parseLong(raw); return n>=min && n<=max?n:-1L; } catch(Exception ex) { return -1L; } }
+    private boolean saveEconomyConfig(CommandSender sender,String success) {
+        try { saveAtomic(cfg,gameFile); sender.sendMessage("§a"+success); }
+        catch(IOException ex) { cfg=YamlConfiguration.loadConfiguration(gameFile); sender.sendMessage("§cgame.yml не сохранён; изменение не подтверждено."); core.getLogger().severe("Economy config failed: "+ex.getMessage()); }
+        return true;
     }
 
     public boolean handleCommand(Player p,String command,String[] args) {

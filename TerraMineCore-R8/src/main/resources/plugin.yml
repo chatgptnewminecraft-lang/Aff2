@@ -153,6 +153,10 @@ commands:
     description: "Перезагрузка конфигурации игровой экономики TerraMine"
     usage: "/tmgame reload"
     permission: terramine.admin
+  tmeconomy:
+    description: "Настройка экономики TM TerraMine"
+    usage: "/tmeconomy status|set|regen"
+    permission: terramine.admin
 permissions:
   terramine.admin:
     default: op

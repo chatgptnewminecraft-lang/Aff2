@@ -148,6 +148,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             pc.setExecutor(this);
             pc.setTabCompleter(this);
         }
+        PluginCommand economyCommand=Objects.requireNonNull(getCommand("tmeconomy"),"Missing command tmeconomy");
+        economyCommand.setExecutor(this); economyCommand.setTabCompleter(this);
         worldBuilder = new TerraMineWorldBuilder(this);
         PluginCommand worldCommand = Objects.requireNonNull(getCommand("tmworld"), "Missing command tmworld");
         worldCommand.setExecutor(worldBuilder);
@@ -806,6 +808,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             if (gameService == null) { p.sendMessage(msg("Игровая система ещё не загружена.")); return true; }
             return gameService.handleCommand(p, cmd, a);
         }
+        if(cmd.equals("tmeconomy")) { if(!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; } if(gameService==null) { s.sendMessage(msg("Экономика ещё загружается.")); return true; } return gameService.handleEconomyCommand(s,a); }
         if (cmd.equals("tmportal")) { handlePortalCommand(s, a); return true; }
         if (cmd.equals("tmgrant")) {
             if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
