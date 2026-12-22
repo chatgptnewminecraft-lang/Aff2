@@ -210,7 +210,7 @@
 10. После каждого шага обновлять checklist и сразу запускать соответствующие тесты.
 
 ## 8. ПРОВЕРКИ
-Текущая версия в исходниках: R12. Результат R12 CI и runtime QA должен быть добавлен после сборки.
+Текущая версия в исходниках: R12. CI #238 подтвердил компиляцию Paper 1.20.1 и 39 unit tests; последующие изменения ниже — документация и синхронизация SHA-1. Paper runtime QA остаётся открытым.
 CI подтверждает только воспроизводимость ресурспака, Maven compilation, JUnit, ZIP CRC и checksums.
 CI НЕ подтверждает Paper startup, Bukkit event ordering, визуальный клиентский рендер, сеть/туннель, публичный сайт, платежи или антидюп под нагрузкой.
 
@@ -219,7 +219,7 @@ CI НЕ подтверждает Paper startup, Bukkit event ordering, визу�
 [x] Website diagnostics list missing same-origin HTML/CSS/JS/image references.
 [x] Preview supports desktop/tablet/mobile widths, reload and opening in a separate tab.
 [x] Local start/stop status and live local link are distinct from the published public URL.
-[ ] Run the R12 D.Mine workflow and confirm both bundled site folders pass asset scans.
+[x] Run the R12 D.Mine workflow and confirm both bundled site folders pass asset scans (CI #238).
 [ ] Open both previews in D.Mine on the owner's Windows machine and confirm CSS/JS/image load.
 [ ] Verify local disable returns 404 at /site-live/<slug>/ and does not delete the Netlify site.
 [ ] Verify Netlify public URL only appears after a successful publish operation.
@@ -231,7 +231,7 @@ CI НЕ подтверждает Paper startup, Bukkit event ordering, визу�
 [x] Инструкция запрещает перезаписывать имеющийся пользовательский `websites/`; только резервная копия и безопасное добавление отсутствующих файлов/папок.
 После успешного GitHub Actions run заменить [~] на [x] только для проверок, которые реально прошли.
 
-[~] После выполнения тестов предпросмотра удалять тестовую `dmine/instance/`, сессионный ключ и `__pycache__`; ZIP обязан завершать сборку без SQLite, session.key и Python bytecode.
+[x] После тестов предпросмотра удаляются `dmine/instance/`, сессионный ключ и `__pycache__`; ZIP проверен без SQLite, session.key и Python bytecode (CI #238).
 
 ## 11. CI R12.2 — ПАКЕТ И ПРЕДПРОСМОТР D.MINE
 - Run #226: `51030414097`, commit `eccae65d7ed9779544db5bed5b5c403b5be93ae1`, conclusion: success.
@@ -277,3 +277,19 @@ CI НЕ подтверждает Paper startup, Bukkit event ordering, визу�
 
 - [x] Unit test покрывает радиус возвратного портала и проверку того же мира.
 - [ ] Paper runtime QA по входу/выходу после перенастройки точки остаётся открытым.
+
+
+## 15. ФИНАЛЬНАЯ СВЕРКА ДОКУМЕНТАЦИИ И R12 CI
+
+- Подтверждённый кодовый CI run #238: `51034508347`, commit `e65b3a7a8e4e8a3a5a40e841a2c57a75607fbd72`, conclusion: success.
+- Paper 1.20.1 / Java 21 compilation: success.
+- Unit tests: 39 passed, 0 failures, 0 errors, 0 skipped.
+- Resource pack reproducibility: pass; resource pack SHA-1: `d0787497c7f823ace17eba2f0cadc00832ded01a`; SHA-256: `ab3bc7d6726f285141828a7db99c1cc5ccfe0d298c6c1ef28e58294ea909f52d`.
+- Plugin JAR SHA-256: `28f638afb1a1712a9000eb7a4c08d9da6aaa998b33c41108254eccbc1749b408`.
+- D.Mine package bundle, runtime smoke workflow, website previews, node syntax checks: CI pass.
+- Install ZIP: CRC pass; all entries in `SHA256SUMS.txt` pass; temporary SQLite/session/pyc/pyo/runtime files absent.
+- Source `config.yml` now carries the current resource-pack SHA-1, rather than relying only on a temporary CI rewrite.
+- README was cleaned: stale #235 summary and duplicated/garbled paragraph removed.
+- [ ] Paper runtime QA: server startup, GUI interactions, world event ordering, /ah crash/restart recovery, BUR/Magnet/Luck overflow, portals, fishing multiplayer restrictions.
+- [ ] Windows-local D.Mine QA and resource-pack HTTPS delivery/client rendering.
+- [ ] Live-server deployment approval after all manual checks.
