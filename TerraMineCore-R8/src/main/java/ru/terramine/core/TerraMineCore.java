@@ -1526,89 +1526,94 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
     private void openLostMenu(Player p,int requestedPage) {
         List<String> ids=lostIds(p.getUniqueId());
-        int page=Math.max(0,Math.min(requestedPage,Math.max(0,(ids.size()-1)/16)));
+        final int[] lotSlots={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34};
+        int pages=Math.max(1,(ids.size()+lotSlots.length-1)/lotSlots.length);
+        int page=Math.max(0,Math.min(requestedPage,pages-1));
         lostPage.put(p.getUniqueId(),page);
-        Inventory inv=Bukkit.createInventory(new LostMenuHolder(),54,"§6TerraMine • Мои потери");
+        Inventory inv=Bukkit.createInventory(new LostMenuHolder(),54,"§6TerraMine • Аукцион");
         ItemStack dark=menuItem(Material.BLACK_STAINED_GLASS_PANE,"§8 ",List.of());
-        ItemStack gold=menuItem(Material.YELLOW_STAINED_GLASS_PANE,"§6 ",List.of());
+        ItemStack accent=menuItem(Material.PURPLE_STAINED_GLASS_PANE,"§5 ",List.of());
         for(int slot=0;slot<9;slot++){inv.setItem(slot,dark);inv.setItem(45+slot,dark);}
         for(int row=1;row<5;row++){inv.setItem(row*9,dark);inv.setItem(row*9+8,dark);}
-        inv.setItem(1,gold);inv.setItem(7,gold);inv.setItem(9,gold);inv.setItem(17,gold);
-        inv.setItem(4,menuItem(Material.CHEST,"§6Аукцион",List.of(
-            "§7Только твои предметы, которые не поместились",
+        inv.setItem(1,accent);inv.setItem(7,accent);inv.setItem(9,accent);inv.setItem(17,accent);
+        inv.setItem(4,menuItem(Material.GOLD_INGOT,"§6§lЛИЧНЫЕ ЛОТЫ",List.of(
+            "§7Только твои предметы, не попавшие",
             "§7в склад и инвентарь.",
-            "§8Выбери запись слева, затем забери её."
+            "§8Это не общий рынок: другие игроки лоты не видят."
         )));
-        for(int i=0;i<16;i++) {
-            int idx=page*16+i;
+        String selected=selectedLost.get(p.getUniqueId());
+        if(selected==null || !lost.contains(p.getUniqueId()+".items."+selected))
+            selected=ids.isEmpty()?null:ids.get(Math.min(page*lotSlots.length,ids.size()-1));
+        for(int i=0;i<lotSlots.length;i++) {
+            int idx=page*lotSlots.length+i;
             if(idx>=ids.size()) break;
             String id=ids.get(idx),base=p.getUniqueId()+".items."+id;
             ItemStack stack=lost.getItemStack(base+".stack");
             if(stack==null || stack.getType().isAir()) continue;
+            long total=calculateAhTotalPrice(lost.getLong(base+".base-price",0L),stack);
             ItemStack shown=stack.clone();
             ItemMeta meta=shown.getItemMeta();
-            meta.setDisplayName("§f"+niceMaterial(stack.getType()));
-            meta.setLore(List.of("§7Количество: §e"+stack.getAmount()+" шт.",
-                "§6Цена: §e"+String.format(Locale.US,"%,d",calculateAhTotalPrice(lost.getLong(base+".base-price",0L),stack))+" TM",
-                "§eНажми для просмотра"));
+            boolean isSelected=id.equals(selected);
+            meta.setDisplayName((isSelected?"§d◆ ":"§f")+niceMaterial(stack.getType()));
+            List<String> lore=new ArrayList<>();
+            lore.add("§7Количество: §e"+stack.getAmount()+" шт.");
+            lore.add("§6Цена: §e"+(total>0?String.format(Locale.US,"%,d",total)+" TM":"недоступно"));
+            lore.add(isSelected?"§dВыбранный лот":"§eНажми, чтобы выбрать");
+            meta.setLore(lore);
             shown.setItemMeta(meta);
-            inv.setItem(slotForLostIndex(i),shown);
+            inv.setItem(lotSlots[i],shown);
         }
-        String selected=selectedLost.get(p.getUniqueId());
-        if(selected==null || !lost.contains(p.getUniqueId()+".items."+selected))
-            selected=ids.isEmpty()?null:ids.get(Math.min(page*16,ids.size()-1));
         if(selected!=null) {
             selectedLost.put(p.getUniqueId(),selected);
-            String base=p.getUniqueId()+".items."+selected;
-            ItemStack item=lost.getItemStack(base+".stack");
-            if(item!=null) {
-                long total=calculateAhTotalPrice(lost.getLong(base+".base-price",0L),item);
-                ItemStack detail=item.clone();
-                ItemMeta meta=detail.getItemMeta();
-                meta.setDisplayName("§e"+niceMaterial(item.getType()));
-                meta.setLore(List.of("§7Количество: §e"+item.getAmount()+" шт.",
-                    "§7Доступно только владельцу",
-                    "§7Запись выбрана"));
-                detail.setItemMeta(meta);
-                // Selected lot is highlighted by the purchase action below.
-                inv.setItem(41,menuItem(total>0?Material.LIME_STAINED_GLASS_PANE:Material.GRAY_STAINED_GLASS_PANE,
-                    total>0?"§aЗабрать за "+String.format(Locale.US,"%,d",total)+" TM":"§cПолучение недоступно",
-                    List.of("§eНажми, чтобы получить выбранный предмет.")));
-            }
+            inv.setItem(49,menuItem(Material.LIME_STAINED_GLASS_PANE,"§aВыкупить выбранный лот",List.of(
+                "§7Выбран: §f"+niceMaterial(Optional.ofNullable(lost.getItemStack(p.getUniqueId()+".items."+selected+".stack"))
+                    .map(ItemStack::getType).orElse(Material.BARRIER)),
+                "§eНажми для подтверждения выкупа."
+            )));
         } else {
-            inv.setItem(14,menuItem(Material.BARRIER,"§8Пока пусто",List.of(
-                "§7Когда редкий ресурс не поместится",
-                "§7ни на склад, ни в инвентарь,",
-                "§7он появится здесь."
+            selectedLost.remove(p.getUniqueId());
+            inv.setItem(49,menuItem(Material.GRAY_STAINED_GLASS_PANE,"§8Выбери предмет",List.of(
+                "§7Пока нет доступных личных лотов."
             )));
-            inv.setItem(23,menuItem(Material.PAPER,"§7Нет выбранного предмета",List.of()));
-            inv.setItem(32,menuItem(Material.ENDER_CHEST,"§bХранилище",List.of(
-                "§7Предмет поступит на склад",
-                "§7или в инвентарь."
-            )));
-            inv.setItem(41,menuItem(Material.GRAY_STAINED_GLASS_PANE,"§8Нечего забирать",List.of()));
         }
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of("§7Предыдущая страница")));
-        inv.setItem(46,menuItem(Material.PAPER,"§7Страница "+(page+1)+"/"+Math.max(1,(ids.size()+15)/16),List.of("§7Лотов: "+ids.size())));
-        inv.setItem(47,menuItem(Material.GOLD_NUGGET,"§6Баланс",List.of("§e"+String.format(Locale.US,"%,d",balances.getLong(p.getUniqueId().toString(),0))+" TM")));
+        inv.setItem(46,menuItem(Material.PAPER,"§7Страница "+(page+1)+"/"+pages,List.of("§7Лотов: "+ids.size())));
+        inv.setItem(47,menuItem(Material.GOLD_NUGGET,"§6Баланс TM",List.of(
+            "§e"+String.format(Locale.US,"%,d",balances.getLong(p.getUniqueId().toString(),0))+" TM"
+        )));
         inv.setItem(48,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
-        inv.setItem(51,menuItem(Material.ARROW,"§eВперёд",List.of("§7Следующая страница")));
+        if(page<pages-1) inv.setItem(51,menuItem(Material.ARROW,"§eВперёд",List.of("§7Следующая страница")));
+        inv.setItem(53,menuItem(Material.BOOK,"§bПравила личного выкупа",List.of(
+            "§7Цена каждого лота указана на его иконке.",
+            "§7Выкуп возвращает предмет на склад,",
+            "§7а при нехватке места — в инвентарь."
+        )));
         p.openInventory(inv);
     }
-    private int slotForLostIndex(int i) { int row = i / 4, col = i % 4; return (row + 1) * 9 + col; }
+    private int slotForLostIndex(int i) {
+        int row=i/7,col=i%7;
+        return (row+1)*9+(col+1);
+    }
     private String niceMaterial(Material m) { String[] parts = m.name().toLowerCase(Locale.ROOT).split("_"); StringJoiner j = new StringJoiner(" "); for (String part : parts) j.add(Character.toUpperCase(part.charAt(0)) + part.substring(1)); return j.toString(); }
     @EventHandler public void onLostMenuClick(InventoryClickEvent e) {
         if (!(e.getView().getTopInventory().getHolder() instanceof LostMenuHolder)) return;
         e.setCancelled(true); if (!(e.getWhoClicked() instanceof Player p)) return;
         int raw = e.getRawSlot();
         if (raw == 48) { p.closeInventory(); return; }
-        if (raw == 45) { openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0) - 1); return; }
-        if (raw == 51) { openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0) + 1); return; }
-        if (raw == 41) { purchaseLostItem(p); return; }
-        if (raw >= 9 && raw <= 39 && (raw % 9) < 4) {
-            ItemStack clicked = e.getCurrentItem(); if (clicked == null || clicked.getType().isAir()) return;
-            int index = (raw / 9 - 1) * 4 + (raw % 9); List<String> ids = lostIds(p.getUniqueId()); int idx = lostPage.getOrDefault(p.getUniqueId(), 0) * 16 + index;
-            if (idx >= 0 && idx < ids.size()) { selectedLost.put(p.getUniqueId(), ids.get(idx)); openLostMenu(p, lostPage.getOrDefault(p.getUniqueId(), 0)); }
+        if (raw == 45) { openLostMenu(p,lostPage.getOrDefault(p.getUniqueId(),0)-1); return; }
+        if (raw == 51) { openLostMenu(p,lostPage.getOrDefault(p.getUniqueId(),0)+1); return; }
+        if (raw == 49) { purchaseLostItem(p); return; }
+        int row=raw/9,col=raw%9;
+        if(row>=1 && row<=3 && col>=1 && col<=7) {
+            ItemStack clicked=e.getCurrentItem();
+            if(clicked==null || clicked.getType().isAir()) return;
+            int index=(row-1)*7+(col-1);
+            List<String> ids=lostIds(p.getUniqueId());
+            int idx=lostPage.getOrDefault(p.getUniqueId(),0)*21+index;
+            if(idx>=0 && idx<ids.size()) {
+                selectedLost.put(p.getUniqueId(),ids.get(idx));
+                openLostMenu(p,lostPage.getOrDefault(p.getUniqueId(),0));
+            }
         }
     }
     private synchronized void purchaseLostItem(Player p) {
