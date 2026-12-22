@@ -552,9 +552,9 @@ public final class TerraMineGameService implements Listener {
         Material material=toolMaterial(mine);
         ItemStack item=new ItemStack(material);
         ItemMeta meta=item.getItemMeta();
-        meta.setDisplayName("§bИнструмент TerraMine: §f"+def.name);
+        meta.setDisplayName(mine.equals("earth")?"§aЛопата новичка":"§bИнструмент TerraMine: §f"+def.name);
         meta.setLore(List.of("§7Персональный инструмент шахты","§7Шахта: §f"+def.name,
-            "§7Нельзя выбросить или передать","§8TerraMine tool id: "+mine));
+            "§7Нельзя выбросить или передать"));
         meta.getPersistentDataContainer().set(toolKey,PersistentDataType.STRING,mine);
         meta.setUnbreakable(true);
         // Tools intentionally keep their vanilla Minecraft item models.
@@ -1009,6 +1009,7 @@ public final class TerraMineGameService implements Listener {
         ItemMeta meta=item.getItemMeta();
         meta.setDisplayName(name);
         meta.setLore(lore);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ATTRIBUTES, org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS, org.bukkit.inventory.ItemFlag.HIDE_UNBREAKABLE);
         int model=customModelData(material,name);
         if(model>0) meta.setCustomModelData(model);
         item.setItemMeta(meta);
