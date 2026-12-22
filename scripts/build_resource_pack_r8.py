@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "TerraMine-ResourcePack.zip"
-OUTPUT = ROOT / "dist" / "TerraMine-ResourcePack-R10.zip"
+OUTPUT = ROOT / "dist" / "TerraMine-ResourcePack-R11.zip"
 
 
 # User-provided drill reference, cleaned to transparency, plus a matching TerraMine crown icon.
