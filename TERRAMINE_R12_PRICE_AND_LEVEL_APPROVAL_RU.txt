@@ -215,3 +215,42 @@ WAREHOUSE → INVENTORY → PRIVATE_AH (Very Rare+ и положительная
 - /tmeconomy regen default <секунды> или /tmeconomy regen <mine> <секунды>; /tmeconomy regen reset <mine> возвращает общий таймер.
 
 Система не создаёт цены автоматически. Положительные цены задаются владельцем после утверждения баланса. Рыболовный улов хранится отдельно от экономики TM и не продаётся. Общий лимит баланса: 9 000 000 000 000 000 TM. Регенерация по умолчанию не меняется: 6000 тиков = 5 минут.
+
+
+======================================================================
+7. R12.11 — НОВЫЕ КОМАНДЫ ЭКОНОМИКИ И ИГРОВЫХ СИСТЕМ
+======================================================================
+
+Цены и уровни:
+- /tmeconomy set block DIRT <TM>
+- /tmeconomy set tool stone <TM>
+- /tmeconomy set pass stone <TM>
+- /tmeconomy set warehouse 2 <TM>
+- /tmeconomy set upgrade magnet 1 <TM>
+- /tmeconomy free tool|pass|warehouse|upgrade ... — явно разрешить бесплатную покупку.
+- /tmeconomy disable block|tool|pass|warehouse|upgrade ... — отключить цену.
+- /tmeconomy level mine stone <player-level>
+- /tmeconomy level upgrade magnet 1 <player-level>
+
+Формула личного /ah:
+- /tmeconomy ah formula <multiplier> <premium-%>
+- /tmeconomy ah status
+Множитель: 0.01–1000; наценка: 0–1000 процентов от базовой цены за каждый следующий предмет. Исходные значения 2.0× и 1.0% сохранены как настройки, не как утверждённые владельцем цены.
+
+Вероятности при регенерации:
+- /tmeconomy blocks list [mine]
+- /tmeconomy blocks <mine> <MATERIAL> <weight>
+- /tmeconomy blocks reset <mine>
+Вес от 0 до 1 000 000. После первого явного веса остальные разрешённые блоки по умолчанию получают вес 1; вес 0 исключает блок. Если настройка отсутствует, восстанавливается исходный блок.
+
+Квесты:
+- /tmeconomy quest set <id> <daily|weekly> <mine> <material|*> <target> <xp>
+- /tmeconomy quest disable <id>
+- /tmeconomy quest list
+Периоды ежедневный и ISO-недельный; прогресс зависит от открытой шахты и выбранного материала. Владелец сам задаёт цель и EXP-награду.
+
+Удача:
+- /tmeconomy luck <level 1-5> <chance-%>
+Шанс от 0 до 100%; значения не выставляются автоматически.
+
+Примеры чисел выше — синтаксические образцы, не назначенные значения экономики. Сначала владелец утверждает баланс.
