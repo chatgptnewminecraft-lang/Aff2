@@ -165,8 +165,27 @@
             <a id="websitePublicLink" class="text-btn" href="#" target="_blank" rel="noopener" hidden>Открыть публичный сайт ↗</a>
           </article>
           <article class="panel-card website-preview-card">
-            <div class="panel-head"><div><h3>Предпросмотр</h3><p>Локальная копия сайта. Локальное превью видно только из D.Mine. Оно не публикуется для посетителей.</p></div><span class="panel-icon">▣</span></div>
-            <iframe id="websitePreview" title="Предпросмотр сайта TerraMine" sandbox="allow-scripts allow-forms allow-popups" referrerpolicy="no-referrer"></iframe>
+            <div class="panel-head"><div><h3>Живой предпросмотр</h3><p>Загружается реальный index.html сайта и его локальные файлы. Это локальная копия D.Mine, не публичный адрес.</p></div><span class="panel-icon">▣</span></div>
+            <div class="preview-toolbar">
+              <div class="preview-size-controls" role="group" aria-label="Размер предпросмотра">
+                <button class="btn soft active" type="button" data-preview-size="desktop">ПК</button>
+                <button class="btn soft" type="button" data-preview-size="tablet">Планшет</button>
+                <button class="btn soft" type="button" data-preview-size="mobile">Телефон</button>
+              </div>
+              <div class="preview-actions">
+                <button class="btn" type="button" id="reloadWebsitePreview">Обновить ↻</button>
+                <button class="btn" type="button" id="openWebsitePreview">Открыть отдельно ↗</button>
+              </div>
+            </div>
+            <div class="preview-health" id="websitePreviewHealth" role="status">Проверяем файлы витрины…</div>
+            <div class="website-preview-viewport" id="websitePreviewViewport">
+              <iframe id="websitePreview" title="Предпросмотр сайта TerraMine" sandbox="allow-scripts allow-forms allow-popups" referrerpolicy="no-referrer"></iframe>
+            </div>
+            <div class="preview-live-row">
+              <span class="muted tiny">Локальный сайт:</span>
+              <a id="websiteLiveLink" class="text-btn" href="#" target="_blank" rel="noopener" hidden>Открыть включённый локальный сайт ↗</a>
+              <span id="websiteLiveState" class="tiny muted">Выключен</span>
+            </div>
           </article>
         </div>
         <div class="notice warning">Важно: сейчас сайты — статические витрины. Оплата и автоматическая выдача рангов не подключены. После успешной загрузки в Netlify новый проект может быть Private: открой Netlify Dashboard → проект → Make public. Пока не включишь публичный доступ, игроки сайт не увидят. Цены и бонусы витрины — черновик.</div>
