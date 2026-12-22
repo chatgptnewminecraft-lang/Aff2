@@ -139,6 +139,26 @@ public final class TerraMineGameService implements Listener {
             for(int lv=1;lv<=UPGRADE_MAX[Arrays.asList(UPGRADE_KEYS).indexOf(key)];lv++)
                 setDefault("requirements.upgrades."+key+"."+lv,-1);
         }
+        // R12: legacy Magnet gates (50/200/600/1200) were not owner-approved.
+        // Migrate only those exact historical defaults to -1; preserve any custom values.
+        if(!cfg.getBoolean("migrations.r12-unapproved-magnet-levels",false)) {
+            int[] legacy={50,200,600,1200};
+            for(int i=0;i<legacy.length;i++) {
+                String path="requirements.upgrades.magnet."+(i+1);
+                if(cfg.getInt(path,-1)==legacy[i]) cfg.set(path,-1);
+            }
+            cfg.set("migrations.r12-unapproved-magnet-levels",true);
+        }
+        // R12 draft Miner Luck chances make the enchantment engine testable. They are
+        // provisional gameplay values only; prices and player-level requirements stay locked.
+        if(!cfg.getBoolean("migrations.r12-miner-luck-draft",false)) {
+            double[] draft={0.02,0.04,0.06,0.08,0.10};
+            for(int i=0;i<draft.length;i++) {
+                String path="upgrades.miner-luck-chance."+(i+1);
+                if(cfg.getDouble(path,0.0)<=0.0) cfg.set(path,draft[i]);
+            }
+            cfg.set("migrations.r12-miner-luck-draft",true);
+        }
         setDefault("progression.base-xp",100);
         setDefault("progression.linear-xp",35);
         setDefault("progression.quadratic-xp",5);
