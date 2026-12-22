@@ -1460,7 +1460,6 @@ private String toolDisplayName(String mine) {
             else lore.add("§eНажми, чтобы купить следующий пропуск и инструмент.");
             inv.setItem(29,menuItem(Material.BEDROCK,"§8???",lore));
             if(unlocked && required>=0 && toolCost>0 && passCost>0 && level(p)>=required) {
-                holder.stringSlots.put(29,nextId);
                 inv.setItem(33,menuItem(Material.GOLD_INGOT,"§6Открыть следующую локацию",List.of(
                     "§7Сумма: §e"+fmt(safePriceSum(toolCost,passCost))+" TM",
                     "§eНажми для покупки."
@@ -1731,9 +1730,9 @@ private String toolDisplayName(String mine) {
                 else if (holder.stringSlots.containsKey(slot)) selectBurSize(p,holder.stringSlots.get(slot));
             }
             case "TOOLS" -> {
-                if (slot==45) openMainMenu(p);
-                else if (slot==53) p.closeInventory();
-                else if (holder.stringSlots.containsKey(slot)) buyTool(p,holder.stringSlots.get(slot));
+                if(slot==45) openMainMenu(p);
+                else if(slot==53) p.closeInventory();
+                else if(slot==33 && holder.stringSlots.containsKey(slot)) buyTool(p,holder.stringSlots.get(slot));
             }
             case "MINES" -> { if (slot==45) openMainMenu(p); else if (slot==53) p.closeInventory(); }
             case "HISTORY" -> {
