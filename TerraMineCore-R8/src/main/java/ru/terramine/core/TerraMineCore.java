@@ -481,13 +481,38 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             || entity.getItemStack()==null || entity.getItemStack().getType().isAir()
             || basePrice<=0 || calculateAhTotalPrice(basePrice,entity.getItemStack())<0) return false;
         String id=player.getUniqueId().toString();
+        String entityId=entity.getUniqueId().toString();
+        ConfigurationSection existing=lost.getConfigurationSection(id+".items");
+        if(existing!=null) {
+            for(String existingId:existing.getKeys(false)) {
+                String existingPath=id+".items."+existingId;
+                if(!entityId.equals(lost.getString(existingPath+".entity-id",""))) continue;
+                ItemStack durable=lost.getItemStack(existingPath+".stack");
+                if(durable==null || durable.getType().isAir()
+                    || durable.getType()!=entity.getItemStack().getType()
+                    || durable.getAmount()!=entity.getItemStack().getAmount()
+                    || lost.getLong(existingPath+".base-price",0L)!=basePrice) continue;
+                // The same item entity already has a durable /ah journal. A retry
+                // after a crash only removes the original entity; it never creates
+                // a second lot for the same world-item UUID.
+                entity.remove();
+                if(lost.getBoolean(existingPath+".pending",false)) {
+                    consolidatePendingAhEntry(id,existingId);
+                    try { saveLostAtomic(); }
+                    catch(IOException ex) {
+                        getLogger().warning("Existing /ah pickup journal remains pending for "+entityId+": "+ex.getMessage());
+                    }
+                }
+                return true;
+            }
+        }
         String entry=UUID.randomUUID().toString().replace("-","");
         String path=id+".items."+entry;
         lost.set(path+".stack",entity.getItemStack().clone());
         lost.set(path+".base-price",basePrice);
         lost.set(path+".created",System.currentTimeMillis());
         lost.set(path+".pending",true);
-        lost.set(path+".entity-id",entity.getUniqueId().toString());
+        lost.set(path+".entity-id",entityId);
         lost.set(path+".world",entity.getWorld().getName());
         lost.set(path+".chunk-x",entity.getLocation().getBlockX() >> 4);
         lost.set(path+".chunk-z",entity.getLocation().getBlockZ() >> 4);
