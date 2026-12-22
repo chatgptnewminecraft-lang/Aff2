@@ -869,25 +869,9 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
 
     private void handleVoidHeight(CommandSender sender,String[] args) {
-        if(!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
-        if(!(sender instanceof Player player)) { sender.sendMessage(msg("Команда доступна в игре.")); return; }
-        if(args.length!=1) {
-            player.sendMessage(msg("Использование: /setvoidheight <Y>"));
-            player.sendMessage(msg("Текущий порог: §e"+Math.max(74,getConfig().getInt("void.return-below-y",74))+"§f. Возврат срабатывает при Y < порога; минимум порога — 74."));
-            return;
-        }
-        try {
-            int y=Integer.parseInt(args[0]);
-            if(y<74 || y<player.getWorld().getMinHeight() || y>=player.getWorld().getMaxHeight())
-                throw new NumberFormatException();
-            getConfig().set("void.return-below-y",y);
-            saveConfig();
-            player.sendMessage(msg("Порог VOID сохранён: §eY < "+y+"§f. Возврат будет происходить на спавн текущего мира."));
-        } catch(NumberFormatException ex) {
-            player.sendMessage(msg("Порог должен быть целым Y не ниже 74 и не выше "+(player.getWorld().getMaxHeight()-1)+"."));
-        }
+        sender.sendMessage(msg("Автовозврат из пустоты отключён. Порог больше не используется."));
     }
-
+    
     private void handleAdminLevel(CommandSender sender,String[] args) {
         if(!admin(sender)) { sender.sendMessage(msg("Недостаточно прав.")); return; }
         if(args.length!=3 || !(args[0].equalsIgnoreCase("set") || args[0].equalsIgnoreCase("add"))) {
@@ -1461,7 +1445,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         inv.setItem(37, menuItem(Material.FIREWORK_STAR, "§eРежим бога", List.of("§7Переключить /god")));
         inv.setItem(39, menuItem(Material.FEATHER, "§bПолёт", List.of("§7Переключить /fly")));
         inv.setItem(41, menuItem(Material.BEACON, "§aТочка спавна", List.of("§7Сохранить текущую позицию", "§eНажми: /setspawn")));
-        inv.setItem(42, menuItem(Material.CLOCK, "§dПорог VOID", List.of("§7Текущий порог: Y < "+getConfig().getInt("void.return-below-y",74), "§7Изменить: /setvoidheight <Y>")));
+        inv.setItem(42, menuItem(Material.CLOCK, "§7Автовозврат VOID отключён", List.of()));
         inv.setItem(43, menuItem(Material.COMPASS, "§bСтатус карты", List.of("§7Выполнить /tmworld status")));
         inv.setItem(49, menuItem(Material.BARRIER, "§cЗакрыть", List.of("§7Закрыть админ-панель")));
         player.openInventory(inv);
@@ -1511,7 +1495,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             case 37 -> { player.closeInventory(); player.performCommand("god"); }
             case 39 -> { player.closeInventory(); player.performCommand("fly"); }
             case 41 -> { player.closeInventory(); player.performCommand("setspawn"); }
-            case 42 -> { player.closeInventory(); player.sendMessage(msg("Измени порог возврата из пустоты командой /setvoidheight <Y>.")); }
+            case 42 -> { player.closeInventory(); player.sendMessage(msg("Автовозврат из пустоты отключён.")); }
             case 43 -> { player.closeInventory(); player.performCommand("tmworld status"); }
             case 49 -> player.closeInventory();
             default -> { }
