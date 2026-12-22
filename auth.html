@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <title>D.Mine — {{ 'Регистрация' if mode == 'register' else 'Вход' }}</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,Segoe UI,Arial,sans-serif;background:#10151d;color:#eef2fa}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 15% 10%,#25344a 0,transparent 38%),radial-gradient(circle at 90% 90%,#1b3c37 0,transparent 34%),#10151d}
+    .card{width:min(440px,100%);padding:30px;border:1px solid #344256;border-radius:20px;background:rgba(22,31,43,.96);box-shadow:0 24px 80px #0008}
+    .brand{font-size:27px;font-weight:800;letter-spacing:-.7px;margin:0 0 5px;color:#67d8b0}
+    .sub{color:#9eacbd;font-size:13px;margin:0 0 24px}
+    label{display:block;color:#cad3df;font-size:13px;margin:15px 0 7px}
+    input{width:100%;padding:13px 14px;border:1px solid #42536a;border-radius:10px;background:#0f1722;color:#fff;font-size:15px;outline:none}
+    input:focus{border-color:#47cba1;box-shadow:0 0 0 3px #47cba122}
+    button{width:100%;margin-top:22px;padding:13px 16px;border:0;border-radius:10px;background:linear-gradient(135deg,#29b982,#168665);color:#071b15;font-weight:800;font-size:15px;cursor:pointer}
+    .flash{padding:10px 12px;border-radius:9px;margin:8px 0 14px;background:#3b2027;color:#ffb5bc;font-size:13px}
+    .hint{font-size:12px;line-height:1.55;color:#8f9eaf;margin:16px 0 0}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1 class="brand">D.Mine</h1>
+    <p class="sub">{{ 'Создай учётную запись локальной панели' if mode == 'register' else 'Войди в локальную панель управления' }}</p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="flash" role="alert">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    <form method="post" action="{{ url_for(mode) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <label for="email">Электронная почта</label>
+      <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" value="{{ request.form.get('email','') }}">
+      <label for="password">Пароль</label>
+      <input id="password" name="password" type="password" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" required minlength="{{ 10 if mode == 'register' else 1 }}">
+      {% if mode == 'register' %}
+        <label for="confirm">Повтори пароль</label>
+        <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="10">
+      {% endif %}
+      <button type="submit">{{ 'Создать аккаунт' if mode == 'register' else 'Войти' }}</button>
+    </form>
+    <p class="hint">Панель предназначена для локального управления сервером. Не открывай порт D.Mine в публичный Интернет.</p>
+  </main>
+</body>
+</html>
