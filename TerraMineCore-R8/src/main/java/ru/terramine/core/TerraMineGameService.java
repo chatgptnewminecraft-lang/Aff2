@@ -325,12 +325,60 @@ public final class TerraMineGameService implements Listener {
 
     private void ensureCurrentTool(Player p) {
         String id=uid(p);
-        String mine=players.getString(id+".current-tool","");
-        if (mine.isBlank() || !mines.containsKey(mine) || !players.getBoolean(id+".tools."+mine,false) || hasTool(p,mine)) return;
+        String mine=players.getString(id+".current-tool","earth");
+        if(mine.isBlank() || !mines.containsKey(mine) || !players.getBoolean(id+".tools."+mine,false)) {
+            mine="earth";
+            players.set(id+".current-tool",mine);
+            players.set(id+".tools.earth",true);
+            players.set(id+".passes.earth",true);
+        }
+        ItemStack[] storage=p.getInventory().getStorageContents();
+        boolean currentPresent=false;
+        for(int i=0;i<storage.length;i++) {
+            ItemStack item=storage[i];
+            if(!isSpecialTool(item)) continue;
+            if(mine.equals(toolMine(item)) && !currentPresent) currentPresent=true;
+            else storage[i]=null;
+        }
+        ItemStack offhand=p.getInventory().getItemInOffHand();
+        if(isSpecialTool(offhand)) {
+            if(mine.equals(toolMine(offhand)) && !currentPresent) currentPresent=true;
+            else p.getInventory().setItemInOffHand(null);
+        }
+        if(!currentPresent) {
+            ItemStack tool=createTool(mine);
+            if(tool!=null) {
+                Inventory simulated=Bukkit.createInventory(null,storage.length);
+                simulated.setContents(storage);
+                Map<Integer,ItemStack> overflow=simulated.addItem(tool);
+                if(overflow.isEmpty()) storage=simulated.getStorageContents();
+                else p.sendMessage("§eОсвободи слот: текущий персональный инструмент будет выдан при следующем входе.");
+            }
+        }
+        p.getInventory().setStorageContents(storage);
+        p.saveData();
+        refreshCustomUpgradeEnchantments(p);
+    }
+
+    private ItemStack[] prepareStorageForToolSwitch(Player p,String mine) {
         ItemStack tool=createTool(mine);
-        if (tool==null) return;
-        Map<Integer,ItemStack> overflow=p.getInventory().addItem(tool);
-        if (!overflow.isEmpty()) p.sendMessage("§eОсвободи слот: купленный инструмент будет выдан при следующем входе.");
+        if(tool==null) return null;
+        ItemStack[] storage=p.getInventory().getStorageContents();
+        for(int i=0;i<storage.length;i++) {
+            if(isSpecialTool(storage[i])) storage[i]=null;
+            else if(storage[i]!=null) storage[i]=storage[i].clone();
+        }
+        Inventory simulated=Bukkit.createInventory(null,storage.length);
+        simulated.setContents(storage);
+        Map<Integer,ItemStack> overflow=simulated.addItem(tool);
+        return overflow.isEmpty()?simulated.getStorageContents():null;
+    }
+
+    private void applyToolSwitch(Player p,String mine,ItemStack[] preparedStorage) {
+        p.getInventory().setStorageContents(preparedStorage);
+        if(isSpecialTool(p.getInventory().getItemInOffHand())) p.getInventory().setItemInOffHand(null);
+        p.saveData();
+        refreshCustomUpgradeEnchantments(p);
     }
 
     private void applyOwnedEffects(Player p) {
@@ -1927,7 +1975,8 @@ private String toolDisplayName(String mine) {
             p.sendMessage("§eЦена инструмента или пропуска ещё не утверждена. TM не списаны.");
             return;
         }
-        if (p.getInventory().firstEmpty()<0) { p.sendMessage("§cОсвободи слот в инвентаре перед покупкой инструмента."); return; }
+        ItemStack[] preparedStorage=prepareStorageForToolSwitch(p,mine);
+        if(preparedStorage==null) { p.sendMessage("§cНе удалось подготовить инвентарь для нового инструмента. Освободи место и повтори покупку."); return; }
         long total;
         try { total=Math.addExact(toolCost,passCost); } catch (ArithmeticException ex) { p.sendMessage("§cСумма покупки слишком большая."); return; }
         Map<String,Object> updates=new LinkedHashMap<>();
@@ -1937,7 +1986,9 @@ private String toolDisplayName(String mine) {
         updates.put(uid(p)+".current-tool-efficiency",0);
         updates.put(uid(p)+".upgrades.efficiency",0);
         if (!txSucceeded(p,transact(p,"Покупка инструмента "+mine,-total,updates))) return;
-        giveTool(p,mine);
+        applyToolSwitch(p,mine,preparedStorage);
+        save(players,playersFile);
+        p.sendMessage("§aИнструмент обновлён. Старый инструмент текущей шахты убран из инвентаря.");
         openTools(p);
     }
 
