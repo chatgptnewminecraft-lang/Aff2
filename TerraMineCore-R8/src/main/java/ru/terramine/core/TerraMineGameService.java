@@ -2829,11 +2829,6 @@ private String toolDisplayName(String mine) {
 
         if (!p.getWorld().getName().equalsIgnoreCase(MAP_WORLD)) { e.setCancelled(true); Entity invalidCatch=e.getCaught(); if (invalidCatch!=null) invalidCatch.remove(); return; }
         Entity caught=e.getCaught();
-            if (caught!=null) caught.remove();
-            p.sendMessage("§cРыбачить можно только в шахте «Рыбалка» с удочкой TerraMine. Включи /tmfishroad.");
-            return;
-        }
-        Entity caught=e.getCaught();
         if (!(caught instanceof Item item)) { e.setCancelled(true); if (caught!=null) caught.remove(); return; }
         ItemStack originalStack=item.getItemStack().clone();
         Material original=originalStack.getType();
@@ -2893,7 +2888,7 @@ private String toolDisplayName(String mine) {
         save(players,playersFile);
         addXp(p,Math.max(0,cfg.getLong("xp.fishing",0)),"Рыбалка");
         p.sendMessage("§bУлов: §f"+pretty(loot)+" §7— отправлен в "+destination+".");
-        }
+    }    }
 
     private void collectMagnetItem(Player p,Item item) {
         if(item==null || item.isDead() || !item.isValid()) return;
