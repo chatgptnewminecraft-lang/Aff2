@@ -2096,30 +2096,44 @@ private String toolDisplayName(String mine) {
 
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onEntityPickup(EntityPickupItemEvent e) {
-        if (e.isCancelled() || !(e.getEntity() instanceof Player p)) return;
+        if(e.isCancelled() || !(e.getEntity() instanceof Player p)) return;
         ItemStack stack=e.getItem().getItemStack();
-        if (isSpecialTool(stack)) { e.setCancelled(true); return; }
-        if (!(isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType()))) return;
-        if (hasPendingTransaction(p.getUniqueId())) { e.setCancelled(true); return; }
-        if (hasWarehouseSpace(p,stack.getType(),stack.getAmount())
-            && addWarehouse(p,stack.getType(),stack.getAmount())) {
-            e.setCancelled(true);
-            e.getItem().remove();
-            p.sendMessage("§aПредмет автоматически отправлен на склад.");
-            return;
-        }
-        // When the warehouse is full, use the normal inventory first. Only the
-        // approved very-rare+ mine resources can enter the player's private /ah queue.
-        if (!fitsInPlayerInventory(p,stack) && isAuctionableRareResource(stack.getType())) {
-            long basePrice=salePrice(stack.getType());
-            if(basePrice<=0) return; // Never create a free/zero-priced buyback lot.
-            e.setCancelled(true);
-            if(core.addOverflowToAh(p,e.getItem(),basePrice)) {
-                e.getItem().remove();
-                p.sendMessage("§eСклад и инвентарь заполнены. Редкий предмет отправлен в /ah по цене ×2.");
-            } else {
-                e.setCancelled(false);
-                p.sendMessage("§cНе удалось сохранить лот /ah. Предмет оставлен на земле.");
+        if(isSpecialTool(stack)) { e.setCancelled(true); return; }
+        if(!(isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType()))) return;
+        if(hasPendingTransaction(p.getUniqueId())) { e.setCancelled(true); return; }
+
+        boolean warehouseFits=hasWarehouseSpace(p,stack.getType(),stack.getAmount());
+        boolean inventoryFits=fitsInPlayerInventory(p,stack);
+        boolean rareAuctionable=isAuctionableRareResource(stack.getType());
+        long basePrice=rareAuctionable?salePrice(stack.getType()):0L;
+        ResourceDeliveryPlan.Destination destination=ResourceDeliveryPlan.choose(
+            warehouseFits,inventoryFits,rareAuctionable,basePrice);
+        switch(destination) {
+            case WAREHOUSE -> {
+                e.setCancelled(true);
+                if(addWarehouse(p,stack.getType(),stack.getAmount())) {
+                    e.getItem().remove();
+                    p.sendMessage("§aПредмет автоматически отправлен на склад.");
+                } else {
+                    p.sendMessage("§cНе удалось сохранить предмет на склад. Он оставлен на земле; не подбирай повторно до проверки журнала.");
+                }
+            }
+            case INVENTORY -> {
+                // Let Bukkit complete the ordinary pickup; the storage simulation
+                // has already confirmed that the entire stack fits.
+            }
+            case PRIVATE_AH -> {
+                e.setCancelled(true);
+                if(core.addOverflowToAh(p,e.getItem(),basePrice)) {
+                    p.sendMessage("§eСклад и инвентарь заполнены. Очень редкий ресурс отправлен в личный /ah.");
+                } else {
+                    e.setCancelled(false);
+                    p.sendMessage("§cНе удалось сохранить лот /ah. Предмет оставлен на земле.");
+                }
+            }
+            case REJECT -> {
+                // Common/ordinary items are never converted into free AH lots.
+                // With a full inventory Bukkit simply leaves the source entity on the ground.
             }
         }
     }
