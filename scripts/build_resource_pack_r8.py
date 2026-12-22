@@ -92,6 +92,22 @@ def vanilla_handheld_model(item: str) -> bytes:
         "textures": {"layer0": f"minecraft:item/{item}"},
     }, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
+def clover_png() -> bytes:
+    """Original four-leaf clover GUI sprite, 32x32 transparent."""
+    size = 32
+    pixels = [[(0, 0, 0, 0) for _ in range(size)] for _ in range(size)]
+    for y in range(size):
+        for x in range(size):
+            stem = 15 <= y <= 28 and abs(x - (16 + (y-15)//3)) <= 1
+            leaf = any(((x-cx)/5.5)**2 + ((y-cy)/5.5)**2 <= 1 for cx,cy in [(10,10),(21,10),(10,20),(21,20)])
+            if stem or leaf:
+                pixels[y][x] = (34, 105, 50, 255) if stem or x > 17 else (76, 195, 91, 255)
+                if leaf and (x+y)%7==0: pixels[y][x]=(135, 225, 119, 255)
+    def chunk(t, data):
+        return struct.pack(">I",len(data))+t+data+struct.pack(">I",zlib.crc32(t+data)&0xffffffff)
+    raw=b"".join(b"\\x00"+bytes(c for px in row for c in px) for row in pixels)
+    return b"\\x89PNG\\r\\n\\x1a\\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
+
 def main() -> None:
     if not SOURCE.is_file():
         raise SystemExit(f"Base ZIP not found: {SOURCE}")
@@ -175,6 +191,12 @@ CustomModelData:
         "assets/terramine/models/item/crown.json": generated_model(
             "terramine:item/crown"),
         "assets/terramine/textures/item/crown.png": CROWN_PNG,
+        "assets/minecraft/models/item/lime_dye.json": (
+            json.dumps({"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/lime_dye"},
+                "overrides":[{"predicate":{"custom_model_data":20261272},"model":"terramine:item/clover"}]},indent=2)+"\\n"
+        ).encode("utf-8"),
+        "assets/terramine/models/item/clover.json": generated_model("terramine:item/clover"),
+        "assets/terramine/textures/item/clover.png": clover_png(),
         "assets/minecraft/models/item/iron_nugget.json": (
             json.dumps({
                 "parent": "minecraft:item/generated",
