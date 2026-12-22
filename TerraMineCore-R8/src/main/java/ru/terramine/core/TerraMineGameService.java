@@ -2020,6 +2020,21 @@ private String toolDisplayName(String mine) {
         player.openInventory(inv);
     }
 
+    private double blockWeightTotal(MineDef mine) {
+        double total=0.0;
+        for(Material material:mine.blocks.keySet()) {
+            double weight=cfg.getDouble("mining.block-weights."+mine.id+"."+material.name(),0.0);
+            if(Double.isFinite(weight)&&weight>0.0) total+=weight;
+        }
+        return total;
+    }
+
+    private double nextBlockWeight(double current) {
+        double[] steps={0.0,0.1,0.25,0.5,1.0,2.0,4.0,10.0,25.0,50.0,100.0};
+        for(int i=0;i<steps.length;i++) if(Math.abs(steps[i]-current)<0.000001) return steps[(i+1)%steps.length];
+        return 0.0;
+    }
+
     private boolean hasUnlockedNinthMine(Player p) {
         List<MineDef> order=new ArrayList<>(mines.values());
         if(order.size()<9) return false;
