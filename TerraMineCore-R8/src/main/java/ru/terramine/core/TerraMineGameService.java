@@ -181,8 +181,27 @@ public final class TerraMineGameService implements Listener {
             setDefault("prices.passes."+id,0L);
             setDefault("xp.mine."+id,0);
         }
-        // Sale prices are deliberately zero until the owner approves the economy table.
-        for (Material m:allMineMaterials()) setDefault("prices.blocks."+m.name(),0L);
+        // Draft prices are stored separately and remain disabled until an OP explicitly enables them.
+        setDefault("economy.draft.enabled",false);
+        for(Map.Entry<String,Long> entry:EconomyDraft.prices().entrySet())
+            setDefault("economy.draft.prices."+entry.getKey(),entry.getValue());
+        for(Map.Entry<String,Integer> entry:EconomyDraft.requirements().entrySet())
+            setDefault("economy.draft.requirements."+entry.getKey(),entry.getValue());
+        for(Material material:allMineMaterials()) setDefault("prices.blocks."+material.name(),0L);
+        setDefault("mining.random-regeneration.enabled",true);
+        setDefault("mining.regeneration-seconds",300);
+        for(MineDef mine:mines.values()) {
+            EnumMap<Rarity,Integer> counts=new EnumMap<>(Rarity.class);
+            for(Rarity rarity:mine.blocks.values()) counts.merge(rarity,1,Integer::sum);
+            for(Map.Entry<Material,Rarity> entry:mine.blocks.entrySet()) {
+                double base=switch(entry.getValue()) {
+                    case COMMON -> 100.0; case UNCOMMON -> 25.0; case RARE -> 10.0;
+                    case VERY_RARE -> 4.0; case LEGENDARY -> 2.0; case MYTHIC -> 0.5; case SECRET -> 0.1;
+                };
+                setDefault("mining.block-weights."+mine.id+"."+entry.getKey().name(),
+                    base/Math.max(1,counts.getOrDefault(entry.getValue(),1)));
+            }
+        }
         // Temporary XP values are configurable and are not TM prices.
         setDefault("xp.blocks.DIRT",1); setDefault("xp.blocks.GRASS_BLOCK",1);
         setDefault("xp.blocks.COARSE_DIRT",1); setDefault("xp.blocks.PODZOL",3);
@@ -249,7 +268,7 @@ public final class TerraMineGameService implements Listener {
 
         MineDef logging=new MineDef("logging","Лесорубка","топор",113,153,0,97,8,48);
         add(logging,Rarity.COMMON,Material.OAK_LOG,Material.BIRCH_LOG);
-        add(logging,Rarity.UNCOMMON,Material.SPRUCE_LOG,Material.ACACIA_LOG);
+        add(logging,Rarity.UNCOMMON,Material.DARK_OAK_LOG,Material.SPRUCE_LOG,Material.ACACIA_LOG);
         add(logging,Rarity.RARE,Material.BAMBOO_PLANKS);
         add(logging,Rarity.VERY_RARE,Material.JUNGLE_LOG);
         add(logging,Rarity.MYTHIC,Material.MANGROVE_LOG);
@@ -264,7 +283,7 @@ public final class TerraMineGameService implements Listener {
         add(wool,Rarity.VERY_RARE,Material.GRAY_WOOL);
         add(wool,Rarity.LEGENDARY,Material.YELLOW_WOOL);
         add(wool,Rarity.MYTHIC,Material.RED_WOOL);
-        add(wool,Rarity.SECRET,Material.CYAN_WOOL); // Выбран новый цвет для секретной шерсти.
+        // Secret wool remains empty until the owner chooses its color.
         mines.put(wool.id,wool);
 
         MineDef hoe=new MineDef("hoe","Мотыга","мотыга",219,267,0,97,0,48);
@@ -962,14 +981,49 @@ public final class TerraMineGameService implements Listener {
         if(mine.equals("depths")) return false;
         String previous=order.get(index-1);
         if(previous.equals("depths") || !players.getBoolean(uid(p)+".tools."+previous,false)) return false;
-        int required=cfg.getInt("requirements.mines."+mine,-1);
+        int required=requiredLevel("requirements.mines."+mine);
         if(required<0 || level(p)<required) return false;
         return players.getBoolean(uid(p)+".passes."+mine,false);
     }
 
     private boolean isAllowedResource(Material m) { return resourceMaterials.contains(m) && !fishingMaterials.contains(m); }
-    private long salePrice(Material m) { return Math.max(0,cfg.getLong("prices.blocks."+m.name(),0)); }
-    private long price(String path) { return Math.max(0,cfg.getLong(path,0)); }
+    private long salePrice(Material material) { return price("prices.blocks."+material.name()); }
+    private long price(String path) {
+        long explicit=cfg.getLong(path,0L);
+        if(explicit>0L || !cfg.getBoolean("economy.draft.enabled",false)) return Math.max(0L,explicit);
+        return Math.max(0L,cfg.getLong("economy.draft."+path,explicit));
+    }
+    private int requiredLevel(String path) {
+        int explicit=cfg.getInt(path,-1);
+        if(explicit>=1 || !cfg.getBoolean("economy.draft.enabled",false)) return explicit;
+        return cfg.getInt("economy.draft."+path,explicit);
+    }
+    private Material randomRegenerationMaterial(MineDef mine,Material original) {
+        if(!cfg.getBoolean("mining.random-regeneration.enabled",true)||mine==null) return original;
+        double total=0.0;
+        for(Material material:mine.blocks.keySet()) {
+            double weight=cfg.getDouble("mining.block-weights."+mine.id+"."+material.name(),0.0);
+            if(Double.isFinite(weight)&&weight>0.0) total+=weight;
+        }
+        if(!Double.isFinite(total)||total<=0.0) return original;
+        double roll=ThreadLocalRandom.current().nextDouble(total);
+        for(Material material:mine.blocks.keySet()) {
+            double weight=cfg.getDouble("mining.block-weights."+mine.id+"."+material.name(),0.0);
+            if(!Double.isFinite(weight)||weight<=0.0) continue;
+            roll-=weight;
+            if(roll<0.0) return material;
+        }
+        return original;
+    }
+    private void scheduleMineRegeneration(MineDef mine,Location location,BlockData original) {
+        long seconds=Math.max(1L,Math.min(86400L,cfg.getLong("mining.regeneration-seconds",300L)));
+        Bukkit.getScheduler().runTaskLater(core,()->{
+            if(location.getWorld()==null || !location.getBlock().getType().isAir()) return;
+            Material replacement=randomRegenerationMaterial(mine,original.getMaterial());
+            if(replacement==original.getMaterial()) location.getBlock().setBlockData(original,false);
+            else location.getBlock().setType(replacement,false);
+        },Math.max(20L,seconds*20L));
+    }
     private String fmt(long value) { return String.format(Locale.US,"%,d",value); }
 
     private void saveAtomic(YamlConfiguration yaml,File file) throws IOException {
@@ -1151,29 +1205,25 @@ public final class TerraMineGameService implements Listener {
 
     private void sellAll(Player p) {
         Map<Material,Long> items=warehouseItems(p);
-        if (items.isEmpty()) { p.sendMessage("§eСклад пуст."); openWarehouse(p); return; }
-        long total=0;
-        List<String> missing=new ArrayList<>();
+        if(items.isEmpty()){p.sendMessage("§eСклад пуст.");openWarehouse(p);return;}
+        EconomySalePlan plan;
         try {
-            for (Map.Entry<Material,Long> entry:items.entrySet()) {
-                long unit=salePrice(entry.getKey());
-                if (unit<=0) { missing.add(entry.getKey().name()); continue; }
-                total=Math.addExact(total,Math.multiplyExact(unit,entry.getValue()));
-            }
-        } catch (ArithmeticException ex) {
-            p.sendMessage("§cСумма продажи слишком большая. Операция отменена."); return;
-        }
-        if (!missing.isEmpty()) {
-            p.sendMessage("§eПродажа отменена: не заданы цены для "+String.join(", ",missing)+". Ничего не списано.");
+            plan=EconomySalePlan.create(items,this::salePrice);
+            if(plan.total()>0L) Math.addExact(core.getTMBalance(p.getUniqueId()),plan.total());
+        } catch(ArithmeticException ex) {
+            p.sendMessage("§cСумма продажи слишком большая или баланс TM переполнен. Ничего не изменено.");
             return;
         }
-        if (total<=0) { p.sendMessage("§eЦены продажи ещё не утверждены. Ничего не продано."); return; }
-        try { Math.addExact(core.getTMBalance(p.getUniqueId()),total); }
-        catch (ArithmeticException ex) { p.sendMessage("§cБаланс TM переполнен. Продажа отменена."); return; }
+        if(plan.isEmpty()){p.sendMessage("§eДля предметов на складе пока нет утверждённых цен. Ничего не продано.");openWarehouse(p);return;}
         Map<String,Object> updates=new LinkedHashMap<>();
-        updates.put(uid(p)+".warehouse.items",null);
-        if (!txSucceeded(p,transact(p,"Продажа всего склада",total,updates))) return;
-        p.sendMessage("§aВесь склад продан за §e"+fmt(total)+" TM§a.");
+        for(Map.Entry<Material,Long> entry:plan.saleable().entrySet())
+            updates.put(uid(p)+".warehouse.items."+entry.getKey().name(),null);
+        String reason=plan.unpriced().isEmpty()?"Продажа всего склада":"Частичная продажа склада";
+        if(!txSucceeded(p,transact(p,reason,plan.total(),updates)))return;
+        p.sendMessage("§aПродано ресурсов на §e"+fmt(plan.total())+" TM§a.");
+        if(!plan.unpriced().isEmpty())
+            p.sendMessage("§eБез утверждённой цены оставлено на складе: §f"+
+                String.join(", ",plan.unpriced().stream().map(Enum::name).toList()));
         openWarehouse(p);
     }
 
@@ -1434,7 +1484,7 @@ public final class TerraMineGameService implements Listener {
             int max=UPGRADE_MAX[dataIndex];
             int current=upgrade(p,key),next=current+1;
             long cost=price("prices.upgrades."+key+"."+next);
-            int required=cfg.getInt("requirements.upgrades."+key+"."+next,-1);
+            int required=requiredLevel("requirements.upgrades."+key+"."+next);
             boolean compatible=!(key.equals("efficiency") && !active.equals("stone"));
             boolean configured=!key.equals("power")
                 && (!key.equals("miner_luck") || cfg.getDouble("upgrades.miner-luck-chance."+next,0.0)>0.0);
@@ -1568,7 +1618,7 @@ private String toolDisplayName(String mine) {
         if(index>=0 && index+1<order.size()) {
             String nextId=order.get(index+1);
             MineDef next=mines.get(nextId);
-            int required=cfg.getInt("requirements.mines."+nextId,-1);
+            int required=requiredLevel("requirements.mines."+nextId);
             long toolCost=price("prices.tools."+nextId);
             long passCost=price("prices.passes."+nextId);
             List<String> lore=new ArrayList<>();
@@ -2019,10 +2069,7 @@ private String toolDisplayName(String mine) {
         players.set(uid(p)+".stats.mine."+mine.id,ProgressionMath.saturatedAdd(players.getLong(uid(p)+".stats.mine."+mine.id,0L),1L,Long.MAX_VALUE/2));
         awardMinerLuck(p,mine,type);
         save(players,playersFile);
-        long delay=Math.max(20L,cfg.getLong("warehouse.regen-ticks",6000L));
-        Bukkit.getScheduler().runTaskLater(core,()->{
-            if(loc.getWorld()!=null && loc.getBlock().getType().isAir()) loc.getBlock().setBlockData(restore,false);
-        },delay);
+        scheduleMineRegeneration(mine,loc,restore);
         return true;
     }
 
@@ -2203,10 +2250,7 @@ private String toolDisplayName(String mine) {
         players.set(playerPath+".stats.mine."+mine.id,ProgressionMath.saturatedAdd(players.getLong(playerPath+".stats.mine."+mine.id,0L),1L,Long.MAX_VALUE/2));
         awardMinerLuck(p,mine,type);
         save(players,playersFile);
-        long delay=Math.max(20,cfg.getLong("warehouse.regen-ticks",6000));
-        Bukkit.getScheduler().runTaskLater(core,()->{
-            if (loc.getWorld()!=null && loc.getBlock().getType().isAir()) loc.getBlock().setBlockData(restore,false);
-        },delay);
+        scheduleMineRegeneration(mine,loc,restore);
         applyBurToFace(p,mine,block);
     }
 
