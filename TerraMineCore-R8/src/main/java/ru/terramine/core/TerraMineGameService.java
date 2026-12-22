@@ -1456,6 +1456,8 @@ private String toolDisplayName(String mine) {
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
     }
 
+    public void openLeaderboardMenu(Player viewer) { if(viewer!=null && viewer.isOnline()) openLeaderboard(viewer,0); }
+
     private void openLeaderboard(Player viewer) { openLeaderboard(viewer,0); }
 
     private void openLeaderboard(Player viewer,int requestedTab) {
