@@ -40,4 +40,13 @@ class FishingAccessPolicyTest {
         assertFalse(FishingAccessPolicy.isSafeLanding(true,true,true,false,false));
         assertFalse(FishingAccessPolicy.isSafeLanding(true,true,true,true,true));
     }
+    @Test
+    void returnPortalTracksTheCurrentLandingLocation() {
+        assertTrue(FishingAccessPolicy.isReturnTrigger(true,0,0,0));
+        assertTrue(FishingAccessPolicy.isReturnTrigger(true,2,3,2));
+        assertFalse(FishingAccessPolicy.isReturnTrigger(false,0,0,0));
+        assertFalse(FishingAccessPolicy.isReturnTrigger(true,2.01,0,0));
+        assertFalse(FishingAccessPolicy.isReturnTrigger(true,0,3.01,0));
+        assertFalse(FishingAccessPolicy.isReturnTrigger(true,0,0,-2.01));
+    }
 }

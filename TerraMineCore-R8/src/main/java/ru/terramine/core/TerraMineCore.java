@@ -1367,7 +1367,9 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         Location at=e.getTo();
         for(String id:sec.getKeys(false)) {
             String base="portals."+id;
-            if(!at.getWorld().getName().equals(getConfig().getString(base+".source-world",""))) continue;
+            boolean dynamicFishingReturn=id.equalsIgnoreCase("fishing_return")
+                && getConfig().getBoolean("fishing.entry.auto-teleport",true);
+            if(!dynamicFishingReturn && !at.getWorld().getName().equals(getConfig().getString(base+".source-world",""))) continue;
             boolean inside;
             if(getConfig().contains(base+".source-min-x")) {
                 inside=at.getBlockX()>=getConfig().getInt(base+".source-min-x")
@@ -1380,6 +1382,19 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 double x=getConfig().getDouble(base+".source-x"),y=getConfig().getDouble(base+".source-y"),z=getConfig().getDouble(base+".source-z");
                 double radius=getConfig().getDouble(base+".radius",1.8);
                 inside=Math.abs(at.getX()-x)<=radius && Math.abs(at.getY()-y)<=3 && Math.abs(at.getZ()-z)<=radius;
+            }
+            if(dynamicFishingReturn) {
+                String fishingWorldName=getConfig().getString("fishing.entry.world","world");
+                World fishingWorld=Bukkit.getWorld(fishingWorldName);
+                Location fishingLanding=fishingWorld==null?null:new Location(fishingWorld,
+                    getConfig().getDouble("fishing.entry.x",289.5),
+                    getConfig().getDouble("fishing.entry.y",110.0),
+                    getConfig().getDouble("fishing.entry.z",6.5));
+                inside=fishingLanding!=null && gameService!=null
+                    && gameService.isSafeFishingLanding(fishingLanding)
+                    && FishingAccessPolicy.isReturnTrigger(at.getWorld().equals(fishingWorld),
+                        at.getX()-fishingLanding.getX(),at.getY()-fishingLanding.getY(),
+                        at.getZ()-fishingLanding.getZ());
             }
             if(!inside) continue;
             String required=getConfig().getString(base+".requires-pass",id);

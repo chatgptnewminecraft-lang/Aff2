@@ -266,6 +266,7 @@ CI НЕ подтверждает Paper startup, Bukkit event ordering, визу�
 [x] Стартовая точка сверена с приложенным миром: `world 289.5 110 6.5`, пол stone_bricks (Y=109), воздух на уровне ног и головы (Y=110/111), рядом вода.
 [x] OP может встать на другую сухую площадку внутри зоны и выполнить `/tmfishroad setspawn`; координаты, yaw/pitch и мир сохраняются в config.yml.
 [x] Переключатель `fishing.entry.auto-teleport: false` оставляет обычную точку назначения портала.
+[x] Обратный портал `fishing_return` динамически следует за текущей `fishing.entry` и не остаётся на старых координатах после `/tmfishroad setspawn`.
 [ ] Paper runtime QA: проверить вход/выход портала в игре, безопасную посадку и ручную перенастройку.
 - CI run #235: `51033357601`, commit `3e997030a31bab753856ff8099c3e55e0afa57d3`, conclusion: success.
 - Paper 1.20.1 compile: success. Unit tests: 38 passed, 0 failures, 0 errors, 0 skipped.
@@ -273,3 +274,6 @@ CI НЕ подтверждает Paper startup, Bukkit event ordering, визу�
 - Resource pack SHA-1: `d0787497c7f823ace17eba2f0cadc00832ded01a`; SHA-256: `ab3bc7d6726f285141828a7db99c1cc5ccfe0d298c6c1ef28e58294ea909f52d`.
 - Установочный ZIP: CRC pass, SHA256SUMS pass, два preview-сайта pass, SQLite/session/pyc/runtime отсутствуют.
 - [ ] Paper runtime QA для входа/выхода портала, проверки точки посадки и ручной перенастройки остаётся обязательным.
+
+- [x] Unit test покрывает радиус возвратного портала и проверку того же мира.
+- [ ] Paper runtime QA по входу/выходу после перенастройки точки остаётся открытым.

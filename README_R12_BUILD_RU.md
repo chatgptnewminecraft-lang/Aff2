@@ -49,3 +49,5 @@ R12.3 fishing guard: cast/catch require both the player and fishing hook to rema
 Fishing entry point (R12.4): entering the portal with ID `fishing` routes directly to the configured safe pad in the fishing mine, not to the generic portal target. The default `world` landing is `289.5 110 6.5` (facing west), verified against the supplied map snapshot: solid stone-brick floor with two air blocks above and adjacent to the pond. OP can stand at another safe spot inside the fishing mine and run `/tmfishroad setspawn` to update the target. Set `fishing.entry.auto-teleport: false` to use the normal portal destination.
 
 The final documentation and install archive are rebuilt by the same CI workflow after README/handoff updates; the exact package run, source commit, unit-test count and JAR hash are recorded in the root `BUILD_VERIFICATION_R12.txt` inside the ZIP.
+
+The paired return portal (ID `fishing_return`) now tracks the currently configured `fishing.entry` landing pad dynamically. Changing the pad with `/tmfishroad setspawn` therefore moves the return trigger with it; no stale source coordinates need manual re-binding. This remains subject to Paper runtime QA.
