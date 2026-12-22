@@ -6,12 +6,13 @@ on:
       - "TerraMineCore-R8/**"
       - "scripts/**"
       - "TerraMine-ResourcePack.zip"
-      - "INSTALL_NOTES_R8_RU.txt"
+      - "INSTALL_NOTES_R12_RU.txt"
       - "CHECKLIST_R8_RU.md"
       - "TERRAMINE_R10_ЦЕНЫ_И_УРОВНИ_НА_УТВЕРЖДЕНИЕ.txt"
       - "TERRAMINE_R12_PRICE_AND_LEVEL_APPROVAL_RU.txt"
       - "AI_HANDOFF_R8_RU.md"
-      - "README_R8_BUILD.md"
+      - "README_R12_BUILD_RU.md"
+      - "INSTALL_NOTES_R12_RU.txt"
       - "R12_HANDOFF_CHECKLIST_RU.md"
       - "app.py"
       - "app.html"
@@ -58,7 +59,7 @@ jobs:
           if count != 1:
               raise SystemExit(f"Expected one resource-pack SHA-1 in config.yml, updated {count}")
           config.write_text(data,encoding="utf-8")
-          notes=pathlib.Path("INSTALL_NOTES_R8_RU.txt")
+          notes=pathlib.Path("INSTALL_NOTES_R12_RU.txt")
           note_text=notes.read_text(encoding="utf-8")
           if "R12 resource-pack SHA-1:" not in note_text:
               notes.write_text(note_text+"\nR12 resource-pack SHA-1: "+digest+"\n",encoding="utf-8")
@@ -89,13 +90,13 @@ jobs:
           python scripts/build_r12_checklist_pdf.py
           cp TerraMineCore-R8/target/TerraMineCore-0.5.9-R12.jar "$ROOT/plugin/"
           cp dist/TerraMine-ResourcePack-R12.zip "$ROOT/resource-pack/"
-          cp INSTALL_NOTES_R8_RU.txt "$ROOT/docs/"
+          cp INSTALL_NOTES_R12_RU.txt "$ROOT/docs/"
           cp CHECKLIST_R8_RU.md "$ROOT/docs/"
           cp R12_HANDOFF_CHECKLIST_RU.md "$ROOT/docs/"
           cp AI_HANDOFF_R8_RU.md "$ROOT/docs/"
           cp TERRAMINE_R12_CHECKLIST_RU.pdf "$ROOT/docs/"
           cp TERRAMINE_R12_PRICE_AND_LEVEL_APPROVAL_RU.txt "$ROOT/docs/"
-          cp README_R8_BUILD.md "$ROOT/docs/"
+          cp README_R12_BUILD_RU.md "$ROOT/docs/"
           cat > "$ROOT/SCREENSHOTS_PENDING.txt" <<'EOF'
           Скриншоты из Paper 1.20.1 пока не приложены.
           Причина: плагин ещё не установлен и не проверен в игровом сервере.
