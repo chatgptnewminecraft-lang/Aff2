@@ -1541,7 +1541,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             case 28 -> { player.closeInventory(); player.performCommand("tmreset "+player.getName()+" levels"); }
             case 30 -> { player.closeInventory(); player.performCommand("setspawn"); }
             case 32 -> { player.closeInventory(); player.performCommand("tmadmininteract "+(adminInteractEnabled?"off":"on")); }
-            case 34 -> { player.closeInventory(); if(gameService!=null) gameService.openMainMenu(player); player.performCommand("menu"); }
+            case 34 -> { player.closeInventory(); if(gameService!=null) gameService.openLeaderboardMenu(player); }
             case 37 -> { player.closeInventory(); player.performCommand("god"); }
             case 39 -> { player.closeInventory(); player.performCommand("fly"); }
             case 41 -> { player.closeInventory(); player.performCommand("tmwater give "+player.getName()+" STONE_BUTTON 8"); }
