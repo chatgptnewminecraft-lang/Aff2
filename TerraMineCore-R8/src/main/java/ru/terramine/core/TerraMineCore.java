@@ -482,6 +482,11 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             || basePrice<=0 || calculateAhTotalPrice(basePrice,entity.getItemStack())<0) return false;
         String id=player.getUniqueId().toString();
         String entityId=entity.getUniqueId().toString();
+        String receipt="entity-receipts."+entityId;
+        if(!lost.getString(receipt+".player","").isBlank()) {
+            entity.remove();
+            return true;
+        }
         ConfigurationSection existing=lost.getConfigurationSection(id+".items");
         if(existing!=null) {
             for(String existingId:existing.getKeys(false)) {
@@ -513,6 +518,11 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         lost.set(path+".created",System.currentTimeMillis());
         lost.set(path+".pending",true);
         lost.set(path+".entity-id",entityId);
+        lost.set(receipt+".player",id);
+        lost.set(receipt+".material",entity.getItemStack().getType().name());
+        lost.set(receipt+".amount",entity.getItemStack().getAmount());
+        lost.set(receipt+".base-price",basePrice);
+        lost.set(receipt+".created",System.currentTimeMillis());
         lost.set(path+".world",entity.getWorld().getName());
         lost.set(path+".chunk-x",entity.getLocation().getBlockX() >> 4);
         lost.set(path+".chunk-z",entity.getLocation().getBlockZ() >> 4);
