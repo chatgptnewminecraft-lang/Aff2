@@ -1661,7 +1661,7 @@ private String toolDisplayName(String mine) {
             inv.setItem(slots[i],menuItem(material,name,lore));
         }
         boolean enabled=players.getBoolean(uid(p)+".bur.enabled",false);
-        inv.setItem(4,menuItem(Material.PISTON,"§6БУР • "+(enabled?"§aВКЛ":"§cВЫКЛ"),List.of(
+        inv.setItem(4,menuItem(Material.BARRIER,"§6БУР • "+(enabled?"§aВКЛ":"§cВЫКЛ"),List.of(
             "§7Выбранный размер: §e"+selected+"×"+selected,
             "§7Добыча: только плоскость перед игроком.",
             "§7Только разрешённые блоки этой шахты.",
