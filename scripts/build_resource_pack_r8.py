@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a verified TerraMine V2 R10 resource pack from the checked-in base ZIP."""
+"""Build a verified TerraMine V2 R12 resource pack from the checked-in base ZIP."""
 from __future__ import annotations
 import json
 import base64
@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "TerraMine-ResourcePack.zip"
-OUTPUT = ROOT / "dist" / "TerraMine-ResourcePack-R11.zip"
+OUTPUT = ROOT / "dist" / "TerraMine-ResourcePack-R12.zip"
 
 
 # User-provided drill reference, cleaned to transparency, plus a matching TerraMine crown icon.
