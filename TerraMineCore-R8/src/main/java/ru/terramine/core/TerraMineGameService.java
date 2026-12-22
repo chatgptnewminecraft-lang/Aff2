@@ -1456,36 +1456,76 @@ private String toolDisplayName(String mine) {
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
     }
 
-    private void openLeaderboard(Player viewer) {
-        MenuHolder holder=new MenuHolder("LEADERBOARD");
+    private void openLeaderboard(Player viewer) { openLeaderboard(viewer,0); }
+
+    private void openLeaderboard(Player viewer,int requestedTab) {
+        MenuHolder holder=new MenuHolder("LEADERBOARD",Math.max(0,Math.min(3,requestedTab)));
         Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Таблица лидеров");
         fillFrame(inv);
-        inv.setItem(4,menuItem(Material.GOLDEN_HELMET,"§6§lКОРОНА • ТАБЛИЦА ЛИДЕРОВ",List.of("§7Топ-3 по времени, балансу и добыче","§7Админ: /leaderboard reset <ник>")));
-        addLeaderboardColumn(inv,10,"§eВремя в игре","playtime");
-        addLeaderboardColumn(inv,19,"§aБаланс TM","money");
-        addLeaderboardColumn(inv,28,"§bДобыто блоков","blocks");
+        inv.setItem(4,menuItem(Material.GOLDEN_HELMET,"§6§lКОРОНА • ТАБЛИЦА ЛИДЕРОВ",List.of(
+            "§7Топ игроков TerraMine",
+            "§7Блоки • Монеты • Уровень • Время",
+            "§8Администратор: /leaderboard reset <ник> <тип>"
+        )));
+        String[] metricIds={"blocks","money","level","playtime"};
+        String[] tabNames={"§bБлоки","§6Монеты TM","§dУровень","§eВремя"};
+        Material[] tabIcons={Material.DIAMOND_PICKAXE,Material.GOLD_NUGGET,Material.EXPERIENCE_BOTTLE,Material.CLOCK};
+        int[] tabSlots={10,12,14,16};
+        for(int i=0;i<metricIds.length;i++) {
+            boolean active=i==holder.pageIndex;
+            inv.setItem(tabSlots[i],menuItem(active?Material.LIME_DYE:tabIcons[i],
+                (active?"§a◆ ":"§7")+tabNames[i],List.of(active?"§aВыбранный рейтинг":"§eНажми для просмотра")));
+            holder.stringSlots.put(tabSlots[i],metricIds[i]);
+        }
+        String metric=metricIds[holder.pageIndex];
+        List<String> ids=new ArrayList<>(players.getKeys(false));
+        ids.removeIf(id -> {
+            try { UUID.fromString(id); return players.getBoolean(id+".leaderboard.hidden",false); }
+            catch(IllegalArgumentException ex) { return true; }
+        });
+        ids.sort((left,right)->Long.compare(leaderboardValue(right,metric),leaderboardValue(left,metric)));
+        int[] rowSlots={19,20,21,22,23};
+        for(int i=0;i<rowSlots.length;i++) {
+            if(i>=ids.size()) break;
+            String id=ids.get(i);
+            String name=players.getString(id+".name",id.substring(0,8));
+            long value=leaderboardValue(id,metric);
+            String shown=switch(metric) {
+                case "playtime" -> formatPlaytime(value);
+                case "money" -> fmt(value)+" TM";
+                case "level" -> "Уровень "+value;
+                default -> fmt(value)+" блоков";
+            };
+            Material icon=i==0?Material.GOLDEN_HELMET:i==1?Material.IRON_BLOCK:i==2?Material.COPPER_BLOCK:Material.PLAYER_HEAD;
+            inv.setItem(rowSlots[i],menuItem(icon,
+                (i==0?"§6♛ #1 ":i==1?"§f#2 ":i==2?"§6#3 ":"§7#"+(i+1)+" ")+name,
+                List.of("§7"+shown,i==0?"§6Лидер рейтинга":"§8Место "+(i+1))));
+        }
+        inv.setItem(31,menuItem(Material.GOLD_INGOT,"§6Твой результат",List.of(
+            "§7"+metricLabel(metric)+": §e"+formatLeaderboardValue(leaderboardValue(viewer.getUniqueId().toString(),metric),metric),
+            "§7Все показатели хранятся отдельно."
+        )));
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         viewer.openInventory(inv);
     }
 
-    private void addLeaderboardColumn(Inventory inv,int firstSlot,String title,String metric) {
-        List<String> ids=new ArrayList<>(players.getKeys(false));
-        ids.removeIf(id -> { try { UUID.fromString(id); return true==players.getBoolean(id+".leaderboard.hidden",false); } catch (IllegalArgumentException ex) { return true; } });
-        ids.sort((a,b) -> Long.compare(leaderboardValue(b,metric),leaderboardValue(a,metric)));
-        Material icon=metric.equals("money")?Material.GOLD_NUGGET:metric.equals("blocks")?Material.DIAMOND_PICKAXE:Material.CLOCK;
-        inv.setItem(firstSlot-1,menuItem(icon,title,List.of("§7Топ-3")));
-        for(int i=0;i<3;i++) {
-            if(i>=ids.size()) break;
-            String id=ids.get(i);
-            String name=players.getString(id+".name",id.substring(0,8));
-            long value=leaderboardValue(id,metric);
-            String shown=metric.equals("playtime")?formatPlaytime(value):metric.equals("money")?fmt(value)+" TM":fmt(value)+" блоков";
-            Material medal=i==0?Material.GOLD_BLOCK:i==1?Material.IRON_BLOCK:Material.COPPER_BLOCK;
-            inv.setItem(firstSlot+i,menuItem(i==0?Material.GOLDEN_HELMET:medal,
-                (i==0?"§6♛ #1 ":i==1?"§f#2 ":"§6#3 ")+name,
-                List.of("§7"+shown)));
-        }
+    private String metricLabel(String metric) {
+        return switch(metric) {
+            case "blocks" -> "Добыто блоков";
+            case "money" -> "Баланс";
+            case "level" -> "Уровень";
+            default -> "Время в игре";
+        };
+    }
+
+    private String formatLeaderboardValue(long value,String metric) {
+        return switch(metric) {
+            case "playtime" -> formatPlaytime(value);
+            case "money" -> fmt(value)+" TM";
+            case "level" -> String.valueOf(value);
+            default -> fmt(value)+" блоков";
+        };
     }
 
     private long leaderboardValue(String id,String metric) {
@@ -1493,6 +1533,7 @@ private String toolDisplayName(String mine) {
             try { return core.getTMBalance(UUID.fromString(id)); } catch (IllegalArgumentException ex) { return 0L; }
         }
         if(metric.equals("blocks")) return Math.max(0L,players.getLong(id+".stats.blocks-mined",0L));
+        if(metric.equals("level")) return Math.max(1L,players.getLong(id+".level",1L));
         long value=Math.max(0L,players.getLong(id+".stats.playtime-ms",0L));
         try {
             UUID uuid=UUID.fromString(id);
@@ -1615,8 +1656,13 @@ private String toolDisplayName(String mine) {
                 else if (slot==53) p.closeInventory();
             }
             case "LEADERBOARD" -> {
-                if (slot==45) openMainMenu(p);
-                else if (slot==53) p.closeInventory();
+                if(slot==45) openMainMenu(p);
+                else if(slot==53) p.closeInventory();
+                else if(holder.stringSlots.containsKey(slot)) {
+                    String metric=holder.stringSlots.get(slot);
+                    int tab=Arrays.asList("blocks","money","level","playtime").indexOf(metric);
+                    if(tab>=0) openLeaderboard(p,tab);
+                }
             }
             case "PROFILE","STATS","QUESTS","REWARDS","SETTINGS" -> {
                 if (slot==45) openMainMenu(p);
