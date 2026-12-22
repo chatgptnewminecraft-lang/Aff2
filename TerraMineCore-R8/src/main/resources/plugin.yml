@@ -1,5 +1,5 @@
 name: TerraMineCore
-version: 0.5.8-R11
+version: 0.5.9-R12
 main: ru.terramine.core.TerraMineCore
 api-version: '1.20'
 author: TerraMine
