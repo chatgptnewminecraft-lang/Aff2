@@ -21,7 +21,13 @@ CROWN_PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAACRUlEQVR42u3dvy5EQRQH4PWn0kkkWoRCVCqJWryCCI1H0OgoeADeQEPhFUQt0RMFQSuR6FSETkjmyg4zu2Pu95U3a3P37s+ZM8fd1ekAAADtMlD7C5wYH3v/y88/PD5VfY0G/Q60mwAIAAJAaw238UXfX6wHj08uHKkACAACgAAgANSvccwZM0IteVxa8yg4xXukAlgCEAAEgHaqfhTcNPYNdsQTBwMqAAKAACAACAB2ASUKjUB7PbIt4RxUAAQAAUAA6EkTeHU8Ezw+t9bJ0hA1/b07dB6hc8jV7MWeQ65r0fx+3KgACAACgAAgACTaBcTsDmI64phOu2Qxu6RSroUKYAlAABAABIAWippRp+hQQ3PqnN3+yPRC148NfUNIznPLdS1Cz+uzgVgCEAAEgK96flfwfxvv1n4tVABLAAKAACAA2AWUJWaM+3J70fXxptumY7ryk8O7rh+7sjGlAiAACAACgCaw32oZRzc1szGfRVQBLAEIAAKAAGAX8DspRra9tLl9HTy+vzfb93OLGTGrAAgAAoAA0NcmsGShhm/1/Dn82MXRIhtDFQABQAAQAASA/u0CfrjRIMsXNecaG29dhset8xHPUfKdvioAAoAAIAAIAAKAACAACAACwHdJ/tlx03cIl2p56jV4/PSujvtjfDYQSwACgAAgAKTbBcR0+ztLQ65uQrtnb1l2BiqAJQABQADQBCZtAsmvqbELvU+aQCwBCAACgADwadgl+L9S7MpUAEsAAoAAAAAAAAAAAAAAFfgALgSZI/MGZUwAAAAASUVORK5CYII="
 )
 MAGNET_PNG = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAACN0lEQVR42u3dPy/1UADA4V4xkZhJJBYWE2aLQSLCJGGz+A4mo8mnwCBxE5tYRGwWCRZEJEIIZsNdGSyS28qt29M/+jxj0/Stk9977mm1VxQBAAD10kiz8/DQyGcZTvrl7alR9DmUYSyyGIce/wfqTQACQADUVm8WB9k9Om7bNjMxFrvv6dV9x8ddnZ8tfIDSLPbixqHsY2EG8BGAABAAAqCG3AquyM8cahzMAD4CEAACoJ56Qx34eW26432vz15jt8/dPlRqMBe3H1Ptf35607btfWfeDIAAEAACQAAIAAEgAASAABAAAkAACAABIAAEgAAQAAJAAAgAASAABIAAEAC/CfZuYNL7fv9Z3Lt+ZgAEgAAQAAKgdCr5NXF88zVx+AhAAAiAv8rkVnDf+HKQk2vdNGO3Dx4eFD5w7wtLuY3Db2NhBkAACAABIACKuQr4z6t9MwACQAAIAIvAkvhY32/bNrC10vG+aSQd1wyAABAAAkAAuAoo45UBZgAEgAAQAPEyeTUs76eCQz59W/Q5JP17WbwGZgZAAAgAASAAoihKeSs4aSU6HDU/81yp5/mQRmuhaQZAAAgAASAAanwVkLekK4m4b+dIkub9wjJ860eoe/5mAASAABAAPwVbcCQ9PHK3N9r1sSc3p7paaKVddHbqcuOi65+tf+bEIhABIAAEgAAIK9it4ORbmqO5/tWRPB8hNwMgAASAAKiKRhVPuqx/vi7v3+WbARAAAkAACAAAAAAAAIjzBXkFehBuW8/TAAAAAElFTkSuQmCC"
+    "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAB40lEQVR4nO2YsUoDQRCGRwmx0SaFBAsJKJjGShFsrX0A6+ALWPgUFr6BtQ9gbWEjiIJgk4BCsJBgcU0qRTirKbKXdfdmZ28MM1+XXG7nz8y/czcLYBiGZpZCP9jo7pScAT8mo2DMJuMucwZZRFq+C1iB4XjIEqjf65PuY4xfAlSdoN4BlgBpAdJUeoDbfe8enhsTMw/u+Pj/sBeod4AlQFqANJYAaQHSeN8EXW7vn0gBjg73SPc1FV+9AyoTkm8KOzk7JwW4vryY+UydBrniuzrUO6DSAzAzUucATetQ7wBvVbgyX7fyPnLpMQf4Lqx3eiUAQKu9QlqYq/IuVCfYmaCH4Jvgz/cXAABcddZmvt/f2vzzvu5klCDLz2ng+sFqGwAABsU0aj31DrAESAuQxhIgLUAaS4C0AGmiT4RcHt/eOXVEg895LtQ7wBIgLUCa4MSGUyHizgQhjl9fWKbCm+3dqCnQNwN8FmObBudBfgosCr7KI+odEL0/pXpBrr2PqHdAYz0AKxnrhNjKp6LeAbX3ZWov4Ia69xH1DkhOwKCYRp/A/kfUO4D8nu72ApdcvSHktti9j5gDuBbyOSLVCbH9pW7lEXMA94Kh3sANtfKIOSDXwrmdkFp5RL0DDMMwDM38AkirmtB2c6RvAAAAAElFTkSuQmCC"
+)
+CLOVER_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACJklEQVR4nO2Zz0rDQBDGP4uKf4jgpS1SKgg+g4iXHuwT+BS+gS9VfAB7KIgHn0EUBJG2gh6KUhSJBzOl2SZmdpPNxu78Tm2Y6Rd2vt3uzgKCIAiCIPjKimni9kE95MS9P4yNNcrQqZkkLROruglUkY3DAACwtr+VGPf1+EEfQ0C/QmXpiAO4gVSR4LQRe948qSfGDzEGMFe5Pq9CZekQ3jsgc5TS5uL5xXFi/OX1fez78Oa3QjRXp3cTAIsVKktHxXsHsNcAqkjaXEyD4mmuUmVc6xDeO0AGwPULuEZ7J0ioq7AtbOuIA7iB9P9Kqyx3lVb/n6uiQ3jvAPbJSXuPHlWEmPRHACycBQx1CHGAboLuOV3dk+8ctVgdnu+XT+TR4eK9A7T3AXMjHALZe+60iux2GkmP8TZYmMO5dLIQB5gm5u32VkVHHGCaKPcCS4Kze4HX21GywGaxOlmIA7iBRfXrVZrdvXje1TOK0JGzAJNMB6hzkcjq18+6tNFpjfJpR1drr7Ne0FQHzDVBHMANtN2vP+u2AQC96DutBUXrqHjvABkA1y/gGrkXsPrr/4DK3QuYIvcChmQ6QO3N0X6ARpzbr1e7tkGb1x3Oq5OFOIAbOBvR6LRFe25aE1Ty9uvV37GlIw7QTSirX099AjoTTPtyL2CFyt8L2NYTB7gSngyeYmtJ749Ym4gDXL+AitoJmnOKFbx3QGUIOq0w6PDOB0UiDhA85wcQXHMTBIIMXQAAAABJRU5ErkJggg=="
+)
+SPEED_BOOT_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAB00lEQVR4nO2ZsU7DMBCGnYA6ILaqS4SEOjAiVWJhASaYWfoYfQPGDkwsfQFGFjbEwgILYmCIxAN0Qdm6IQZUtUxGihvHdnKxje7/pjRxc6fznzufLQQAAAAAuJKYBvSz0ZrS4KLIjTZ9koZ2IDTGACyKPIlt1ihhr4Dtpn9cTqZuhmZXTU11ChRgO1DmAVkVDi4OnQzNZ07DvcFeAQhAaAdC41wFZC4YCkG6QgwFewUgAKEdCI33APSz0Zq6w2wDFODL0HIyde4ffMBeAY27wfej/VJvkN7c1o7vDfeEEEKsmhrsCPYKQABCOxAaBCC0A6H5qwLnb99Wq7On453SDrHsDgf/tDuEAuSFOrNdo/YDoc4e2CuALOqDu9wqB/zMP0u/decFvhQBBVC9SP2mdZ3fqvgisde7v659bqsg9gqwXgeoVSKmXZ0qpH8mJUAB8sK0DohtxnU5xvUUmr0CrKuASQG2+31UVSDNdmufq0rQ5QIowDSAauapSJ5frcZtfTxW3leVwF4BzrvCMe7tVyH9NFUF9grQ5oDYvn0JcgAx5FXgcnzS0qV2PJyeVd7HOkCDsQqokVMVsZFlxy8UfnmDvQIa7wjF1h2aQA4AAAAANvgFaD+DhxDJqL0AAAAASUVORK5CYII="
 )
 
 def chunk(kind: bytes, payload: bytes) -> bytes:
@@ -92,22 +98,6 @@ def vanilla_handheld_model(item: str) -> bytes:
         "textures": {"layer0": f"minecraft:item/{item}"},
     }, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
-def clover_png() -> bytes:
-    """Original four-leaf clover GUI sprite, 32x32 transparent."""
-    size = 32
-    pixels = [[(0, 0, 0, 0) for _ in range(size)] for _ in range(size)]
-    for y in range(size):
-        for x in range(size):
-            stem = 15 <= y <= 28 and abs(x - (16 + (y-15)//3)) <= 1
-            leaf = any(((x-cx)/5.5)**2 + ((y-cy)/5.5)**2 <= 1 for cx,cy in [(10,10),(21,10),(10,20),(21,20)])
-            if stem or leaf:
-                pixels[y][x] = (34, 105, 50, 255) if stem or x > 17 else (76, 195, 91, 255)
-                if leaf and (x+y)%7==0: pixels[y][x]=(135, 225, 119, 255)
-    def chunk(t, data):
-        return struct.pack(">I",len(data))+t+data+struct.pack(">I",zlib.crc32(t+data)&0xffffffff)
-    raw=b"".join(b"\x00"+bytes(c for px in row for c in px) for row in pixels)
-    return b"\x89PNG\\r\\n\x1a\\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
-
 def main() -> None:
     if not SOURCE.is_file():
         raise SystemExit(f"Base ZIP not found: {SOURCE}")
@@ -127,7 +117,7 @@ R10: инструменты игрока возвращены к обычным 
 CustomModelData:
 - gold_nugget 20261208 — монета TM; chest 20261213 — склад.
 - Инструменты игроков (лопаты, кирки, топоры, ножницы, мотыги и удочки) и кнопка «Инструменты» в /menu используют стандартные модели Minecraft; CustomModelData и пользовательские текстуры инструментов удалены.
-- hopper — Магнит; piston 20261270 — БУР с пиксельной текстурой по референсу владельца; rabbit_foot — Удача шахтёра; feather — Скорость; enchanted_book — Эффективность.
+- hopper — Магнит; barrier 20261270 — БУР с пиксельной текстурой по референсу владельца; emerald 20261272 — Удача шахтёра (клевер); sugar 20261273 — Скорость (ботинок); clock — Эффективность.
 - golden_helmet 20261269 — корона таблицы лидеров; crown и bur_drill — прозрачные PNG-текстуры TerraMine.
 - compass 20261235 — Искатель; blaze_powder 20261232 — Абсолютная мощь.
 - experience_bottle 20261233 — Поток опыта.
@@ -165,10 +155,10 @@ CustomModelData:
         "assets/terramine/models/item/mine_unknown.json": generated_model(
             "terramine:item/mine_unknown"),
         "assets/terramine/textures/item/mine_unknown.png": make_unknown_icon(),
-        "assets/minecraft/models/item/piston.json": (
+        "assets/minecraft/models/item/barrier.json": (
             json.dumps({
                 "parent": "minecraft:item/generated",
-                "textures": {"layer0": "minecraft:item/piston"},
+                "textures": {"layer0": "minecraft:item/barrier"},
                 "overrides": [{
                     "predicate": {"custom_model_data": 20261270},
                     "model": "terramine:item/bur_drill",
@@ -196,7 +186,13 @@ CustomModelData:
                 "overrides":[{"predicate":{"custom_model_data":20261272},"model":"terramine:item/clover"}]},indent=2)+"\n"
         ).encode("utf-8"),
         "assets/terramine/models/item/clover.json": generated_model("terramine:item/clover"),
-        "assets/terramine/textures/item/clover.png": clover_png(),
+        "assets/terramine/textures/item/clover.png": CLOVER_PNG,
+        "assets/minecraft/models/item/sugar.json": (
+            json.dumps({"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/sugar"},
+                "overrides":[{"predicate":{"custom_model_data":20261273},"model":"terramine:item/speed_boot"}]},indent=2)+"\n"
+        ).encode("utf-8"),
+        "assets/terramine/models/item/speed_boot.json": generated_model("terramine:item/speed_boot"),
+        "assets/terramine/textures/item/speed_boot.png": SPEED_BOOT_PNG,
         "assets/minecraft/models/item/emerald.json": (
             json.dumps({"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/emerald"},
                 "overrides":[{"predicate":{"custom_model_data":20261272},"model":"terramine:item/clover"}]},indent=2)+"\n"
