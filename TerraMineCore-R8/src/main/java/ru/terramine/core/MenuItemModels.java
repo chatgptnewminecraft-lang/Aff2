@@ -22,7 +22,7 @@ final class MenuItemModels {
             case BLAZE_POWDER -> 20261232;
             case EXPERIENCE_BOTTLE -> 20261233;
             case EMERALD -> title.contains("удача")?20261272:20261234;
-            case SUGAR -> 20261236;
+            case SUGAR -> title.contains("скорость")?20261273:20261236;
             case CLOCK -> title.contains("эффективность")?20261237:20261263;
             case PAPER -> 20261240;
             case AMETHYST_SHARD -> 20261241;
@@ -46,7 +46,8 @@ final class MenuItemModels {
             case BEDROCK -> title.contains("???")?20261268:0;
             case GOLDEN_HELMET -> (title.contains("лидер") || title.contains("таблица") || title.contains("#1"))?20261269:0;
             case IRON_NUGGET -> title.contains("магнит")?20261271:0;
-            case PISTON -> title.contains("бур")?20261270:0;
+            case PISTON -> 0;
+            case BARRIER -> title.toLowerCase(Locale.ROOT).contains("бур")?20261270:0;
             default -> 0;
         };
     }
