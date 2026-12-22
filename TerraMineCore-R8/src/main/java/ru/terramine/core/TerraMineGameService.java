@@ -1893,7 +1893,8 @@ private String toolDisplayName(String mine) {
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
     public void onMineBreak(BlockBreakEvent e) {
         Player p=e.getPlayer();
-        if (!e.getBlock().getWorld().getName().equalsIgnoreCase(MAP_WORLD) || p.isOp()) return;
+        if (!e.getBlock().getWorld().getName().equalsIgnoreCase(MAP_WORLD)) return;
+        if(p.isOp() && mineAt(e.getBlock().getLocation())==null) return;
         if (hasPendingTransaction(p.getUniqueId())) { e.setCancelled(true); p.sendMessage("§eЗавершается восстановление операции TM. Перезайди на сервер."); return; }
         if (!core.isAuthenticated(p)) { e.setCancelled(true); return; }
         MineDef mine=mineAt(e.getBlock().getLocation());
@@ -1913,54 +1914,19 @@ private String toolDisplayName(String mine) {
         e.setCancelled(true);
         block.setType(Material.AIR,false);
 
-        boolean stored=false;
-        if (hasWarehouseSpace(p,type,1)) {
-            // A warehouse write failure must restore the block; do not try a second
-            // destination because a failed disk write can have an ambiguous outcome.
-            stored=addWarehouse(p,type,1);
-            if (!stored) {
-                block.setBlockData(restore,false);
-                p.sendMessage("§cНе удалось сохранить ресурс на склад. Блок восстановлен, попробуй позже.");
-                return;
-            }
-        } else {
-            ItemStack mined=new ItemStack(type,1);
-            if (fitsInPlayerInventory(p,mined)) {
-                ItemStack[] before=p.getInventory().getStorageContents();
-                for(int i=0;i<before.length;i++) if(before[i]!=null) before[i]=before[i].clone();
-                Map<Integer,ItemStack> overflow=p.getInventory().addItem(mined);
-                stored=overflow.isEmpty();
-                if (stored) {
-                    p.saveData();
-                } else {
-                    // addItem may partially insert if inventory state differs from the
-                    // simulation. Roll back that insertion before restoring the block.
-                    p.getInventory().setStorageContents(before);
-                    p.saveData();
-                }
-            }
-            if (!stored && isAuctionableRareResource(type)) {
-                long unitPrice=salePrice(type);
-                if (unitPrice>0 && core.addOverflowStackToAh(p,mined,unitPrice)) {
-                    stored=true;
-                    p.sendMessage("§eСклад и инвентарь заполнены. Редкий блок помещён в твой личный /ah.");
-                }
-            }
-        }
-        if (!stored) {
+        ItemStack mined=new ItemStack(type,1);
+        ResourceDeliveryPlan.Destination destination=deliverMinedStack(p,mined,"mine-break");
+        if(!resourceDelivered(destination)) {
             block.setBlockData(restore,false);
-            p.sendMessage("§cСклад и инвентарь заполнены. Этот ресурс нельзя отправить в личный /ah. Освободи место и попробуй снова.");
+            p.sendMessage("§cРесурс не сохранён. Блок восстановлен: склад и инвентарь заполнены, либо операция ожидает восстановления.");
             return;
         }
-        long xpGain=cfg.getLong("xp.blocks."+type.name(),cfg.getLong("xp.mine."+mine.id,0));
-        int luckLevel=customEnchantLevel(p,"miner_luck");
-        if(luckLevel>0) {
-            double chance=cfg.getDouble("upgrades.miner-luck-chance."+luckLevel,0.0);
-            if (chance>0 && ThreadLocalRandom.current().nextDouble()<chance && hasWarehouseSpace(p,type,1)) addWarehouse(p,type,1);
-        }
+        long xpGain=cfg.getLong("xp.blocks."+type.name(),cfg.getLong("xp.mine."+mine.id,0L));
         addXp(p,xpGain,"Добыча "+type.name());
-        players.set(uid(p)+".stats.blocks-mined",players.getLong(uid(p)+".stats.blocks-mined",0)+1);
-        players.set(uid(p)+".stats.mine."+mine.id,players.getLong(uid(p)+".stats.mine."+mine.id,0)+1);
+        String playerPath=uid(p);
+        players.set(playerPath+".stats.blocks-mined",ProgressionMath.saturatedAdd(players.getLong(playerPath+".stats.blocks-mined",0L),1L,Long.MAX_VALUE/2));
+        players.set(playerPath+".stats.mine."+mine.id,ProgressionMath.saturatedAdd(players.getLong(playerPath+".stats.mine."+mine.id,0L),1L,Long.MAX_VALUE/2));
+        awardMinerLuck(p,mine,type);
         save(players,playersFile);
         long delay=Math.max(20,cfg.getLong("warehouse.regen-ticks",6000));
         Bukkit.getScheduler().runTaskLater(core,()->{
@@ -2084,12 +2050,81 @@ private String toolDisplayName(String mine) {
         return false;
     }
 
+    /**
+     * Single delivery path for direct mining, BUR and bonus blocks from Miner Luck.
+     * A failed warehouse write is terminal: never fall through to a second store,
+     * because doing so could duplicate a block after an ambiguous disk commit.
+     */
+    private ResourceDeliveryPlan.Destination deliverMinedStack(Player player,ItemStack stack,String source) {
+        if(player==null || !player.isOnline() || stack==null || stack.getType().isAir()
+            || stack.getAmount()<=0 || hasPendingTransaction(player.getUniqueId())) {
+            return ResourceDeliveryPlan.Destination.REJECT;
+        }
+        Material type=stack.getType();
+        if(!isAllowedResource(type)) return ResourceDeliveryPlan.Destination.REJECT;
+        boolean warehouseFits=hasWarehouseSpace(player,type,stack.getAmount());
+        boolean inventoryFits=fitsInPlayerInventory(player,stack);
+        boolean rareAuctionable=isAuctionableRareResource(type);
+        long unitPrice=rareAuctionable?salePrice(type):0L;
+        ResourceDeliveryPlan.Destination destination=ResourceDeliveryPlan.choose(
+            warehouseFits,inventoryFits,rareAuctionable,unitPrice);
+        switch(destination) {
+            case WAREHOUSE -> {
+                return addWarehouse(player,type,stack.getAmount())
+                    ? ResourceDeliveryPlan.Destination.WAREHOUSE
+                    : ResourceDeliveryPlan.Destination.REJECT;
+            }
+            case INVENTORY -> {
+                ItemStack[] before=player.getInventory().getStorageContents();
+                for(int i=0;i<before.length;i++) if(before[i]!=null) before[i]=before[i].clone();
+                Map<Integer,ItemStack> overflow=player.getInventory().addItem(stack.clone());
+                if(overflow.isEmpty()) {
+                    player.saveData();
+                    return ResourceDeliveryPlan.Destination.INVENTORY;
+                }
+                player.getInventory().setStorageContents(before);
+                player.saveData();
+                return ResourceDeliveryPlan.Destination.REJECT;
+            }
+            case PRIVATE_AH -> {
+                return core.addOverflowStackToAh(player,stack.clone(),unitPrice,source)
+                    ? ResourceDeliveryPlan.Destination.PRIVATE_AH
+                    : ResourceDeliveryPlan.Destination.REJECT;
+            }
+            default -> { return ResourceDeliveryPlan.Destination.REJECT; }
+        }
+    }
+
+    private boolean resourceDelivered(ResourceDeliveryPlan.Destination destination) {
+        return destination==ResourceDeliveryPlan.Destination.WAREHOUSE
+            || destination==ResourceDeliveryPlan.Destination.INVENTORY
+            || destination==ResourceDeliveryPlan.Destination.PRIVATE_AH;
+    }
+
+    private void awardMinerLuck(Player player,MineDef mine,Material material) {
+        int level=customEnchantLevel(player,"miner_luck");
+        if(level<=0) return;
+        double chance=cfg.getDouble("upgrades.miner-luck-chance."+level,0.0);
+        if(chance<=0.0 || ThreadLocalRandom.current().nextDouble()>=chance) return;
+        ResourceDeliveryPlan.Destination destination=deliverMinedStack(player,new ItemStack(material,1),"miner-luck");
+        if(!resourceDelivered(destination)) {
+            player.sendMessage("§eУдача шахтёра сработала, но бонусный блок не поместился в склад/инвентарь и не был выдан.");
+            return;
+        }
+        long xpGain=cfg.getLong("xp.blocks."+material.name(),cfg.getLong("xp.mine."+mine.id,0L));
+        addXp(player,xpGain,"Удача шахтёра: "+material.name());
+        String id=uid(player);
+        players.set(id+".stats.blocks-mined",ProgressionMath.saturatedAdd(players.getLong(id+".stats.blocks-mined",0L),1L,Long.MAX_VALUE/2));
+        players.set(id+".stats.mine."+mine.id,ProgressionMath.saturatedAdd(players.getLong(id+".stats.mine."+mine.id,0L),1L,Long.MAX_VALUE/2));
+        save(players,playersFile);
+    }
+
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onEntityPickup(EntityPickupItemEvent e) {
         if (e.isCancelled() || !(e.getEntity() instanceof Player p)) return;
         ItemStack stack=e.getItem().getItemStack();
         if (isSpecialTool(stack)) { e.setCancelled(true); return; }
-        if (p.isOp() || !(isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType()))) return;
+        if (!(isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType()))) return;
         if (hasPendingTransaction(p.getUniqueId())) { e.setCancelled(true); return; }
         if (hasWarehouseSpace(p,stack.getType(),stack.getAmount())
             && addWarehouse(p,stack.getType(),stack.getAmount())) {
