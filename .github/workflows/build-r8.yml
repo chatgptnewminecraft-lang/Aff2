@@ -107,7 +107,7 @@ jobs:
           cp static/css/app.css "$ROOT/dmine/static/css/"
           cp static/js/app.js "$ROOT/dmine/static/js/"
           cp scripts/check_dmine_bundle.py scripts/check_dmine_runtime.py scripts/check_dmine_websites.py "$ROOT/dmine/scripts/"
-          cat > "$ROOT/dmine/УСТАНОВКА_D.MINE_R12.txt" <<'EOF'
+          cat > "$ROOT/dmine/INSTALL_D_MINE_R12.txt" <<'EOF'
           D.Mine R12 patch
           Copy app.py, app.html, auth.html, app.js, app.css and requirements.txt into the D.Mine project root.
           Copy static/ and scripts/check_dmine_*.py into the same project.
