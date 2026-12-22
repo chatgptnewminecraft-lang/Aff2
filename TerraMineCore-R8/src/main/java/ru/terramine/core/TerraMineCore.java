@@ -2219,10 +2219,13 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         if (name.equals("tmreset") && args.length == 2)
             return List.of("locations","coins","levels").stream().filter(x -> x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         if(name.equals("tmeconomy")) {
-            if(args.length==1) return List.of("status","set","free","disable","level","regen","ah","luck").stream().filter(x->x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            if(args.length==1) return List.of("status","set","free","disable","level","regen","ah","luck","blocks","quest").stream().filter(x->x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             if(args.length==2 && List.of("set","free","disable").contains(args[0].toLowerCase(Locale.ROOT))) return List.of("block","tool","pass","warehouse","upgrade").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
             if(args.length==2 && args[0].equalsIgnoreCase("level")) return List.of("mine","upgrade").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
             if(args.length==2 && args[0].equalsIgnoreCase("ah")) return List.of("formula","status").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+            if(args.length==2 && args[0].equalsIgnoreCase("quest")) return List.of("set","disable","list").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+            if(args.length==3 && args[0].equalsIgnoreCase("quest") && args[1].equalsIgnoreCase("set")) return List.of("daily","weekly").stream().filter(x->x.startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
+            if(args.length==4 && args[0].equalsIgnoreCase("quest") && args[1].equalsIgnoreCase("set")) return List.of("earth","stone","depths","logging","wool","hoe","fishing").stream().filter(x->x.startsWith(args[3].toLowerCase(Locale.ROOT))).toList();
             if(args.length==2 && args[0].equalsIgnoreCase("quest")) return List.of("set","disable","list").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
             if(args.length==3 && args[0].equalsIgnoreCase("quest") && args[1].equalsIgnoreCase("set")) return List.of("daily","weekly").stream().filter(x->x.startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
             if(args.length==4 && args[0].equalsIgnoreCase("quest") && args[1].equalsIgnoreCase("set")) return List.of("earth","stone","depths","logging","wool","hoe","fishing").stream().filter(x->x.startsWith(args[3].toLowerCase(Locale.ROOT))).toList();

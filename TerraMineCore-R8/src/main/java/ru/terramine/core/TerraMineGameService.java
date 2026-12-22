@@ -1361,7 +1361,7 @@ public final class TerraMineGameService implements Listener {
             catch(ArithmeticException ex) { totalValid=false; }
         }
         inv.setItem(22,menuItem(m,"§f"+pretty(m),List.of("§7Количество: §e"+fmt(count),
-            "§7Цена за блок: "+(price>0?"§e"+fmt(price)+" TM":"§cне настроена"),
+            "§7Цена за блок: "+(!sellable?"§cне продаётся":(price>0?"§e"+fmt(price)+" TM":"§cне настроена")),
             "§7Всего: "+(totalValid?"§e"+fmt(total)+" TM":"§cне рассчитано/слишком большая сумма"))));
         inv.setItem(30,menuItem(sellable?Material.LIME_WOOL:Material.GRAY_WOOL,sellable?"§aПродать этот ресурс":"§8Продажа отключена",List.of(sellable?"§7Продать весь запас этого блока":"§7Рыболовный улов хранится, но не продаётся за TM.")));
         inv.setItem(32,menuItem(Material.RED_WOOL,"§cОтмена",List.of("§7Вернуться на склад")));
@@ -1566,21 +1566,23 @@ private String toolDisplayName(String mine) {
             String nextId=order.get(index+1);
             MineDef next=mines.get(nextId);
             int required=cfg.getInt("requirements.mines."+nextId,-1);
-            long toolCost=price("prices.tools."+nextId);
-            long passCost=price("prices.passes."+nextId);
+            String toolPath="prices.tools."+nextId,passPath="prices.passes."+nextId;
+            long toolCost=price(toolPath);
+            boolean ownsPass=players.getBoolean(uid(p)+".passes."+nextId,false);
+            long passCost=ownsPass?0L:price(passPath);
             List<String> lore=new ArrayList<>();
             lore.add("§7Следующая локация неизвестна.");
             lore.add("§8Инструмент скрыт до открытия.");
             lore.add("§7Требуемый уровень: "+(required>=0?"§e"+required:"§cне утверждён"));
-            lore.add("§7Инструмент: "+(toolCost>0?"§6"+fmt(toolCost)+" TM":"§cцена не утверждена"));
-            lore.add("§7Пропуск: "+(passCost>0?"§6"+fmt(passCost)+" TM":"§cцена не утверждена"));
+            lore.add("§7Инструмент: "+priceLabel(toolPath));
+            lore.add("§7Пропуск: "+(ownsPass?"§aуже получен":priceLabel(passPath)));
             boolean unlocked=mineUnlocked(p,currentId);
             if(!unlocked) lore.add("§cСначала открой текущую шахту.");
-            else if(required<0 || toolCost<=0 || passCost<=0) lore.add("§8Покупка ожидает утверждения цены/уровня.");
+            else if(required<0 || !priceConfigured(toolPath) || (!ownsPass && !priceConfigured(passPath))) lore.add("§8Покупка ожидает утверждения цены/уровня.");
             else if(level(p)<required) lore.add("§cПока не хватает уровня.");
             else lore.add("§eНажми, чтобы купить следующий пропуск и инструмент.");
             inv.setItem(29,menuItem(Material.BEDROCK,"§8???",lore));
-            if(unlocked && required>=0 && toolCost>0 && passCost>0 && level(p)>=required) {
+            if(unlocked && required>=0 && priceConfigured(toolPath) && (ownsPass || priceConfigured(passPath)) && level(p)>=required) {
                 inv.setItem(33,menuItem(Material.GOLD_INGOT,"§6Открыть следующую локацию",List.of(
                     "§7Сумма: §e"+fmt(safePriceSum(toolCost,passCost))+" TM",
                     "§eНажми для покупки."
@@ -1624,8 +1626,8 @@ private String toolDisplayName(String mine) {
             nextLore.add("§8Название шахты и блок неизвестны.");
             if(currentOpen) {
                 nextLore.add("§7Требуемый уровень: "+(required>=0?"§e"+required:"§cне утверждён"));
-                nextLore.add("§7Пропуск: "+(passCost>0?"§6"+fmt(passCost)+" TM":"§cне утверждена"));
-                nextLore.add("§7Инструмент: "+(toolCost>0?"§6"+fmt(toolCost)+" TM":"§cне утверждена"));
+                nextLore.add("§7Пропуск: "+priceLabel("prices.passes."+nextId));
+                nextLore.add("§7Инструмент: "+priceLabel("prices.tools."+nextId));
                 nextLore.add("§eПокупка находится во вкладке Инструменты.");
             } else {
                 nextLore.add("§cСначала открой текущую локацию.");
@@ -2814,7 +2816,7 @@ private String toolDisplayName(String mine) {
         String playerId=uid(player);
         long current=ProgressionMath.saturatedAdd(xp(player),gain,Long.MAX_VALUE/2L);
         long total=ProgressionMath.saturatedAdd(totalXp(player),gain,Long.MAX_VALUE/2L);
-        int newLevel=level(player);
+        int oldLevel=level(player),newLevel=oldLevel;
         while(current>=nextXp(newLevel) && newLevel<10000) { current-=nextXp(newLevel); newLevel++; }
         players.set(path+".claimed-period",periodKey);
         players.set(playerId+".xp",current);
@@ -2825,7 +2827,7 @@ private String toolDisplayName(String mine) {
             saveAtomic(players,playersFile);
             syncVanillaXp(player);
             player.sendMessage("§aЗадание выполнено! Получено §b"+fmt(gain)+" EXP§a.");
-            if(newLevel>level(player)) player.sendMessage("§aНовый уровень: §e"+newLevel);
+            if(newLevel>oldLevel) player.sendMessage("§aНовый уровень: §e"+newLevel);
         } catch(IOException ex) {
             players=YamlConfiguration.loadConfiguration(playersFile);
             player.sendMessage("§cНе удалось сохранить награду. Попробуй ещё раз; повторной выдачи не было.");
