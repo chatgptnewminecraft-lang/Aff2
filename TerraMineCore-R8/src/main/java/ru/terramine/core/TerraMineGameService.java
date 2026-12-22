@@ -2893,7 +2893,7 @@ private String toolDisplayName(String mine) {
         save(players,playersFile);
         addXp(p,Math.max(0,cfg.getLong("xp.fishing",0)),"Рыбалка");
         p.sendMessage("§bУлов: §f"+pretty(loot)+" §7— отправлен в "+destination+".");
-    }
+        }
 
     private void collectMagnetItem(Player p,Item item) {
         if(item==null || item.isDead() || !item.isValid()) return;
