@@ -1,7 +1,7 @@
-name: Build TerraMineCore R11
+name: Build TerraMineCore R12
 on:
   push:
-    branches: [terramine-v2-r11-fixes]
+    branches: [terramine-v2-r12-full-gameplay]
     paths:
       - "TerraMineCore-R8/**"
       - "scripts/**"
@@ -9,9 +9,17 @@ on:
       - "INSTALL_NOTES_R8_RU.txt"
       - "CHECKLIST_R8_RU.md"
       - "TERRAMINE_R10_ЦЕНЫ_И_УРОВНИ_НА_УТВЕРЖДЕНИЕ.txt"
-      - "TERRAMINE_R10_PRICE_AND_LEVEL_APPROVAL_RU.txt"
+      - "TERRAMINE_R12_PRICE_AND_LEVEL_APPROVAL_RU.txt"
       - "AI_HANDOFF_R8_RU.md"
       - "README_R8_BUILD.md"
+      - "R12_HANDOFF_CHECKLIST_RU.md"
+      - "app.py"
+      - "app.html"
+      - "app.js"
+      - "app.css"
+      - "websites/**"
+      - "scripts/check_dmine_websites.py"
+      - ".github/workflows/check-dmine.yml"
       - ".github/workflows/build-r8.yml"
   workflow_dispatch:
 jobs:
@@ -24,49 +32,66 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Build and verify R10 resource pack
+      - name: Build and verify R12 resource pack
         run: python scripts/build_resource_pack_r8.py
       - name: Verify resource pack reproducibility
         run: |
-          cp dist/TerraMine-ResourcePack-R11.zip /tmp/terramine-r9-first.zip
+          cp dist/TerraMine-ResourcePack-R12.zip /tmp/terramine-r12-first.zip
           python scripts/build_resource_pack_r8.py
-          cmp /tmp/terramine-r9-first.zip dist/TerraMine-ResourcePack-R11.zip
-          sha1sum dist/TerraMine-ResourcePack-R11.zip
+          cmp /tmp/terramine-r12-first.zip dist/TerraMine-ResourcePack-R12.zip
+          sha1sum dist/TerraMine-ResourcePack-R12.zip
       - name: Upload resource pack
         uses: actions/upload-artifact@v4
         with:
-          name: TerraMine-ResourcePack-R11
-          path: dist/TerraMine-ResourcePack-R11.zip
+          name: TerraMine-ResourcePack-R12
+          path: dist/TerraMine-ResourcePack-R12.zip
           if-no-files-found: error
       - name: Sync packaged resource pack SHA-1
         run: |
           python - <<'PY'
           import hashlib, pathlib, re
-          pack=pathlib.Path("dist/TerraMine-ResourcePack-R11.zip")
+          pack=pathlib.Path("dist/TerraMine-ResourcePack-R12.zip")
+          digest=hashlib.sha1(pack.read_bytes()).hexdigest()
           config=pathlib.Path("TerraMineCore-R8/src/main/resources/config.yml")
           data=config.read_text(encoding="utf-8")
-          data=data.replace("7ee1ecd1950179b4ebf6727b5b2887f21d38a095",hashlib.sha1(pack.read_bytes()).hexdigest())
+          data,count=re.subn(r'(?m)^(\\s*sha1:\\s*)"[0-9a-fA-F]{40}"',lambda m:m.group(1)+'"'+digest+'"',data)
+          if count != 1:
+              raise SystemExit(f"Expected one resource-pack SHA-1 in config.yml, updated {count}")
           config.write_text(data,encoding="utf-8")
+          notes=pathlib.Path("INSTALL_NOTES_R8_RU.txt")
+          text=notes.read_text(encoding="utf-8")
+          notes.write_text(text+"\\nR12 resource-pack SHA-1: "+digest+"\\n",encoding="utf-8")
+          print("R12 resource-pack SHA-1:",digest)
           PY
+      - name: Validate D.Mine website preview payload
+        run: |
+          python -m py_compile app.py
+          python scripts/check_dmine_websites.py
+          node --check app.js
+          node --check websites/terramine-network/app.min.js
+          node --check websites/terramine-store/app.min.js
       - name: Compile Paper 1.20.1 plugin
         run: mvn -B -f TerraMineCore-R8/pom.xml clean package
       - uses: actions/upload-artifact@v4
         with:
-          name: TerraMineCore-0.5.8-R11
-          path: TerraMineCore-R8/target/TerraMineCore-0.5.8-R11.jar
+          name: TerraMineCore-0.5.9-R12
+          path: TerraMineCore-R8/target/TerraMineCore-0.5.9-R12.jar
           if-no-files-found: error
       - name: Assemble plugin-only test package with current docs and checksums
         run: |
           set -euo pipefail
-          ROOT="dist/TerraMine-R11-Install-Package"
+          ROOT="dist/TerraMine-R12-Install-Package"
           mkdir -p "$ROOT/plugin" "$ROOT/resource-pack" "$ROOT/docs"
-          cp TerraMineCore-R8/target/TerraMineCore-0.5.8-R11.jar "$ROOT/plugin/"
-          cp dist/TerraMine-ResourcePack-R11.zip "$ROOT/resource-pack/"
+          python -m pip install --quiet reportlab
+          python scripts/build_r12_checklist_pdf.py
+          cp TerraMineCore-R8/target/TerraMineCore-0.5.9-R12.jar "$ROOT/plugin/"
+          cp dist/TerraMine-ResourcePack-R12.zip "$ROOT/resource-pack/"
           cp INSTALL_NOTES_R8_RU.txt "$ROOT/docs/"
           cp CHECKLIST_R8_RU.md "$ROOT/docs/"
-          cp R11_HANDOFF_CHECKLIST_RU.md "$ROOT/docs/"
+          cp R12_HANDOFF_CHECKLIST_RU.md "$ROOT/docs/"
           cp AI_HANDOFF_R8_RU.md "$ROOT/docs/"
-          cp TERRAMINE_R10_PRICE_AND_LEVEL_APPROVAL_RU.txt "$ROOT/docs/"
+          cp TERRAMINE_R12_CHECKLIST_RU.pdf "$ROOT/docs/"
+          cp TERRAMINE_R12_PRICE_AND_LEVEL_APPROVAL_RU.txt "$ROOT/docs/"
           cp README_R8_BUILD.md "$ROOT/docs/"
           cat > "$ROOT/SCREENSHOTS_PENDING.txt" <<'EOF'
           Скриншоты из Paper 1.20.1 пока не приложены.
@@ -75,8 +100,8 @@ jobs:
           После runtime QA добавить реальные скриншоты /menu, /ah, БУРа, склада,
           спавна и настроек сервера.
           EOF
-          cat > "$ROOT/BUILD_VERIFICATION_R10.txt" <<'EOF'
-          TerraMine V2 R10 — результат CI-сборки
+          cat > "$ROOT/BUILD_VERIFICATION_R12.txt" <<'EOF'
+          TerraMine V2 R12 — результат CI-сборки
           Цель: Paper API 1.20.1 / Java 21
           Этот файл формируется внутри GitHub Actions после успешной компиляции.
           Runtime Paper QA не выполняется GitHub Actions.
@@ -84,7 +109,7 @@ jobs:
           {
             echo "GitHub Actions run: ${GITHUB_RUN_ID}"
             echo "Source commit: ${GITHUB_SHA}"
-          } >> "$ROOT/BUILD_VERIFICATION_R10.txt"
+          } >> "$ROOT/BUILD_VERIFICATION_R12.txt"
           python - <<'PY'
           import glob, xml.etree.ElementTree as ET
           files = glob.glob("TerraMineCore-R8/target/surefire-reports/TEST-*.xml")
@@ -93,27 +118,27 @@ jobs:
               root = ET.parse(path).getroot()
               for key in totals:
                   totals[key] += int(root.attrib.get(key, 0))
-          with open("dist/TerraMine-R11-Install-Package/BUILD_VERIFICATION_R10.txt", "a", encoding="utf-8") as out:
+          with open("dist/TerraMine-R12-Install-Package/BUILD_VERIFICATION_R12.txt", "a", encoding="utf-8") as out:
               out.write("\nUnit tests (Surefire XML):\n")
               out.write(f"Tests: {totals['tests']}\nFailures: {totals['failures']}\nErrors: {totals['errors']}\nSkipped: {totals['skipped']}\n")
           PY
           {
             echo "Plugin JAR SHA-256:"
-            sha256sum "$ROOT/plugin/TerraMineCore-0.5.8-R11.jar"
+            sha256sum "$ROOT/plugin/TerraMineCore-0.5.9-R12.jar"
             echo
             echo "Resource pack SHA-1:"
-            sha1sum "$ROOT/resource-pack/TerraMine-ResourcePack-R11.zip"
+            sha1sum "$ROOT/resource-pack/TerraMine-ResourcePack-R12.zip"
             echo
             echo "Resource pack SHA-256:"
-            sha256sum "$ROOT/resource-pack/TerraMine-ResourcePack-R11.zip"
-          } >> "$ROOT/BUILD_VERIFICATION_R10.txt"
+            sha256sum "$ROOT/resource-pack/TerraMine-ResourcePack-R12.zip"
+          } >> "$ROOT/BUILD_VERIFICATION_R12.txt"
           (cd "$ROOT" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
           (cd "$ROOT" && sha256sum -c SHA256SUMS.txt)
-          (cd dist && zip -qr TerraMine-R11-Install-Package.zip TerraMine-R11-Install-Package)
-          unzip -t dist/TerraMine-R11-Install-Package.zip
+          (cd dist && zip -qr TerraMine-R12-Install-Package.zip TerraMine-R12-Install-Package)
+          unzip -t dist/TerraMine-R12-Install-Package.zip
       - name: Upload complete plugin-only test package
         uses: actions/upload-artifact@v4
         with:
-          name: TerraMine-R11-Install-Package
-          path: dist/TerraMine-R11-Install-Package.zip
+          name: TerraMine-R12-Install-Package
+          path: dist/TerraMine-R12-Install-Package.zip
           if-no-files-found: error
