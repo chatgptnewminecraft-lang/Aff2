@@ -2509,12 +2509,16 @@ def website_asset_health(site_dir: Path) -> dict[str, Any]:
             if not relative:
                 continue
             parent = Path(rel_source).parent
-            candidate_rel = (parent / relative).as_posix()
+            candidate_rel = Path(os.path.normpath((parent / relative).as_posix())).as_posix()
+            if candidate_rel in {"..", "."} or candidate_rel.startswith("../") or candidate_rel.startswith("/"):
+                if candidate_rel not in missing:
+                    missing.append(candidate_rel + " (unsafe path)")
+                continue
             try:
                 candidate = safe_child(site_dir, candidate_rel)
             except ValueError:
                 if candidate_rel not in missing:
-                    missing.append(candidate_rel)
+                    missing.append(candidate_rel + " (unsafe path)")
                 continue
             if candidate_rel in checked:
                 continue
