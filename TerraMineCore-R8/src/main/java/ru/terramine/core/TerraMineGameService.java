@@ -128,6 +128,13 @@ public final class TerraMineGameService implements Listener {
         setDefault("requirements.upgrades.magnet.3",600);
         setDefault("requirements.upgrades.magnet.4",1200);
         for(int level=1;level<=3;level++) setDefault("requirements.upgrades.bur."+level,-1);
+        // Draft effect chances for Miner Luck. Prices and player levels stay locked
+        // until the owner approves the balance sheet; existing explicit values are preserved.
+        setDefault("upgrades.miner-luck-chance.1",0.02);
+        setDefault("upgrades.miner-luck-chance.2",0.04);
+        setDefault("upgrades.miner-luck-chance.3",0.06);
+        setDefault("upgrades.miner-luck-chance.4",0.08);
+        setDefault("upgrades.miner-luck-chance.5",0.10);
         for(String key:UPGRADE_KEYS) {
             for(int lv=1;lv<=UPGRADE_MAX[Arrays.asList(UPGRADE_KEYS).indexOf(key)];lv++)
                 setDefault("requirements.upgrades."+key+"."+lv,-1);
@@ -1247,6 +1254,11 @@ public final class TerraMineGameService implements Listener {
                 lore.add("§7Цена: "+(cost>0?"§6"+fmt(cost)+" TM":"§cне утверждена"));
             } else lore.add("§aМаксимальный уровень");
             lore.addAll(upgradeDescription(p,key,current));
+            if(key.equals("miner_luck") && next<=5) {
+                double chance=cfg.getDouble("upgrades.miner-luck-chance."+next,0.0);
+                lore.add("§7Шанс бонусного блока: "+(chance>0?"§a"+String.format(Locale.US,"%.0f%%",chance*100.0):"§cне настроен"));
+                lore.add("§8Предложение баланса; цену/уровень утвердить отдельно.");
+            }
             if(!compatible) lore.add("§cДоступно только на инструменте Камня.");
             if(lockedBur) lore.add("§c5×5 откроется после открытия 9-й шахты.");
             if(!configured) lore.add("§cЭффект ещё не настроен.");
