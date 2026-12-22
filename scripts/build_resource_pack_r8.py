@@ -257,6 +257,8 @@ CustomModelData:
             "assets/terramine/textures/item/bur_drill.png",
             "assets/terramine/textures/item/crown.png",
             "assets/terramine/textures/item/magnet.png",
+            "assets/terramine/textures/item/clover.png",
+            "assets/terramine/textures/item/speed_boot.png",
         ):
             if not check.read(texture).startswith(b"\x89PNG\r\n"):
                 raise SystemExit(f"Texture is not a PNG: {texture}")
