@@ -1,7 +1,7 @@
-name: Build TerraMineCore R10
+name: Build TerraMineCore R11
 on:
   push:
-    branches: [terramine-v2-r10-menu-enchantments]
+    branches: [terramine-v2-r11-fixes]
     paths:
       - "TerraMineCore-R8/**"
       - "scripts/**"
@@ -28,30 +28,30 @@ jobs:
         run: python scripts/build_resource_pack_r8.py
       - name: Verify resource pack reproducibility
         run: |
-          cp dist/TerraMine-ResourcePack-R10.zip /tmp/terramine-r9-first.zip
+          cp dist/TerraMine-ResourcePack-R11.zip /tmp/terramine-r9-first.zip
           python scripts/build_resource_pack_r8.py
-          cmp /tmp/terramine-r9-first.zip dist/TerraMine-ResourcePack-R10.zip
-          sha1sum dist/TerraMine-ResourcePack-R10.zip
+          cmp /tmp/terramine-r9-first.zip dist/TerraMine-ResourcePack-R11.zip
+          sha1sum dist/TerraMine-ResourcePack-R11.zip
       - name: Upload resource pack
         uses: actions/upload-artifact@v4
         with:
-          name: TerraMine-ResourcePack-R10
-          path: dist/TerraMine-ResourcePack-R10.zip
+          name: TerraMine-ResourcePack-R11
+          path: dist/TerraMine-ResourcePack-R11.zip
           if-no-files-found: error
       - name: Compile Paper 1.20.1 plugin
         run: mvn -B -f TerraMineCore-R8/pom.xml clean package
       - uses: actions/upload-artifact@v4
         with:
-          name: TerraMineCore-0.5.7-R10
-          path: TerraMineCore-R8/target/TerraMineCore-0.5.7-R10.jar
+          name: TerraMineCore-0.5.8-R11
+          path: TerraMineCore-R8/target/TerraMineCore-0.5.8-R11.jar
           if-no-files-found: error
       - name: Assemble plugin-only test package with current docs and checksums
         run: |
           set -euo pipefail
-          ROOT="dist/TerraMine-R10-Install-Package"
+          ROOT="dist/TerraMine-R11-Install-Package"
           mkdir -p "$ROOT/plugin" "$ROOT/resource-pack" "$ROOT/docs"
-          cp TerraMineCore-R8/target/TerraMineCore-0.5.7-R10.jar "$ROOT/plugin/"
-          cp dist/TerraMine-ResourcePack-R10.zip "$ROOT/resource-pack/"
+          cp TerraMineCore-R8/target/TerraMineCore-0.5.8-R11.jar "$ROOT/plugin/"
+          cp dist/TerraMine-ResourcePack-R11.zip "$ROOT/resource-pack/"
           cp INSTALL_NOTES_R8_RU.txt "$ROOT/docs/"
           cp CHECKLIST_R8_RU.md "$ROOT/docs/"
           cp AI_HANDOFF_R8_RU.md "$ROOT/docs/"
@@ -82,27 +82,27 @@ jobs:
               root = ET.parse(path).getroot()
               for key in totals:
                   totals[key] += int(root.attrib.get(key, 0))
-          with open("dist/TerraMine-R10-Install-Package/BUILD_VERIFICATION_R10.txt", "a", encoding="utf-8") as out:
+          with open("dist/TerraMine-R11-Install-Package/BUILD_VERIFICATION_R10.txt", "a", encoding="utf-8") as out:
               out.write("\nUnit tests (Surefire XML):\n")
               out.write(f"Tests: {totals['tests']}\nFailures: {totals['failures']}\nErrors: {totals['errors']}\nSkipped: {totals['skipped']}\n")
           PY
           {
             echo "Plugin JAR SHA-256:"
-            sha256sum "$ROOT/plugin/TerraMineCore-0.5.7-R10.jar"
+            sha256sum "$ROOT/plugin/TerraMineCore-0.5.8-R11.jar"
             echo
             echo "Resource pack SHA-1:"
-            sha1sum "$ROOT/resource-pack/TerraMine-ResourcePack-R10.zip"
+            sha1sum "$ROOT/resource-pack/TerraMine-ResourcePack-R11.zip"
             echo
             echo "Resource pack SHA-256:"
-            sha256sum "$ROOT/resource-pack/TerraMine-ResourcePack-R10.zip"
+            sha256sum "$ROOT/resource-pack/TerraMine-ResourcePack-R11.zip"
           } >> "$ROOT/BUILD_VERIFICATION_R10.txt"
           (cd "$ROOT" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
           (cd "$ROOT" && sha256sum -c SHA256SUMS.txt)
-          (cd dist && zip -qr TerraMine-R10-Install-Package.zip TerraMine-R10-Install-Package)
-          unzip -t dist/TerraMine-R10-Install-Package.zip
+          (cd dist && zip -qr TerraMine-R11-Install-Package.zip TerraMine-R11-Install-Package)
+          unzip -t dist/TerraMine-R11-Install-Package.zip
       - name: Upload complete plugin-only test package
         uses: actions/upload-artifact@v4
         with:
-          name: TerraMine-R10-Install-Package
-          path: dist/TerraMine-R10-Install-Package.zip
+          name: TerraMine-R11-Install-Package
+          path: dist/TerraMine-R11-Install-Package.zip
           if-no-files-found: error
