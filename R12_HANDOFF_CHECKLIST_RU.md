@@ -199,7 +199,7 @@
 
 ## 7. ИНСТРУКЦИЯ СЛЕДУЮЩЕМУ ИИ
 1. Прочитай этот файл, TERRAMINE_R12_PRICE_AND_LEVEL_APPROVAL_RU.txt и README_R12_BUILD_RU.md.
-2. Работай только в ветке terramine-v2-full-gameplay либо создай новую от HEAD. Не коммить в main.
+2. Работай только в ветке terramine-v2-r12-full-gameplay либо создай новую от HEAD. Не коммить в main.
 3. До изменения фичи найди текущую реализацию и тесты; не переписывай существующее вслепую.
 4. Любое изменение склада/AH использует один ResourceDeliveryPlan.
 5. Любое изменение инструмента учитывает PDC, protection drop/move, death restore, tool switch и кастомные зачарования.
@@ -213,3 +213,13 @@
 Текущая версия в исходниках: R12. Результат R12 CI и runtime QA должен быть добавлен после сборки.
 CI подтверждает только воспроизводимость ресурспака, Maven compilation, JUnit, ZIP CRC и checksums.
 CI НЕ подтверждает Paper startup, Bukkit event ordering, визуальный клиентский рендер, сеть/туннель, публичный сайт, платежи или антидюп под нагрузкой.
+
+## 9. R12 D.Mine PREVIEW QA
+[x] Website manager keeps local preview separate from a public Netlify URL.
+[x] Website diagnostics list missing same-origin HTML/CSS/JS/image references.
+[x] Preview supports desktop/tablet/mobile widths, reload and opening in a separate tab.
+[x] Local start/stop status and live local link are distinct from the published public URL.
+[ ] Run the R12 D.Mine workflow and confirm both bundled site folders pass asset scans.
+[ ] Open both previews in D.Mine on the owner's Windows machine and confirm CSS/JS/image load.
+[ ] Verify local disable returns 404 at /site-live/<slug>/ and does not delete the Netlify site.
+[ ] Verify Netlify public URL only appears after a successful publish operation.
