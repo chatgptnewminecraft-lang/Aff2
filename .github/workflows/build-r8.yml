@@ -64,6 +64,7 @@ jobs:
           cp dist/TerraMine-ResourcePack-R11.zip "$ROOT/resource-pack/"
           cp INSTALL_NOTES_R8_RU.txt "$ROOT/docs/"
           cp CHECKLIST_R8_RU.md "$ROOT/docs/"
+          cp R11_HANDOFF_CHECKLIST_RU.md "$ROOT/docs/"
           cp AI_HANDOFF_R8_RU.md "$ROOT/docs/"
           cp TERRAMINE_R10_PRICE_AND_LEVEL_APPROVAL_RU.txt "$ROOT/docs/"
           cp README_R8_BUILD.md "$ROOT/docs/"
