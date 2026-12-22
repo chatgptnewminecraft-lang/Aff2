@@ -31,8 +31,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.WeekFields;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -1222,7 +1224,7 @@ public final class TerraMineGameService implements Listener {
         inv.setItem(10,menuItem(Material.CHEST,"§6Склад",List.of("§7Уровень: "+warehouseLevel(p)+"/10","§7Ячейки: "+usedSlots(p)+"/"+capacitySlots(p),"§eОткрыть и продать ресурсы")));
         inv.setItem(12,menuItem(Material.END_PORTAL_FRAME,"§aШахты",List.of("§7Текущая локация и следующая неизвестная","§eОткрыть доступы")));
         inv.setItem(19,menuItem(Material.EMERALD,"§dПрокачки",List.of("§78 направлений улучшений","§eОткрыть прокачки")));
-        inv.setItem(21,menuItem(Material.BOOK,"§bЗадания",List.of("§7Задания открытых шахт","§8Каталог заданий ещё настраивается")));
+        inv.setItem(21,menuItem(Material.BOOK,"§bЗадания",List.of("§7Ежедневные и еженедельные задания открытых шахт","§eОткрыть доску заданий")));
         inv.setItem(28,menuItem(Material.FIREWORK_STAR,"§eНаграды",List.of("§7Награды и достижения","§8Таблица наград ещё настраивается")));
         inv.setItem(30,menuItem(Material.IRON_INGOT,"§bСтатистика",List.of("§7Нажми, чтобы открыть личную статистику.")));
         inv.setItem(37,menuItem(Material.IRON_PICKAXE,"§aИнструменты",List.of("§7Все утверждённые инструменты","§7Стоимость и требуемый уровень","§eОткрыть")));
@@ -1806,7 +1808,7 @@ private String toolDisplayName(String mine) {
                     case 10 -> openWarehouse(p);
                     case 12 -> openMines(p);
                     case 19 -> openUpgrades(p);
-                    case 21 -> openSimple(p,"QUESTS","§bTerraMine • Задания","Квесты будут включены после утверждения списка и наград.");
+                    case 21 -> openQuests(p);
                     case 28 -> openSimple(p,"REWARDS","§eTerraMine • Награды","Награды будут включены после утверждения таблицы.");
                     case 30 -> openStats(p);
                     case 34 -> openLeaderboard(p);
@@ -1869,7 +1871,14 @@ private String toolDisplayName(String mine) {
                     if(tab>=0) openLeaderboard(p,tab);
                 }
             }
-            case "PROFILE","STATS","QUESTS","REWARDS","SETTINGS" -> {
+            case "QUESTS" -> {
+                if(slot==45) openMainMenu(p);
+                else if(slot==53) p.closeInventory();
+                else if(holder.stringSlots.containsKey(slot)) { claimQuestReward(p,holder.stringSlots.get(slot)); openQuests(p,holder.pageIndex); }
+                else if(slot==47 && holder.pageIndex>0) openQuests(p,holder.pageIndex-1);
+                else if(slot==52) openQuests(p,holder.pageIndex+1);
+            }
+            case "PROFILE","STATS","REWARDS","SETTINGS" -> {
                 if (slot==45) openMainMenu(p);
                 else if (slot==53) p.closeInventory();
             }
@@ -2049,6 +2058,7 @@ private String toolDisplayName(String mine) {
         players.set(uid(p)+".stats.blocks-mined",ProgressionMath.saturatedAdd(players.getLong(uid(p)+".stats.blocks-mined",0L),1L,Long.MAX_VALUE/2));
         players.set(uid(p)+".stats.mine."+mine.id,ProgressionMath.saturatedAdd(players.getLong(uid(p)+".stats.mine."+mine.id,0L),1L,Long.MAX_VALUE/2));
         awardMinerLuck(p,mine,type);
+        updateQuestProgress(p,mine,type);
         save(players,playersFile);
         scheduleBlockRegeneration(loc,mine,restore);
         return true;
@@ -2232,6 +2242,7 @@ private String toolDisplayName(String mine) {
         players.set(playerPath+".stats.blocks-mined",ProgressionMath.saturatedAdd(players.getLong(playerPath+".stats.blocks-mined",0L),1L,Long.MAX_VALUE/2));
         players.set(playerPath+".stats.mine."+mine.id,ProgressionMath.saturatedAdd(players.getLong(playerPath+".stats.mine."+mine.id,0L),1L,Long.MAX_VALUE/2));
         awardMinerLuck(p,mine,type);
+        updateQuestProgress(p,mine,type);
         save(players,playersFile);
         scheduleBlockRegeneration(loc,mine,restore);
         applyBurToFace(p,mine,block);
@@ -2671,6 +2682,155 @@ private String toolDisplayName(String mine) {
             } catch(IllegalArgumentException ignored) {}
         }
         return null;
+    }
+
+    private String questPeriodKey(String period) {
+        LocalDate today=LocalDate.now(ZoneId.systemDefault());
+        if("weekly".equalsIgnoreCase(period)) {
+            WeekFields iso=WeekFields.ISO;
+            return String.format(Locale.ROOT,"%04d-W%02d",today.get(iso.weekBasedYear()),today.get(iso.weekOfWeekBasedYear()));
+        }
+        return today.toString();
+    }
+
+    private List<String> activeQuestIds() {
+        ConfigurationSection section=cfg.getConfigurationSection("quests");
+        if(section==null) return List.of();
+        List<String> ids=new ArrayList<>();
+        for(String id:section.getKeys(false)) {
+            String base="quests."+id, mineId=cfg.getString(base+".mine","");
+            String period=cfg.getString(base+".period","daily"), targetMaterial=cfg.getString(base+".material","*");
+            MineDef mine=mines.get(mineId);
+            Material material="*".equals(targetMaterial)?null:Material.matchMaterial(targetMaterial);
+            if(!cfg.getBoolean(base+".enabled",false) || mine==null
+                || !("daily".equalsIgnoreCase(period) || "weekly".equalsIgnoreCase(period))
+                || cfg.getLong(base+".target",0L)<=0L || cfg.getLong(base+".xp-reward",0L)<=0L
+                || (!"*".equals(targetMaterial) && (material==null || !mine.blocks.containsKey(material)))) continue;
+            ids.add(id);
+        }
+        ids.sort(String.CASE_INSENSITIVE_ORDER);
+        return ids;
+    }
+
+    private int questRevision(String id) { return Math.max(1,cfg.getInt("quests."+id+".revision",1)); }
+
+    private void updateQuestProgress(Player player,MineDef mine,Material material) {
+        String playerId=uid(player);
+        for(String id:activeQuestIds()) {
+            String base="quests."+id;
+            if(!mine.id.equals(cfg.getString(base+".mine",""))) continue;
+            String requiredMaterial=cfg.getString(base+".material","*");
+            if(!"*".equals(requiredMaterial) && !material.name().equalsIgnoreCase(requiredMaterial)) continue;
+            String period=cfg.getString(base+".period","daily").toLowerCase(Locale.ROOT);
+            String periodKey=questPeriodKey(period);
+            String path=playerId+".quests."+id;
+            int revision=questRevision(id);
+            if(players.getInt(path+".revision",0)!=revision || !periodKey.equals(players.getString(path+".period",""))) {
+                players.set(path+".revision",revision);
+                players.set(path+".period",periodKey);
+                players.set(path+".progress",0L);
+                players.set(path+".claimed-period",null);
+            }
+            long target=cfg.getLong(base+".target",0L),progress=Math.max(0L,players.getLong(path+".progress",0L));
+            if(progress<target) players.set(path+".progress",progress+1L);
+        }
+    }
+
+    private void openQuests(Player player) { openQuests(player,0); }
+
+    private void openQuests(Player player,int requestedPage) {
+        MenuHolder holder=new MenuHolder("QUESTS",Math.max(0,requestedPage));
+        Inventory inv=Bukkit.createInventory(holder,54,"§bTerraMine • Задания");
+        fillFrame(inv);
+        inv.setItem(4,menuItem(Material.WRITABLE_BOOK,"§b§lДОСКА ЗАДАНИЙ",List.of(
+            "§7Только задания открытых шахт.",
+            "§7Ежедневный и недельный прогресс.",
+            "§7Награда выдаётся один раз за период."
+        )));
+        List<String> ids=activeQuestIds().stream()
+            .filter(id->mineUnlocked(player,cfg.getString("quests."+id+".mine","")))
+            .toList();
+        int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34};
+        int pages=Math.max(1,(ids.size()+slots.length-1)/slots.length);
+        holder.pageIndex=Math.min(holder.pageIndex,pages-1);
+        int start=holder.pageIndex*slots.length,end=Math.min(ids.size(),start+slots.length);
+        for(int i=start;i<end;i++) {
+            String id=ids.get(i),base="quests."+id,path=uid(player)+".quests."+id;
+            String period=cfg.getString(base+".period","daily").toLowerCase(Locale.ROOT);
+            String periodKey=questPeriodKey(period);
+            int revision=questRevision(id);
+            long progress=players.getInt(path+".revision",0)==revision
+                && periodKey.equals(players.getString(path+".period",""))
+                ?Math.max(0L,players.getLong(path+".progress",0L)):0L;
+            long target=cfg.getLong(base+".target",0L),reward=cfg.getLong(base+".xp-reward",0L);
+            boolean claimed=periodKey.equals(players.getString(path+".claimed-period",""));
+            boolean complete=target>0L && progress>=target;
+            String mineId=cfg.getString(base+".mine",""),material=cfg.getString(base+".material","*");
+            List<String> lore=new ArrayList<>();
+            lore.add("§7Шахта: §f"+mines.get(mineId).name);
+            lore.add("§7Цель: §f"+("*".equals(material)?"любой разрешённый блок":material));
+            lore.add("§7Прогресс: §e"+Math.min(progress,target)+"§7/§e"+target);
+            lore.add("§7Период: §f"+("weekly".equals(period)?"еженедельно":"ежедневно"));
+            lore.add("§7Награда: §b"+fmt(reward)+" EXP");
+            if(claimed) lore.add("§aНаграда уже получена за этот период.");
+            else if(complete) lore.add("§eНажми, чтобы получить награду.");
+            else lore.add("§7Продолжай добычу в этой шахте.");
+            int slot=slots[i-start];
+            inv.setItem(slot,menuItem(complete&&!claimed?Material.ENCHANTED_BOOK:Material.BOOK,"§b"+cfg.getString(base+".name",id),lore));
+            if(complete&&!claimed) holder.stringSlots.put(slot,id);
+        }
+        if(ids.isEmpty()) inv.setItem(22,menuItem(Material.BOOK,"§7Пока нет доступных заданий",List.of(
+            "§7Администратор может настроить их:",
+            "§e/tmeconomy quest set <id> <daily|weekly> <mine> <material|*> <target> <xp>"
+        )));
+        inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
+        inv.setItem(46,menuItem(Material.PAPER,"§7Страница "+(holder.pageIndex+1)+"/"+pages,List.of("§7Заданий: "+ids.size())));
+        if(holder.pageIndex>0) inv.setItem(47,menuItem(Material.SPECTRAL_ARROW,"§eПредыдущая страница",List.of()));
+        if(holder.pageIndex<pages-1) inv.setItem(52,menuItem(Material.SPECTRAL_ARROW,"§eСледующая страница",List.of()));
+        inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
+        player.openInventory(inv);
+    }
+
+    private void claimQuestReward(Player player,String id) {
+        String base="quests."+id;
+        if(!activeQuestIds().contains(id)) { player.sendMessage("§cЗадание больше не активно."); return; }
+        String mine=cfg.getString(base+".mine","");
+        if(!mineUnlocked(player,mine)) { player.sendMessage("§cЭта шахта пока закрыта."); return; }
+        String period=cfg.getString(base+".period","daily").toLowerCase(Locale.ROOT);
+        String periodKey=questPeriodKey(period),path=uid(player)+".quests."+id;
+        if(players.getInt(path+".revision",0)!=questRevision(id)
+            || !periodKey.equals(players.getString(path+".period",""))
+            || players.getLong(path+".progress",0L)<cfg.getLong(base+".target",0L)) {
+            player.sendMessage("§cЗадание ещё не выполнено."); return;
+        }
+        if(periodKey.equals(players.getString(path+".claimed-period",""))) {
+            player.sendMessage("§eНаграда за этот период уже получена."); return;
+        }
+        if(hasPendingTransaction(player.getUniqueId())) { player.sendMessage("§eЗавершается другая операция. Повтори позже."); return; }
+        long baseReward=cfg.getLong(base+".xp-reward",0L);
+        if(baseReward<=0L) { player.sendMessage("§cНаграда задания не настроена."); return; }
+        int flow=Math.min(7,customEnchantLevel(player,"exp_flow"));
+        long gain=Math.max(1L,Math.round(baseReward*XP_FLOW[flow]));
+        String playerId=uid(player);
+        long current=ProgressionMath.saturatedAdd(xp(player),gain,Long.MAX_VALUE/2L);
+        long total=ProgressionMath.saturatedAdd(totalXp(player),gain,Long.MAX_VALUE/2L);
+        int newLevel=level(player);
+        while(current>=nextXp(newLevel) && newLevel<10000) { current-=nextXp(newLevel); newLevel++; }
+        players.set(path+".claimed-period",periodKey);
+        players.set(playerId+".xp",current);
+        players.set(playerId+".total-xp",total);
+        players.set(playerId+".level",newLevel);
+        players.set(playerId+".stats.xp-earned",ProgressionMath.saturatedAdd(players.getLong(playerId+".stats.xp-earned",0L),gain,Long.MAX_VALUE/2L));
+        try {
+            saveAtomic(players,playersFile);
+            syncVanillaXp(player);
+            player.sendMessage("§aЗадание выполнено! Получено §b"+fmt(gain)+" EXP§a.");
+            if(newLevel>level(player)) player.sendMessage("§aНовый уровень: §e"+newLevel);
+        } catch(IOException ex) {
+            players=YamlConfiguration.loadConfiguration(playersFile);
+            player.sendMessage("§cНе удалось сохранить награду. Попробуй ещё раз; повторной выдачи не было.");
+            core.getLogger().severe("Quest reward save failed for "+playerId+"/"+id+": "+ex.getMessage());
+        }
     }
 
     public String adminSetTMBalance(Player target,long newBalance) {
