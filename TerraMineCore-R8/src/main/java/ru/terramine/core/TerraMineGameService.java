@@ -518,15 +518,21 @@ public final class TerraMineGameService implements Listener {
      * the same atomic YAML write; after a crash the same world-item UUID is not counted twice.
      * Receipts are intentionally retained so an unloaded chunk cannot re-introduce an old item.
      */
+    private synchronized String warehousePickupReceipt(UUID entityId) {
+        return "warehouse.delivery-receipts."+entityId;
+    }
+
     private synchronized boolean hasWarehousePickupReceipt(Player p,UUID entityId) {
-        return players.getBoolean(uid(p)+".warehouse.pickup-receipts."+entityId,false);
+        return !players.getString(warehousePickupReceipt(entityId)+".player","").isBlank();
     }
 
     private synchronized boolean addWarehouseEntityOnce(Player p,Item entity) {
         if(p==null || entity==null || entity.isDead() || !entity.isValid()) return false;
         UUID entityId=entity.getUniqueId();
-        String receipt=uid(p)+".warehouse.pickup-receipts."+entityId;
-        if(players.getBoolean(receipt,false)) return true;
+        String receipt=warehousePickupReceipt(entityId);
+        // Receipts are global to the world-item UUID, not scoped to the picker UUID:
+        // another player must not receive the same entity after the original picker saved it.
+        if(!players.getString(receipt+".player","").isBlank()) return true;
         ItemStack stack=entity.getItemStack();
         if(stack==null || stack.getType().isAir() || !isAllowedResource(stack.getType())) return false;
         String quantity=uid(p)+".warehouse.items."+stack.getType().name();
@@ -535,16 +541,18 @@ public final class TerraMineGameService implements Listener {
             next=Math.addExact(players.getLong(quantity,0L),stack.getAmount());
         } catch(ArithmeticException ex) { return false; }
         players.set(quantity,next);
-        players.set(receipt,true);
-        players.set(uid(p)+".warehouse.pickup-receipts-created."+entityId,System.currentTimeMillis());
+        players.set(receipt+".player",uid(p));
+        players.set(receipt+".material",stack.getType().name());
+        players.set(receipt+".amount",stack.getAmount());
+        players.set(receipt+".created",System.currentTimeMillis());
         try {
             saveAtomic(players,playersFile);
             return true;
         } catch(IOException ex) {
             players=YamlConfiguration.loadConfiguration(playersFile);
-            boolean committed=players.getBoolean(receipt,false);
+            boolean committed=!players.getString(receipt+".player","").isBlank();
             core.getLogger().log(committed?java.util.logging.Level.WARNING:java.util.logging.Level.SEVERE,
-                "Warehouse pickup receipt save reported error for "+entityId+"; durableCommit="+committed+": "+ex.getMessage());
+                "Warehouse pickup receipt save reported an error for "+entityId+"; durableCommit="+committed+": "+ex.getMessage());
             return committed;
         }
     }
