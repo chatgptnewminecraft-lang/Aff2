@@ -1526,6 +1526,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(name);
         meta.setLore(lore);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ATTRIBUTES, org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS, org.bukkit.inventory.ItemFlag.HIDE_UNBREAKABLE);
         int model=MenuItemModels.customModelData(material,name);
         if(model>0) meta.setCustomModelData(model);
         item.setItemMeta(meta);
