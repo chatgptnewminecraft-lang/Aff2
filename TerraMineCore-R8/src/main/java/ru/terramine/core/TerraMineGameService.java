@@ -971,6 +971,8 @@ public final class TerraMineGameService implements Listener {
     private boolean isAllowedResource(Material m) { return resourceMaterials.contains(m) && !fishingMaterials.contains(m); }
     private long salePrice(Material m) { if(!isAllowedResource(m)) return 0L; long value=cfg.getLong("prices.blocks."+m.name(),0L); return value<0L || value>EconomyPricePolicy.MAX_TM_BALANCE?0L:value; }
     private long price(String path) { long value=cfg.getLong(path,0L); return value<0L || value>EconomyPricePolicy.MAX_TM_BALANCE?0L:value; }
+    private boolean priceConfigured(String path) { return EconomyPricePolicy.isConfiguredPrice(price(path),cfg.getBoolean("economy.free."+path,false)); }
+    private String priceLabel(String path) { long value=price(path); return value>0L?"§6"+fmt(value)+" TM":(cfg.getBoolean("economy.free."+path,false)?"§aбесплатно":"§cне утверждена"); }
     private String fmt(long value) { return String.format(Locale.US,"%,d",value); }
 
     private void saveAtomic(YamlConfiguration yaml,File file) throws IOException {
@@ -1123,9 +1125,9 @@ public final class TerraMineGameService implements Listener {
     private void buyWarehouseLevel(Player p) {
         int current=warehouseLevel(p), max=cfg.getInt("warehouse.max-level",10);
         if (current>=max) { p.sendMessage("§aСклад уже максимального уровня."); return; }
-        int next=current+1;
-        long cost=price("prices.warehouse."+next);
-        if (cost<=0) { p.sendMessage("§eЦена расширения склада ещё не утверждена. TM не списаны."); return; }
+        int next=current+1; String pricePath="prices.warehouse."+next;
+        long cost=price(pricePath);
+        if(!priceConfigured(pricePath)) { p.sendMessage("§eЦена расширения склада не утверждена или отключена. TM не списаны."); return; }
         Map<String,Object> updates=new LinkedHashMap<>();
         updates.put(uid(p)+".warehouse.level",next);
         if (!txSucceeded(p,transact(p,"Расширение склада до уровня "+next,-cost,updates))) return;
@@ -1252,9 +1254,10 @@ public final class TerraMineGameService implements Listener {
             ItemStack item=new ItemStack(m);
             ItemMeta meta=item.getItemMeta();
             meta.setDisplayName("§f"+pretty(m));
+            boolean sellable=isAllowedResource(m);
             meta.setLore(List.of("§7Количество: §e"+fmt(entry.getValue()),
-                "§7Цена за блок: "+(salePrice(m)>0?"§e"+fmt(salePrice(m))+" TM":"§cне настроена"),
-                "§eНажми для продажи этого ресурса"));
+                "§7Цена за блок: "+(sellable?(salePrice(m)>0?"§e"+fmt(salePrice(m))+" TM":"§cне настроена"):"§cне продаётся"),
+                sellable?"§eНажми для продажи этого ресурса":"§7Рыболовный улов хранится отдельно от экономики TM."));
             item.setItemMeta(meta);
             int slot=gridSlots[i-start];
             inv.setItem(slot,item);
@@ -1266,9 +1269,8 @@ public final class TerraMineGameService implements Listener {
         inv.setItem(49,menuItem(Material.GOLD_INGOT,"§aПродать всё",List.of("§7Продать только добываемые ресурсы","§eПеред продажей будет подтверждение")));
         if (holder.pageIndex<pages-1) inv.setItem(52,menuItem(Material.SPECTRAL_ARROW,"§eСледующая страница",List.of()));
         int nextLevel=warehouseLevel(p)+1;
-        long upgradeCost=nextLevel<=cfg.getInt("warehouse.max-level",10)?price("prices.warehouse."+nextLevel):0;
         inv.setItem(51,menuItem(Material.ANVIL,"§bРасширить склад",List.of("§7Следующий уровень: "+Math.min(10,nextLevel)+"/10",
-            "§7Цена: "+(upgradeCost>0?"§e"+fmt(upgradeCost)+" TM":"§cне утверждена"))));
+            "§7Цена: "+priceLabel("prices.warehouse."+nextLevel))));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         p.openInventory(inv);
     }
@@ -1350,7 +1352,8 @@ public final class TerraMineGameService implements Listener {
         long count=players.getLong(uid(p)+".warehouse.items."+m.name(),0);
         long price=salePrice(m);
         long total=0L;
-        boolean totalValid=price>0;
+        boolean sellable=isAllowedResource(m);
+        boolean totalValid=sellable && price>0;
         if(totalValid) {
             try { total=Math.multiplyExact(count,price); }
             catch(ArithmeticException ex) { totalValid=false; }
@@ -1358,10 +1361,10 @@ public final class TerraMineGameService implements Listener {
         inv.setItem(22,menuItem(m,"§f"+pretty(m),List.of("§7Количество: §e"+fmt(count),
             "§7Цена за блок: "+(price>0?"§e"+fmt(price)+" TM":"§cне настроена"),
             "§7Всего: "+(totalValid?"§e"+fmt(total)+" TM":"§cне рассчитано/слишком большая сумма"))));
-        inv.setItem(30,menuItem(Material.LIME_WOOL,"§aПродать этот ресурс",List.of("§7Продать весь запас этого блока")));
+        inv.setItem(30,menuItem(sellable?Material.LIME_WOOL:Material.GRAY_WOOL,sellable?"§aПродать этот ресурс":"§8Продажа отключена",List.of(sellable?"§7Продать весь запас этого блока":"§7Рыболовный улов хранится, но не продаётся за TM.")));
         inv.setItem(32,menuItem(Material.RED_WOOL,"§cОтмена",List.of("§7Вернуться на склад")));
         p.openInventory(inv);
-        holder.materialSlots.put(30,m);
+        if(sellable) holder.materialSlots.put(30,m);
     }
 
     private void openSellAllConfirm(Player p) {
@@ -1432,14 +1435,14 @@ public final class TerraMineGameService implements Listener {
                 && (!key.equals("miner_luck") || cfg.getDouble("upgrades.miner-luck-chance."+next,0.0)>0.0);
             boolean lockedBur=key.equals("bur") && next==3 && !hasUnlockedNinthMine(p);
             boolean canBuy=current<max && compatible && configured && !lockedBur
-                && cost>0 && required>=0 && level(p)>=required;
+                && priceConfigured("prices.upgrades."+key+"."+next) && required>=0 && level(p)>=required;
             List<String> lore=new ArrayList<>();
             lore.add("§8━━━━━━━━━━━━━━━━━━━━");
             lore.add("§7Уровень: §d"+current+"§7/§f"+max);
             if(current<max) {
                 lore.add("§7Следующий: §d"+roman[Math.min(7,next)]);
                 lore.add("§7Требуемый уровень: "+(required>=0?"§e"+required:"§cне утверждён"));
-                lore.add("§7Цена: "+(cost>0?"§6"+fmt(cost)+" TM":"§cне утверждена"));
+                lore.add("§7Цена: "+priceLabel("prices.upgrades."+key+"."+next));
             } else lore.add("§aМаксимальный уровень");
             lore.addAll(upgradeDescription(p,key,current));
             if(key.equals("miner_luck") && next<=5) {
@@ -1451,7 +1454,7 @@ public final class TerraMineGameService implements Listener {
             if(lockedBur) lore.add("§c5×5 откроется после открытия 9-й шахты.");
             if(!configured) lore.add("§cЭффект ещё не настроен.");
             if(current<max && !canBuy && configured && !lockedBur && compatible) {
-                if(required<0 || cost<=0) lore.add("§8Ожидает утверждения цены и уровня.");
+                if(required<0 || !priceConfigured("prices.upgrades."+key+"."+next)) lore.add("§8Ожидает утверждения цены и уровня.");
                 else if(level(p)<required) lore.add("§cТвой уровень пока недостаточен.");
             }
             inv.setItem(itemSlots[row],menuItem(icons[index],"§6"+UPGRADE_NAMES[dataIndex]+" §8["+roman[Math.min(7,current)]+"]",lore));
@@ -2063,8 +2066,8 @@ private String toolDisplayName(String mine) {
             return;
         }
         if (level(p)<required) { p.sendMessage("§cНужен уровень игрока "+required+"."); return; }
-        long cost=price("prices.upgrades."+key+"."+next);
-        if (cost<=0) { p.sendMessage("§eЦена улучшения «"+UPGRADE_NAMES[idx]+"» ещё не утверждена. TM не списаны."); return; }
+        String pricePath="prices.upgrades."+key+"."+next; long cost=price(pricePath);
+        if(!priceConfigured(pricePath)) { p.sendMessage("§eЦена улучшения «"+UPGRADE_NAMES[idx]+"» не утверждена или отключена. TM не списаны."); return; }
         if (key.equals("efficiency") && (!"stone".equals(players.getString(uid(p)+".current-tool","")) || !holdingTool(p,"stone"))) {
             p.sendMessage("§cЭффективность можно покупать только для текущей кирки шахты Камень. Списание не выполнялось.");
             return;
@@ -2113,9 +2116,11 @@ private String toolDisplayName(String mine) {
                 return;
             }
         }
-        long toolCost=price("prices.tools."+mine);
-        long passCost=players.getBoolean(uid(p)+".passes."+mine,false)?0:price("prices.passes."+mine);
-        if (toolCost<=0 || (index>0 && passCost<=0)) {
+        String toolPath="prices.tools."+mine, passPath="prices.passes."+mine;
+        long toolCost=price(toolPath);
+        boolean ownsPass=players.getBoolean(uid(p)+".passes."+mine,false);
+        long passCost=ownsPass?0:price(passPath);
+        if(!priceConfigured(toolPath) || (index>0 && !ownsPass && !priceConfigured(passPath))) {
             p.sendMessage("§eЦена инструмента или пропуска ещё не утверждена. TM не списаны.");
             return;
         }
@@ -2638,58 +2643,158 @@ private String toolDisplayName(String mine) {
         return null;
     }
 
+    public String adminSetTMBalance(Player target,long newBalance) {
+        if(target==null || !target.isOnline() || newBalance<0L || newBalance>EconomyPricePolicy.MAX_TM_BALANCE) return "INVALID";
+        if(hasPendingTransaction(target.getUniqueId())) return "PENDING";
+        long delta=EconomyPricePolicy.safeDelta(newBalance,core.getTMBalance(target.getUniqueId()));
+        if(delta==Long.MIN_VALUE) return "OVERFLOW";
+        if(delta==0L) return "UNCHANGED";
+        return transact(target,"Администратор: изменение баланса TM",delta,Collections.emptyMap()).name();
+    }
+
     public boolean handleEconomyCommand(CommandSender sender,String[] args) {
         if(sender==null || !sender.hasPermission("terramine.admin")) { if(sender!=null) sender.sendMessage("§cНедостаточно прав."); return true; }
-        if(args.length==0 || args[0].equalsIgnoreCase("status")) {
-            long priced=resourceMaterials.stream().filter(this::isAllowedResource).filter(m->salePrice(m)>0L).count();
-            long count=resourceMaterials.stream().filter(this::isAllowedResource).count();
-            sender.sendMessage("§6Экономика TerraMine • TM");
-            sender.sendMessage("§7Заполнено цен продажи блоков: §e"+priced+"§7 из §e"+count);
-            sender.sendMessage("§7Общий лимит баланса: §e"+fmt(EconomyPricePolicy.MAX_TM_BALANCE)+" TM");
-            sender.sendMessage("§7Таймер восстановления по умолчанию: §e"+cfg.getLong("warehouse.regen-ticks",6000L)/20L+" сек.");
-            sender.sendMessage("§e/tmeconomy set block <MATERIAL> <TM>");
-            sender.sendMessage("§e/tmeconomy set tool|pass <mine> <TM> | set warehouse <2-10> <TM>");
-            sender.sendMessage("§e/tmeconomy set upgrade <id> <level> <TM>");
-            sender.sendMessage("§e/tmeconomy regen <default|mine> <секунды> | regen reset <mine>");
-            return true;
+        if(args.length==0 || args[0].equalsIgnoreCase("status")) { sendEconomyStatus(sender); return true; }
+        String action=args[0].toLowerCase(Locale.ROOT);
+        if(action.equals("set") || action.equals("free") || action.equals("disable")) {
+            String path=resolveEconomyPricePath(args,action);
+            if(path==null) { sendEconomyUsage(sender); return true; }
+            if(action.equals("set")) {
+                long value=parseLong(args[args.length-1],1L,EconomyPricePolicy.MAX_TM_BALANCE);
+                if(value<1L) { sender.sendMessage("§cЦена должна быть положительным целым числом TM."); return true; }
+                cfg.set(path,value); cfg.set("economy.free."+path,false);
+                return saveEconomyConfig(sender,"Цена "+path+" установлена: "+fmt(value)+" TM.");
+            }
+            if(action.equals("free")) {
+                if(path.startsWith("prices.blocks.")) { sender.sendMessage("§cБесплатная продажа блоков не поддерживается."); return true; }
+                cfg.set(path,0L); cfg.set("economy.free."+path,true);
+                return saveEconomyConfig(sender,"Бесплатная покупка подтверждена: "+path+".");
+            }
+            cfg.set(path,0L); cfg.set("economy.free."+path,false);
+            return saveEconomyConfig(sender,"Цена отключена: "+path+".");
         }
-        String op=args[0].toLowerCase(Locale.ROOT);
-        if(op.equals("regen")) {
+        if(action.equals("level")) {
+            String path=null,raw=null;
+            if(args.length==4 && args[1].equalsIgnoreCase("mine")) {
+                String mine=args[2].toLowerCase(Locale.ROOT);
+                if(approvedToolMines().contains(mine)) { path="requirements.mines."+mine; raw=args[3]; }
+            } else if(args.length==5 && args[1].equalsIgnoreCase("upgrade")) {
+                String key=args[2].toLowerCase(Locale.ROOT); int index=Arrays.asList(UPGRADE_KEYS).indexOf(key);
+                int lv=index<0?-1:parseInt(args[3],1,UPGRADE_MAX[index]);
+                if(lv>0) { path="requirements.upgrades."+key+"."+lv; raw=args[4]; }
+            }
+            int value=path==null?-1:parseInt(raw,0,10000);
+            if(value<0) { sender.sendMessage("§e/tmeconomy level mine <mine> <level> | level upgrade <id> <level> <player-level>"); return true; }
+            cfg.set(path,value);
+            return saveEconomyConfig(sender,"Требование "+path+" установлено: "+value+".");
+        }
+        if(action.equals("regen")) {
             if(args.length==3 && args[1].equalsIgnoreCase("reset")) {
                 String mine=args[2].toLowerCase(Locale.ROOT);
                 if(!mines.containsKey(mine)) { sender.sendMessage("§cНеизвестная шахта."); return true; }
-                cfg.set("mining.regen-ticks."+mine,null); return saveEconomyConfig(sender,"Шахта "+mine+" снова использует общее время.");
+                cfg.set("mining.regen-ticks."+mine,null);
+                return saveEconomyConfig(sender,"Шахта "+mine+" снова использует общий таймер.");
             }
-            if(args.length!=3) { sender.sendMessage("§e/tmeconomy regen <default|mine> <секунды>"); return true; }
+            if(args.length!=3) { sender.sendMessage("§e/tmeconomy regen <default|mine> <seconds> | regen reset <mine>"); return true; }
             String target=args[1].toLowerCase(Locale.ROOT);
             if(!target.equals("default") && !mines.containsKey(target)) { sender.sendMessage("§cНеизвестная шахта."); return true; }
             long seconds=parseLong(args[2],1L,86400L);
-            if(seconds<1L) { sender.sendMessage("§cУкажи секунды от 1 до 86400."); return true; }
+            if(seconds<1L) { sender.sendMessage("§cВремя должно быть от 1 до 86400 секунд."); return true; }
             cfg.set(target.equals("default")?"warehouse.regen-ticks":"mining.regen-ticks."+target,seconds*20L);
             return saveEconomyConfig(sender,"Таймер "+target+" установлен: "+seconds+" сек.");
         }
-        if(op.equals("set") && args.length>=4) {
-            String type=args[1].toLowerCase(Locale.ROOT),path=null;
-            long value=parseLong(args[args.length-1],1L,EconomyPricePolicy.MAX_TM_BALANCE);
-            if(value<1L) { sender.sendMessage("§cЦена должна быть целым положительным числом TM."); return true; }
-            switch(type) {
-                case "block" -> { Material m=Material.matchMaterial(args[2]); if(args.length==4 && m!=null && isAllowedResource(m)) path="prices.blocks."+m.name(); }
-                case "tool","pass" -> { String mine=args[2].toLowerCase(Locale.ROOT); if(args.length==4 && approvedToolMines().contains(mine)) path="prices."+type+"."+mine; }
-                case "warehouse" -> { int level=parseInt(args[2],2,10); if(args.length==4 && level>0) path="prices.warehouse."+level; }
-                case "upgrade" -> { if(args.length==5) { String key=args[2].toLowerCase(Locale.ROOT); int i=Arrays.asList(UPGRADE_KEYS).indexOf(key); int lv=i<0?-1:parseInt(args[3],1,UPGRADE_MAX[i]); if(lv>0) path="prices.upgrades."+key+"."+lv; } }
-                default -> {}
+        if(action.equals("ah")) {
+            if(args.length==4 && args[1].equalsIgnoreCase("formula")) {
+                try {
+                    double multiplier=Double.parseDouble(args[2]),premium=Double.parseDouble(args[3]);
+                    if(!core.configureAhPricing(multiplier,premium)) sender.sendMessage("§cФормула отклонена: множитель 0.01–1000; наценка 0–1000%.");
+                    else sender.sendMessage("§aФормула /ah установлена: "+String.format(Locale.US,"%.3f",multiplier)+"×; +"+
+                        String.format(Locale.US,"%.3f",premium)+"% базовой цены за каждый следующий предмет.");
+                } catch(NumberFormatException ex) { sender.sendMessage("§cМножитель и процент должны быть числами."); }
+                return true;
             }
-            if(path==null) { sender.sendMessage("§cНеверная категория, материал, шахта или уровень. /tmeconomy status"); return true; }
-            cfg.set(path,value); return saveEconomyConfig(sender,"Цена "+path+" установлена: "+fmt(value)+" TM.");
+            if(args.length==2 && args[1].equalsIgnoreCase("status")) {
+                sender.sendMessage("§7Формула /ah: "+String.format(Locale.US,"%.3f",core.getAhBaseMultiplier())+"× + "+
+                    String.format(Locale.US,"%.3f",core.getAhBulkPremiumPercent())+"% за каждый следующий предмет.");
+                return true;
+            }
+            sender.sendMessage("§e/tmeconomy ah formula <multiplier> <premium-%> | ah status"); return true;
         }
-        sender.sendMessage("§eИспользование: /tmeconomy status | set ... | regen ..."); return true;
+        if(action.equals("luck")) {
+            if(args.length!=3) { sender.sendMessage("§e/tmeconomy luck <level-1..5> <chance-%>"); return true; }
+            int lv=parseInt(args[1],1,5); double percent;
+            try { percent=Double.parseDouble(args[2]); }
+            catch(NumberFormatException ex) { sender.sendMessage("§cШанс должен быть числом от 0 до 100."); return true; }
+            if(lv<1 || !Double.isFinite(percent) || percent<0.0 || percent>100.0) { sender.sendMessage("§cУровень 1–5, шанс 0–100%."); return true; }
+            cfg.set("upgrades.miner-luck-chance."+lv,percent/100.0);
+            return saveEconomyConfig(sender,"Шанс Удачи шахтёра "+lv+" установлен: "+String.format(Locale.US,"%.2f",percent)+"%.");
+        }
+        sender.sendMessage("§e/tmeconomy status | set/free/disable | level | regen | ah | luck");
+        return true;
     }
-    private int parseInt(String raw,int min,int max) { try { int n=Integer.parseInt(raw); return n>=min && n<=max?n:-1; } catch(Exception ex) { return -1; } }
-    private long parseLong(String raw,long min,long max) { try { long n=Long.parseLong(raw); return n>=min && n<=max?n:-1L; } catch(Exception ex) { return -1L; } }
+
+    private String resolveEconomyPricePath(String[] args,String action) {
+        if(args.length<3) return null;
+        String category=args[1].toLowerCase(Locale.ROOT);
+        int required=action.equals("set")?4:3;
+        if(category.equals("upgrade")) required++;
+        if(args.length!=required) return null;
+        return switch(category) {
+            case "block" -> {
+                Material material=Material.matchMaterial(args[2]);
+                yield material!=null && isAllowedResource(material)?"prices.blocks."+material.name():null;
+            }
+            case "tool","pass" -> {
+                String mine=args[2].toLowerCase(Locale.ROOT);
+                yield approvedToolMines().contains(mine)?"prices."+category+"."+mine:null;
+            }
+            case "warehouse" -> {
+                int lv=parseInt(args[2],2,10); yield lv>0?"prices.warehouse."+lv:null;
+            }
+            case "upgrade" -> {
+                String key=args[2].toLowerCase(Locale.ROOT); int index=Arrays.asList(UPGRADE_KEYS).indexOf(key);
+                int lv=index<0?-1:parseInt(args[3],1,UPGRADE_MAX[index]);
+                yield lv>0?"prices.upgrades."+key+"."+lv:null;
+            }
+            default -> null;
+        };
+    }
+
+    private int parseInt(String raw,int min,int max) { try { int value=Integer.parseInt(raw); return value>=min && value<=max?value:-1; } catch(Exception ex) { return -1; } }
+    private long parseLong(String raw,long min,long max) { try { long value=Long.parseLong(raw); return value>=min && value<=max?value:-1L; } catch(Exception ex) { return -1L; } }
     private boolean saveEconomyConfig(CommandSender sender,String success) {
         try { saveAtomic(cfg,gameFile); sender.sendMessage("§a"+success); }
         catch(IOException ex) { cfg=YamlConfiguration.loadConfiguration(gameFile); sender.sendMessage("§cgame.yml не сохранён; изменение не подтверждено."); core.getLogger().severe("Economy config failed: "+ex.getMessage()); }
         return true;
+    }
+    private void sendEconomyStatus(CommandSender sender) {
+        List<Material> allowed=resourceMaterials.stream().filter(this::isAllowedResource).toList();
+        long priced=allowed.stream().filter(m->salePrice(m)>0L).count();
+        int toolCount=0,passCount=0,upgradeCount=0,upgradeTotal=0,warehouseCount=0;
+        for(String mine:approvedToolMines()) {
+            if(priceConfigured("prices.tools."+mine)) toolCount++;
+            if(priceConfigured("prices.passes."+mine)) passCount++;
+        }
+        for(int i=0;i<UPGRADE_KEYS.length;i++) for(int lv=1;lv<=UPGRADE_MAX[i];lv++) {
+            upgradeTotal++;
+            if(priceConfigured("prices.upgrades."+UPGRADE_KEYS[i]+"."+lv)) upgradeCount++;
+        }
+        for(int lv=2;lv<=10;lv++) if(priceConfigured("prices.warehouse."+lv)) warehouseCount++;
+        sender.sendMessage("§6§lTerraMine • Экономика TM");
+        sender.sendMessage("§7Продажа блоков: §e"+priced+"/"+allowed.size()+"; инструменты: §e"+toolCount+"/"+approvedToolMines().size()+
+            "; пропуски: §e"+passCount+"/"+approvedToolMines().size());
+        sender.sendMessage("§7Улучшения: §e"+upgradeCount+"/"+upgradeTotal+"; склад: §e"+warehouseCount+"/9 уровней");
+        sender.sendMessage("§7/ah: §e"+String.format(Locale.US,"%.2f",core.getAhBaseMultiplier())+"× + "+String.format(Locale.US,"%.2f",core.getAhBulkPremiumPercent())+"%/предмет");
+        sender.sendMessage("§7Регенерация по умолчанию: §e"+Math.max(1,cfg.getLong("warehouse.regen-ticks",6000L)/20L)+" сек.");
+        sendEconomyUsage(sender);
+    }
+    private void sendEconomyUsage(CommandSender sender) {
+        sender.sendMessage("§e/tmeconomy set block <MATERIAL> <TM>");
+        sender.sendMessage("§e/tmeconomy set tool|pass <mine> <TM> | set warehouse <2-10> <TM> | set upgrade <id> <level> <TM>");
+        sender.sendMessage("§e/tmeconomy free|disable <category> ...");
+        sender.sendMessage("§e/tmeconomy level mine <mine> <level> | level upgrade <id> <level> <player-level>");
+        sender.sendMessage("§e/tmeconomy regen <default|mine> <seconds> | regen reset <mine>");
+        sender.sendMessage("§e/tmeconomy ah formula <multiplier> <premium-%> | ah status | luck <level> <chance-%>");
     }
 
     public boolean handleCommand(Player p,String command,String[] args) {

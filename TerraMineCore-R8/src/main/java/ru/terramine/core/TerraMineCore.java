@@ -2214,6 +2214,14 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             return List.of("set","add").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (name.equals("tmreset") && args.length == 2)
             return List.of("locations","coins","levels").stream().filter(x -> x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        if(name.equals("tmeconomy")) {
+            if(args.length==1) return List.of("status","set","free","disable","level","regen","ah","luck").stream().filter(x->x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            if(args.length==2 && List.of("set","free","disable").contains(args[0].toLowerCase(Locale.ROOT))) return List.of("block","tool","pass","warehouse","upgrade").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+            if(args.length==2 && args[0].equalsIgnoreCase("level")) return List.of("mine","upgrade").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+            if(args.length==2 && args[0].equalsIgnoreCase("ah")) return List.of("formula","status").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+            if(args.length==2 && args[0].equalsIgnoreCase("regen")) return List.of("default","earth","stone","depths","logging","wool","hoe","fishing","reset").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+            if(args.length==2 && args[0].equalsIgnoreCase("luck")) return List.of("1","2","3","4","5").stream().filter(x->x.startsWith(args[1])).toList();
+        }
         if(name.equals("leaderboard") && args.length==1)
             return List.of("reset","restore").stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if(name.equals("leaderboard") && args.length==2)

@@ -155,7 +155,7 @@ commands:
     permission: terramine.admin
   tmeconomy:
     description: "Настройка экономики TM TerraMine"
-    usage: "/tmeconomy status|set|regen"
+    usage: "/tmeconomy status|set|free|disable|level|regen|ah|luck"
     permission: terramine.admin
 permissions:
   terramine.admin:
