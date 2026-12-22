@@ -10,6 +10,8 @@ on:
       - "auth.html"
       - "static/**"
       - "scripts/check_dmine_bundle.py"
+      - "scripts/check_dmine_runtime.py"
+      - "requirements.txt"
       - "index.html"
       - "styles.css"
       - "app.min.js"
@@ -30,8 +32,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Install D.Mine dependencies
+        run: python -m pip install -r requirements.txt
       - name: Python syntax
-        run: python -m py_compile app.py
+        run: python -m py_compile app.py scripts/check_dmine_bundle.py scripts/check_dmine_runtime.py
       - name: JavaScript syntax
         run: |
           node --check app.js
@@ -40,6 +44,8 @@ jobs:
           node --check websites/terramine-store/app.min.js
       - name: Validate D.Mine template and asset bundle
         run: python scripts/check_dmine_bundle.py
+      - name: Test Flask templates and static routes
+        run: python scripts/check_dmine_runtime.py
       - name: Validate website preview assets
         run: python scripts/check_dmine_websites.py
       - name: Verify D.Mine website preview payload
