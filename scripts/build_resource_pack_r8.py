@@ -105,8 +105,8 @@ def clover_png() -> bytes:
                 if leaf and (x+y)%7==0: pixels[y][x]=(135, 225, 119, 255)
     def chunk(t, data):
         return struct.pack(">I",len(data))+t+data+struct.pack(">I",zlib.crc32(t+data)&0xffffffff)
-    raw=b"".join(b"\\x00"+bytes(c for px in row for c in px) for row in pixels)
-    return b"\\x89PNG\\r\\n\\x1a\\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
+    raw=b"".join(b"\x00"+bytes(c for px in row for c in px) for row in pixels)
+    return b"\x89PNG\\r\\n\x1a\\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
 
 def main() -> None:
     if not SOURCE.is_file():
@@ -193,7 +193,7 @@ CustomModelData:
         "assets/terramine/textures/item/crown.png": CROWN_PNG,
         "assets/minecraft/models/item/lime_dye.json": (
             json.dumps({"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/lime_dye"},
-                "overrides":[{"predicate":{"custom_model_data":20261272},"model":"terramine:item/clover"}]},indent=2)+"\\n"
+                "overrides":[{"predicate":{"custom_model_data":20261272},"model":"terramine:item/clover"}]},indent=2)+"\n"
         ).encode("utf-8"),
         "assets/terramine/models/item/clover.json": generated_model("terramine:item/clover"),
         "assets/terramine/textures/item/clover.png": clover_png(),
