@@ -1333,46 +1333,60 @@ private String toolDisplayName(String mine) {
 
     private void openTools(Player p) {
         MenuHolder holder=new MenuHolder("TOOLS");
-        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Инструменты");
+        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Твои инструменты");
         fillUpgradeFrame(inv);
-        inv.setItem(4,menuItem(Material.IRON_PICKAXE,"§6§lКАТАЛОГ ИНСТРУМЕНТОВ",List.of(
-            "§7Показываются только утверждённые типы инструментов.",
-            "§7Для покупки нужны TM, уровень и предыдущая проходка.",
-            "§8Деревянная лопата удалена."
+        String currentId=currentMineId(p);
+        MineDef current=mines.get(currentId);
+        inv.setItem(4,menuItem(Material.IRON_PICKAXE,"§6§lТЕКУЩИЙ ИНСТРУМЕНТ",List.of(
+            "§7Тебе показывается только открытая шахта",
+            "§7и одна следующая неизвестная локация.",
+            "§8Будущие инструменты закрыты до прохождения."
         )));
-        int[] slots={11,13,15,29,31,33};
-        List<String> order=approvedToolMines();
-        for(int i=0;i<order.size();i++) {
-            String id=order.get(i);
-            MineDef mine=mines.get(id);
-            boolean owned=players.getBoolean(uid(p)+".tools."+id,false);
-            boolean current=id.equals(currentMineId(p));
-            long toolCost=price("prices.tools."+id);
-            long passCost=price("prices.passes."+id);
-            int required=cfg.getInt("requirements.mines."+id,id.equals("earth")?1:-1);
-            List<String> lore=new ArrayList<>();
-            lore.add("§7Локация: §f"+mine.name);
-            lore.add("§7Тип: §f"+toolDisplayName(id));
-            lore.add("§7Требуемый уровень: "+(required>=0?"§e"+required:"§cне утверждён"));
-            if(id.equals("earth")) lore.add("§7Стоимость: §aстартовый, выдаётся бесплатно");
-            else {
-                lore.add("§7Стоимость инструмента: "+(toolCost>0?"§6"+fmt(toolCost)+" TM":"§cне утверждена"));
-                lore.add("§7Стоимость пропуска: "+(passCost>0?"§6"+fmt(passCost)+" TM":"§cне утверждена"));
-            }
-            lore.add(owned?(current?"§aТекущий инструмент":"§aУже куплен"):
-                "§cПока не куплен");
-            if(!owned && required<0) lore.add("§8Покупка заблокирована до утверждения уровня.");
-            else if(!owned && id.equals("fishing")) lore.add("§eПосле покупки /tmfishroad");
-            else if(!owned) lore.add("§eНажми, чтобы открыть покупку.");
-            inv.setItem(slots[i],menuItem(toolMaterial(id),(current?"§a":"§b")+toolDisplayName(id),lore));
-            holder.stringSlots.put(slots[i],id);
+        if(current!=null) {
+            ItemStack currentToolIcon=menuItem(toolMaterial(currentId),
+                currentId.equals("earth")?"§aЛопата новичка":"§a"+toolDisplayName(currentId),
+                List.of("§7Шахта: §f"+current.name,
+                    "§aТекущий персональный инструмент",
+                    "§7Нельзя выбросить или передать"));
+            inv.setItem(20,currentToolIcon);
+            inv.setItem(24,menuItem(Material.LIME_DYE,"§aТекущий доступ открыт",List.of(
+                "§7Уровень игрока: §e"+level(p),
+                "§7Пропуск и инструмент активны."
+            )));
         }
-        inv.setItem(40,menuItem(Material.CHAIN,"§6Порядок открытия",List.of(
-            "§71. Предыдущий персональный инструмент",
-            "§72. Уровень игрока из карточки",
-            "§73. Цена инструмента и проходки",
-            "§8Если цена или уровень не утверждены, покупка закрыта."
-        )));
+        List<String> order=approvedToolMines();
+        int index=order.indexOf(currentId);
+        if(index>=0 && index+1<order.size()) {
+            String nextId=order.get(index+1);
+            MineDef next=mines.get(nextId);
+            int required=cfg.getInt("requirements.mines."+nextId,-1);
+            long toolCost=price("prices.tools."+nextId);
+            long passCost=price("prices.passes."+nextId);
+            List<String> lore=new ArrayList<>();
+            lore.add("§7Следующая локация неизвестна.");
+            lore.add("§8Инструмент скрыт до открытия.");
+            lore.add("§7Требуемый уровень: "+(required>=0?"§e"+required:"§cне утверждён"));
+            lore.add("§7Инструмент: "+(toolCost>0?"§6"+fmt(toolCost)+" TM":"§cцена не утверждена"));
+            lore.add("§7Пропуск: "+(passCost>0?"§6"+fmt(passCost)+" TM":"§cцена не утверждена"));
+            boolean unlocked=mineUnlocked(p,currentId);
+            if(!unlocked) lore.add("§cСначала открой текущую шахту.");
+            else if(required<0 || toolCost<=0 || passCost<=0) lore.add("§8Покупка ожидает утверждения цены/уровня.");
+            else if(level(p)<required) lore.add("§cПока не хватает уровня.");
+            else lore.add("§eНажми, чтобы купить следующий пропуск и инструмент.");
+            inv.setItem(29,menuItem(Material.BEDROCK,"§8???",lore));
+            if(unlocked && required>=0 && toolCost>0 && passCost>0 && level(p)>=required) {
+                holder.stringSlots.put(29,nextId);
+                inv.setItem(33,menuItem(Material.GOLD_INGOT,"§6Открыть следующую локацию",List.of(
+                    "§7Сумма: §e"+fmt(safePriceSum(toolCost,passCost))+" TM",
+                    "§eНажми для покупки."
+                )));
+                holder.stringSlots.put(33,nextId);
+            } else {
+                inv.setItem(33,menuItem(Material.GRAY_STAINED_GLASS_PANE,"§8Покупка закрыта",List.of(
+                    "§7Сначала выполни требования на бедрок-карточке."
+                )));
+            }
+        }
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         p.openInventory(inv);
@@ -1380,40 +1394,45 @@ private String toolDisplayName(String mine) {
 
     private void openMines(Player p) {
         MenuHolder holder=new MenuHolder("MINES");
-        Inventory inv=Bukkit.createInventory(holder,54,"§aTerraMine • Шахты");
-        fillFrame(inv);
-        List<MineDef> order=new ArrayList<>(mines.values());
+        Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Шахты");
+        fillUpgradeFrame(inv);
+        List<String> order=approvedToolMines();
         String currentId=currentMineId(p);
-        int currentIndex=0;
-        for(int i=0;i<order.size();i++) if(order.get(i).id.equals(currentId)) { currentIndex=i; break; }
-        MineDef current=order.get(currentIndex);
+        int currentIndex=order.indexOf(currentId);
+        if(currentIndex<0) currentIndex=0;
+        MineDef current=mines.get(order.get(currentIndex));
         boolean currentOpen=mineUnlocked(p,current.id);
-        List<String> currentLore=List.of(
-            currentOpen?"§aДоступ открыт":"§cДоступ закрыт",
-            "§7Инструмент: "+current.tool,
-            "§7Координаты: X "+current.minX+".."+current.maxX+", Z "+current.minZ+".."+current.maxZ
-        );
         inv.setItem(20,menuItem(currentOpen?Material.LIME_DYE:Material.GRAY_DYE,
-            "§a"+current.name,currentLore));
+            "§a"+current.name,List.of(
+                currentOpen?"§aТекущая локация открыта":"§cТребуется доступ",
+                "§7Инструмент: §f"+toolDisplayName(current.id),
+                "§7Уровень игрока: §e"+level(p)
+            )));
         if(currentIndex+1<order.size()) {
-            MineDef next=order.get(currentIndex+1);
+            String nextId=order.get(currentIndex+1);
+            MineDef next=mines.get(nextId);
+            int required=cfg.getInt("requirements.mines."+nextId,-1);
+            long passCost=price("prices.passes."+nextId);
+            long toolCost=price("prices.tools."+nextId);
             List<String> nextLore=new ArrayList<>();
-            nextLore.add("§7Следующая локация");
-            nextLore.add("§8Блок и название скрыты");
+            nextLore.add("§7Следующая локация скрыта.");
+            nextLore.add("§8Название шахты и блок неизвестны.");
             if(currentOpen) {
-                long cost=price("prices.passes."+next.id);
-                int required=cfg.getInt("requirements.mines."+next.id,0);
-                nextLore.add("§7Стоимость: "+(cost>0?"§e"+fmt(cost)+" TM":"§cне утверждена"));
-                nextLore.add("§7Требуемый уровень: "+(required>0?"§e"+required:"§cне настроен"));
+                nextLore.add("§7Требуемый уровень: "+(required>=0?"§e"+required:"§cне утверждён"));
+                nextLore.add("§7Пропуск: "+(passCost>0?"§6"+fmt(passCost)+" TM":"§cне утверждена"));
+                nextLore.add("§7Инструмент: "+(toolCost>0?"§6"+fmt(toolCost)+" TM":"§cне утверждена"));
+                nextLore.add("§eПокупка находится во вкладке Инструменты.");
             } else {
-                nextLore.add("§cСначала открой предыдущую локацию.");
+                nextLore.add("§cСначала открой текущую локацию.");
             }
             inv.setItem(24,menuItem(Material.BEDROCK,"§8???",nextLore));
         }
         inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         p.openInventory(inv);
-    }    private void openProfile(Player p) {
+    }
+
+    private void openProfile(Player p) {
         open(p,"PROFILE","§bTerraMine • Профиль");
         Inventory inv=p.getOpenInventory().getTopInventory();
         inv.setItem(4,menuItem(Material.PLAYER_HEAD,"§b"+p.getName(),List.of(
@@ -1821,6 +1840,8 @@ private String toolDisplayName(String mine) {
         held.addUnsafeEnchantment(Enchantment.DIG_SPEED,Math.min(7,level));
         p.getInventory().setItemInMainHand(held);
     }
+
+    private long safePriceSum(long first,long second) { try { return Math.addExact(first,second); } catch(ArithmeticException ex) { return Long.MAX_VALUE; } }
 
     private void buyTool(Player p,String mine) {
         if (mine.equals("depths")) { p.sendMessage("§eИнструмент шахты «Глубины» ещё не утверждён."); return; }
