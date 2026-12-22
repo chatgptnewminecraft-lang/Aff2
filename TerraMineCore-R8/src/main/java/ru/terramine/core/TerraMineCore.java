@@ -105,6 +105,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     private static final String VOID_METADATA_KEY = "terramine:void_mode";
     private final SecureRandom random = new SecureRandom();
     private static final long AUTH_TIMEOUT_TICKS = 20L * 60L * 7L;
+    private static final long MAX_TM_BALANCE = EconomyPricePolicy.MAX_TM_BALANCE;
     private static final long ABSOLUTE_POWER_COOLDOWN_MS = 30L * 60L * 1000L;
     private static final String PREFIX = "§8[§bTerraMine§8] §f";
 
@@ -219,22 +220,33 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
      * unit in the same stack receives a progressive percentage surcharge.
      * Returns -1 if the amount is invalid or the total overflows long.
      */
+    private double ahBaseMultiplier() {
+        double value=getConfig().getDouble("ah.base-multiplier",2.0);
+        return AhPricing.isValidMultiplier(value)?value:-1.0;
+    }
     private long calculateAhUnitPrice(long basePrice) {
-        return AhPricing.unitPrice(basePrice);
+        double multiplier=ahBaseMultiplier();
+        return multiplier<0.0?-1L:AhPricing.unitPrice(basePrice,multiplier);
     }
-
     private double ahBulkPremiumPercent() {
-        double premium=getConfig().getDouble("ah.bulk-premium-percent-per-extra-item",1.0);
-        if(!Double.isFinite(premium) || premium<0.0 || premium>1000.0) return -1.0;
-        return premium;
+        double value=getConfig().getDouble("ah.bulk-premium-percent-per-extra-item",1.0);
+        return AhPricing.isValidPremium(value)?value:-1.0;
     }
-
     private long calculateAhTotalPrice(long basePrice,ItemStack stack) {
         if(stack==null || stack.getType().isAir()) return -1L;
-        double premium=ahBulkPremiumPercent();
-        if(premium<0.0) return -1L;
-        return AhPricing.totalPrice(basePrice,stack.getAmount(),premium);
+        double multiplier=ahBaseMultiplier(),premium=ahBulkPremiumPercent();
+        if(multiplier<0.0 || premium<0.0) return -1L;
+        return AhPricing.totalPrice(basePrice,stack.getAmount(),multiplier,premium);
     }
+    public boolean configureAhPricing(double multiplier,double premium) {
+        if(!AhPricing.isValidMultiplier(multiplier) || !AhPricing.isValidPremium(premium)) return false;
+        getConfig().set("ah.base-multiplier",multiplier);
+        getConfig().set("ah.bulk-premium-percent-per-extra-item",premium);
+        try { saveConfig(); return true; }
+        catch(RuntimeException ex) { reloadConfig(); getLogger().severe("Could not save /ah pricing formula: "+ex.getMessage()); return false; }
+    }
+    public double getAhBaseMultiplier() { return ahBaseMultiplier()<0.0?2.0:ahBaseMultiplier(); }
+    public double getAhBulkPremiumPercent() { return ahBulkPremiumPercent()<0.0?1.0:ahBulkPremiumPercent(); }
 
     private int emptyPlayerStorageSlots(Player p) {
         int empty=0;
@@ -368,7 +380,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             if(existing==null || existing.getType()!=incoming.getType()
                 || existing.getAmount()>=existing.getMaxStackSize()) continue;
             int merge=AhPricing.maxMergeAmount(basePrice,existing.getAmount(),remaining,
-                existing.getMaxStackSize(),premium);
+                existing.getMaxStackSize(),ahBaseMultiplier(),premium);
             if(merge<=0) continue;
             existing.setAmount(existing.getAmount()+merge);
             lost.set(candidatePath+".stack",existing);
@@ -569,44 +581,40 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         return "PREPARED".equalsIgnoreCase(status) || "PAID".equalsIgnoreCase(status);
     }
 
-    public synchronized long getTMBalance(UUID playerId) {
-        return Math.max(0L, balances.getLong(playerId.toString(), 0L));
-    }
-    public synchronized boolean takeTMBalance(UUID playerId, long amount) {
-        if (amount <= 0) return false;
-        long current = getTMBalance(playerId);
-        if (current < amount) return false;
-        balances.set(playerId.toString(), current - amount);
-        save(balances, balancesFile);
-        return true;
-    }
-    public synchronized void addTMBalance(UUID playerId, long amount) {
-        if (amount <= 0) return;
-        long current = getTMBalance(playerId);
-        try {
-            balances.set(playerId.toString(), Math.addExact(current, amount));
-            save(balances, balancesFile);
-        } catch (ArithmeticException ex) {
-            getLogger().warning("TM balance overflow rejected for " + playerId);
-        }
-    }
-    public synchronized void setTMBalance(UUID playerId, long balance) throws IOException {
-        if (balance < 0) throw new IllegalArgumentException("TM balance cannot be negative");
-        long previous = getTMBalance(playerId);
-        balances.set(playerId.toString(), balance);
-        File temp = new File(balancesFile.getParentFile(), balancesFile.getName() + ".txn.tmp");
+    private void saveBalancesAtomic() throws IOException {
+        File parent=balancesFile.getParentFile();
+        if(parent!=null && !parent.exists() && !parent.mkdirs()) throw new IOException("Cannot create "+parent);
+        File temp=new File(parent,balancesFile.getName()+".txn.tmp");
         try {
             balances.save(temp);
-            try {
-                Files.move(temp.toPath(), balancesFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
-                Files.move(temp.toPath(), balancesFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException ex) {
-            balances.set(playerId.toString(), previous);
-            try { Files.deleteIfExists(temp.toPath()); } catch (IOException ignored) {}
-            throw ex;
-        }
+            try { Files.move(temp.toPath(),balancesFile.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE); }
+            catch(java.nio.file.AtomicMoveNotSupportedException ignored) { Files.move(temp.toPath(),balancesFile.toPath(),StandardCopyOption.REPLACE_EXISTING); }
+        } catch(IOException ex) { try { Files.deleteIfExists(temp.toPath()); } catch(IOException ignored) {} throw ex; }
+    }
+    public synchronized long getTMBalance(UUID playerId) {
+        return Math.min(MAX_TM_BALANCE,Math.max(0L,balances.getLong(playerId.toString(),0L)));
+    }
+    public synchronized boolean takeTMBalance(UUID playerId,long amount) {
+        if(amount<=0L || amount>MAX_TM_BALANCE) return false;
+        long current=getTMBalance(playerId); if(current<amount) return false;
+        balances.set(playerId.toString(),current-amount);
+        try { saveBalancesAtomic(); return true; }
+        catch(IOException ex) { balances=YamlConfiguration.loadConfiguration(balancesFile); getLogger().severe("TM debit save failed: "+ex.getMessage()); return false; }
+    }
+    public synchronized void addTMBalance(UUID playerId,long amount) {
+        if(amount<=0L || amount>MAX_TM_BALANCE) return;
+        long next=EconomyPricePolicy.balanceAfter(getTMBalance(playerId),amount);
+        if(next<0L) { getLogger().warning("TM credit exceeds allowed balance for "+playerId); return; }
+        balances.set(playerId.toString(),next);
+        try { saveBalancesAtomic(); }
+        catch(IOException ex) { balances=YamlConfiguration.loadConfiguration(balancesFile); getLogger().severe("TM credit save failed: "+ex.getMessage()); }
+    }
+    public synchronized void setTMBalance(UUID playerId,long balance) throws IOException {
+        if(balance<0L || balance>MAX_TM_BALANCE) throw new IllegalArgumentException("TM balance outside allowed range");
+        long previous=getTMBalance(playerId);
+        balances.set(playerId.toString(),balance);
+        try { saveBalancesAtomic(); }
+        catch(IOException ex) { balances.set(playerId.toString(),previous); throw ex; }
     }
 
     private void publishOnlineList() {
@@ -723,8 +731,19 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             if (!admin(s)) { s.sendMessage(msg("Недостаточно прав.")); return true; }
             if (a.length != 3 || !(a[0].equalsIgnoreCase("set") || a[0].equalsIgnoreCase("add"))) { s.sendMessage(msg("Использование: §e/tmbalance <set|add> <игрок> <TM>")); return true; }
             Player target = Bukkit.getPlayerExact(a[1]); if (target == null) { s.sendMessage(msg("Игрок должен быть онлайн.")); return true; }
-            try { long amount = Long.parseLong(a[2]); if (amount < 0 || amount > 9_000_000_000_000_000L) throw new NumberFormatException(); String id = target.getUniqueId().toString(); long current = balances.getLong(id, 0); balances.set(id, a[0].equalsIgnoreCase("set") ? amount : Math.addExact(current, amount)); save(balances, balancesFile); s.sendMessage(msg("Баланс " + target.getName() + ": " + balances.getLong(id) + " TM.")); target.sendMessage(msg("Твой баланс TM изменён: §e" + balances.getLong(id) + " TM.")); }
-            catch (Exception ex) { s.sendMessage(msg("Некорректная сумма или переполнение баланса.")); }
+            if(gameService==null) { s.sendMessage(msg("Игровая экономика ещё загружается.")); return true; }
+            try {
+                long amount=Long.parseLong(a[2]);
+                if(amount<0L || amount>MAX_TM_BALANCE) throw new NumberFormatException();
+                long desired=a[0].equalsIgnoreCase("set")?amount:EconomyPricePolicy.balanceAfter(getTMBalance(target.getUniqueId()),amount);
+                if(desired<0L || desired>MAX_TM_BALANCE) throw new ArithmeticException("TM balance cap");
+                String result=gameService.adminSetTMBalance(target,desired);
+                if("SUCCESS".equals(result) || "UNCHANGED".equals(result)) {
+                    s.sendMessage(msg("Баланс "+target.getName()+": "+getTMBalance(target.getUniqueId())+" TM. Запись внесена в историю TM."));
+                    target.sendMessage(msg("Твой баланс TM изменён: §e"+getTMBalance(target.getUniqueId())+" TM."));
+                } else if("PENDING".equals(result)) s.sendMessage(msg("Операция ожидает восстановления. Не повторяй команду до завершения восстановления."));
+                else s.sendMessage(msg("Операция не выполнена: "+result));
+            } catch(NumberFormatException | ArithmeticException ex) { s.sendMessage(msg("Некорректная сумма или переполнение баланса.")); }
             return true;
         }
         if (cmd.equals("mute")) {

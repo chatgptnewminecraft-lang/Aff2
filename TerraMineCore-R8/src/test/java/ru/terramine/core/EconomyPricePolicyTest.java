@@ -16,4 +16,15 @@ class EconomyPricePolicyTest {
         assertEquals(-1L,EconomyPricePolicy.balanceAfter(10L,-11L));
         assertEquals(-1L,EconomyPricePolicy.balanceAfter(EconomyPricePolicy.MAX_TM_BALANCE,1L));
     }
+    @Test void freePriceRequiresExplicitApproval() {
+        assertFalse(EconomyPricePolicy.isConfiguredPrice(0L,false));
+        assertTrue(EconomyPricePolicy.isConfiguredPrice(0L,true));
+        assertTrue(EconomyPricePolicy.isConfiguredPrice(100L,false));
+        assertFalse(EconomyPricePolicy.isConfiguredPrice(-1L,true));
+    }
+    @Test void safeDeltaValidatesBothBalances() {
+        assertEquals(50L,EconomyPricePolicy.safeDelta(150L,100L));
+        assertEquals(-100L,EconomyPricePolicy.safeDelta(0L,100L));
+        assertEquals(Long.MIN_VALUE,EconomyPricePolicy.safeDelta(EconomyPricePolicy.MAX_TM_BALANCE+1L,0L));
+    }
 }

@@ -32,6 +32,14 @@ class AhPricingTest {
         assertEquals(8_416_000L, AhPricing.totalPrice(50_000L, 64, 2.0));
     }
 
+    @Test void supportsConfigurableBaseMultiplier() {
+        assertEquals(75_000L,AhPricing.totalPrice(50_000L,1,1.5,0.0));
+        assertEquals(100_500L,AhPricing.totalPrice(50_000L,2,1.0,1.0));
+    }
+    @Test void rejectsInvalidBaseMultiplier() {
+        assertEquals(-1L,AhPricing.totalPrice(50_000L,1,0.0,1.0));
+        assertEquals(-1L,AhPricing.totalPrice(50_000L,1,Double.NaN,1.0));
+    }
     @Test
     void mergesIdenticalItemsIntoAnExistingStack() {
         assertEquals(1,AhPricing.maxMergeAmount(50_000L,63,1,64,1.0));
