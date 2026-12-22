@@ -1375,8 +1375,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
 
     private void openDonateMenu(Player player) {
         Inventory inv=Bukkit.createInventory(new DonateMenuHolder(),54,"§6TerraMine • Привилегии");
-        Material[] icons={Material.COPPER_INGOT,Material.IRON_INGOT,Material.GOLD_INGOT,Material.DIAMOND,
-            Material.OBSIDIAN,Material.AMETHYST_SHARD,Material.NETHERITE_INGOT,Material.NETHER_STAR};
+        Material[] icons={Material.WHITE_DYE,Material.IRON_INGOT,Material.GOLD_INGOT,Material.DIAMOND,
+            Material.BLACK_DYE,Material.AMETHYST_SHARD,Material.ECHO_SHARD,Material.NETHER_STAR};
         String[] ranks={"Медный","Железный","Золотой","Алмазный","Обсидиан","Кристалл","Титан","Терра"};
         int[] slots={10,12,14,16,19,21,23,25};
         boolean configured=getConfig().getString("donate.url","").matches("^https?://.+");
