@@ -25,3 +25,12 @@ Development branch: terramine-v2-r12-full-gameplay
 - The 2/4/6/8/10% Miner Luck chances are provisional draft values, not approved balance.
 
 Следующий ИИ: сначала читать R12_HANDOFF_CHECKLIST_RU.md. Продолжать в текущей ветке или создать новую от HEAD; не изменять main. После каждого изменения обновлять checklist, сразу выполнять unit/build checks, не отмечать runtime QA до реального теста Paper.
+
+
+R12 anti-duplicate pickup refinement:
+- World item pickups are written to the warehouse together with a global entity-UUID receipt in the same atomic players.yml write.
+- Re-processing the same entity after restart or by a different player must not grant the stack a second time.
+- Existing credited entities are removed when their chunk loads and when a player authenticates in a loaded world.
+- Magnet IV uses the same entity receipt when sending an item to the warehouse. For inventory fallback it leaves the final pickup to Bukkit's native event to avoid a manual inventory-save/entity-remove crash window.
+- Personal /ah overflow lookup also reuses the world entity UUID, so a retried entity does not create a second lot.
+- Runtime crash/restart tests for these cases remain mandatory.
