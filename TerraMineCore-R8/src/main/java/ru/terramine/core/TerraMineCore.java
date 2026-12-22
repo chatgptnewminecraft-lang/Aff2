@@ -427,6 +427,10 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
     }
 
     public synchronized boolean addOverflowStackToAh(Player player,ItemStack stack,long basePrice) {
+        return addOverflowStackToAh(player,stack,basePrice,"mine-break");
+    }
+
+    public synchronized boolean addOverflowStackToAh(Player player,ItemStack stack,long basePrice,String source) {
         if(player==null || !player.isOnline() || stack==null || stack.getType().isAir()
             || basePrice<=0 || calculateAhTotalPrice(basePrice,stack)<0) return false;
         String id=player.getUniqueId().toString();
@@ -439,7 +443,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         lost.set(path+".base-price",basePrice);
         lost.set(path+".created",System.currentTimeMillis());
         lost.set(path+".pending",false);
-        lost.set(path+".source","mine-break");
+        lost.set(path+".source",source==null?"mine-break":source.replaceAll("[^a-z0-9_-]",""));
         try {
             // First commit the incoming stack as an independent recovery record.
             // Only after that succeeds do we merge it into an existing same-player,
@@ -452,7 +456,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             boolean committed=durable!=null && !durable.getType().isAir()
                 && durable.getType()==stack.getType() && durable.getAmount()==stack.getAmount()
                 && lost.getLong(path+".base-price",0L)==basePrice
-                && "mine-break".equals(lost.getString(path+".source",""));
+                && (source==null?"mine-break":source.replaceAll("[^a-z0-9_-]","")).equals(lost.getString(path+".source",""));
             getLogger().log(committed?java.util.logging.Level.WARNING:java.util.logging.Level.SEVERE,
                 "Mined /ah journal reported an error for "+id+"; durableCommit="+committed+": "+ex.getMessage());
             return committed;
