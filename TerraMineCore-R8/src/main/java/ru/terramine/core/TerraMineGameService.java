@@ -2452,6 +2452,7 @@ private String toolDisplayName(String mine) {
         UUID uuid=UUID.fromString(id);
         Player online=Bukkit.getPlayer(uuid);
         boolean changed=false;
+        try {
         switch(type) {
             case "blocks","block","блоки" -> {
                 players.set(id+".stats.blocks-mined",0L);
@@ -2486,6 +2487,12 @@ private String toolDisplayName(String mine) {
                 changed=true;
             }
             default -> sender.sendMessage("§eТип: blocks, coins, level, playtime или all.");
+        }
+        } catch(IOException ex) {
+            players=YamlConfiguration.loadConfiguration(playersFile);
+            sender.sendMessage("§cНе удалось сохранить сброс рейтинга. Проверь консоль.");
+            core.getLogger().severe("Leaderboard metric reset failed for "+id+": "+ex.getMessage());
+            return true;
         }
         if(changed) {
             try {
