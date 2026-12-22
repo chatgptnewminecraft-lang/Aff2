@@ -758,17 +758,40 @@
   function updateWebsiteDescription(site) {
     if (!$('websiteDescription')) return;
     if (!site) { $('websiteDescription').textContent = 'Сайт не выбран.'; return; }
-    $('websiteDescription').innerHTML = '';
+    $('websiteDescription').replaceChildren();
     const title = document.createElement('b');
     title.textContent = site.name || site.slug;
     const desc = document.createElement('p');
     desc.className = 'muted tiny';
     desc.textContent = site.description || '';
     const meta = document.createElement('small');
-    meta.textContent = `${site.files} файлов • ${formatBytes(site.size)} • ${site.active ? 'активен в D.Mine' : 'не выбран'} • ${site.enabled ? 'локальный сайт включён' : 'локальный сайт выключен'} • ${site.payments_enabled ? 'платежи включены' : 'без оплаты'}`;
+    meta.textContent = `${site.files} файлов • ${formatBytes(site.size)} • ${site.active ? 'выбран в D.Mine' : 'не выбран'} • ${site.enabled ? 'локально включён' : 'локально выключен'} • ${site.payments_enabled ? 'платежи включены' : 'оплата отключена'}`;
     $('websiteDescription').append(title, desc, meta);
     const toggle = $('toggleWebsiteSite');
     if (toggle) toggle.textContent = site.enabled ? 'Выключить локальный сайт' : 'Включить локальный сайт';
+    const health = $('websitePreviewHealth');
+    if (health) {
+      health.classList.toggle('ok', !!site.preview_ok);
+      health.classList.toggle('bad', !site.preview_ok);
+      if (site.preview_ok) {
+        health.textContent = `Файлы предпросмотра на месте: ${site.checked_assets || 0} локальных ссылок проверено. Оплата: ${site.payments_enabled ? 'включена на уровне описания' : 'не подключена'}.`;
+      } else {
+        const missing = (site.missing_assets || []).slice(0, 5).join(', ');
+        health.textContent = `Есть отсутствующие локальные файлы: ${missing || 'проверь index.html и пути ресурсов'}.`;
+      }
+    }
+    const liveLink = $('websiteLiveLink');
+    const liveState = $('websiteLiveState');
+    if (liveLink) {
+      liveLink.hidden = !site.enabled;
+      if (site.enabled) {
+        liveLink.href = site.live_url || `/site-live/${encodeURIComponent(site.slug)}/`;
+        liveLink.textContent = 'Открыть включённый локальный сайт ↗';
+      } else {
+        liveLink.removeAttribute('href');
+      }
+    }
+    if (liveState) liveState.textContent = site.enabled ? 'Работает локально в D.Mine' : 'Локально выключен';
   }
 
   async function loadWebsites() {
@@ -788,11 +811,12 @@
       const active = data.active_site_slug || 'terramine-store';
       select.value = (data.sites || []).some((s) => s.slug === previous) ? previous : active;
       if (!select.value && data.sites?.[0]) select.value = data.sites[0].slug;
-      updateWebsiteDescription((data.sites || []).find((s) => s.slug === select.value));
+      const selectedSite = (data.sites || []).find((s) => s.slug === select.value);
+      updateWebsiteDescription(selectedSite);
       const previewFrame = $('websitePreview');
       if (previewFrame && select.value) {
         const previewUrl = `/site-preview/${encodeURIComponent(select.value)}/?preview=${Date.now()}`;
-        if (!previewFrame.src.endsWith(previewUrl)) previewFrame.src = previewUrl;
+        if (!previewFrame.src.includes(`/site-preview/${encodeURIComponent(select.value)}/`)) previewFrame.src = previewUrl;
       }
       if ($('netlifySiteName') && !previous) $('netlifySiteName').value = select.value || 'terramine-store';
       const status = await api('/api/sites/netlify-status');
@@ -839,6 +863,23 @@
     if (!slug) return toast('Сначала выбери сайт.', true);
     const frame = $('websitePreview');
     if (frame) frame.src = `/site-preview/${encodeURIComponent(slug)}/?preview=${Date.now()}`;
+  }
+
+  function setWebsitePreviewSize(size) {
+    const viewport = $('websitePreviewViewport');
+    if (!viewport) return;
+    viewport.classList.remove('size-tablet','size-mobile');
+    if (size === 'tablet') viewport.classList.add('size-tablet');
+    if (size === 'mobile') viewport.classList.add('size-mobile');
+    document.querySelectorAll('[data-preview-size]').forEach((button) => {
+      button.classList.toggle('active', button.dataset.previewSize === size);
+    });
+  }
+
+  function openWebsitePreviewInTab() {
+    const slug = selectedWebsiteSlug();
+    if (!slug) return toast('Сначала выбери сайт.', true);
+    window.open(`/site-preview/${encodeURIComponent(slug)}/?preview=${Date.now()}`, '_blank', 'noopener');
   }
 
   async function saveNetlifyToken() {
@@ -916,6 +957,11 @@
     $('modUpload')?.addEventListener('change', (event) => uploadJar('mods', event.target.files[0]));
     $('extensionDownload')?.addEventListener('click', downloadExtensionFromUrl);
     $('reloadWebsites')?.addEventListener('click', loadWebsites);
+    $('reloadWebsitePreview')?.addEventListener('click', previewWebsite);
+    $('openWebsitePreview')?.addEventListener('click', openWebsitePreviewInTab);
+    document.querySelectorAll('[data-preview-size]').forEach((button) => {
+      button.addEventListener('click', () => setWebsitePreviewSize(button.dataset.previewSize));
+    });
     $('websiteSelect')?.addEventListener('change', () => {
       const slug = selectedWebsiteSlug();
       const sites = [...$('websiteSelect').options];
