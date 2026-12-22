@@ -34,3 +34,9 @@ R12 anti-duplicate pickup refinement:
 - Magnet IV uses the same entity receipt when sending an item to the warehouse. For inventory fallback it leaves the final pickup to Bukkit's native event to avoid a manual inventory-save/entity-remove crash window.
 - Personal /ah overflow lookup also reuses the world entity UUID, so a retried entity does not create a second lot.
 - Runtime crash/restart tests for these cases remain mandatory.
+
+
+D.Mine package contents:
+- The install ZIP includes `dmine/websites/terramine-network` and `dmine/websites/terramine-store` with their preview assets and site manifests.
+- The build validates the copied D.Mine bundle and both bundled site folders from inside the extracted package before checksums and ZIP creation.
+- During installation, preserve existing `websites/` content: back it up and merge only missing site folders/files; do not overwrite user changes.

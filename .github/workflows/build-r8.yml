@@ -91,7 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           ROOT="dist/TerraMine-R12-Install-Package"
-          mkdir -p "$ROOT/plugin" "$ROOT/resource-pack" "$ROOT/docs" "$ROOT/dmine/static/css" "$ROOT/dmine/static/js" "$ROOT/dmine/scripts"
+          mkdir -p "$ROOT/plugin" "$ROOT/resource-pack" "$ROOT/docs" "$ROOT/dmine/static/css" "$ROOT/dmine/static/js" "$ROOT/dmine/scripts" "$ROOT/dmine/websites"
           sudo apt-get update -y
           sudo apt-get install -y fonts-dejavu-core
           python -m pip install --quiet reportlab
@@ -107,15 +107,27 @@ jobs:
           cp static/css/app.css "$ROOT/dmine/static/css/"
           cp static/js/app.js "$ROOT/dmine/static/js/"
           cp scripts/check_dmine_bundle.py scripts/check_dmine_runtime.py scripts/check_dmine_websites.py "$ROOT/dmine/scripts/"
+          cp -R websites "$ROOT/dmine/"
           cat > "$ROOT/dmine/INSTALL_D_MINE_R12.txt" <<'EOF'
           D.Mine R12 patch
           Copy app.py, app.html, auth.html, app.js, app.css and requirements.txt into the D.Mine project root.
-          Copy static/ and scripts/check_dmine_*.py into the same project.
-          Stop D.Mine before replacing files. Keep data/, instance/, databases, server configs and website content.
+          Copy static/, scripts/check_dmine_*.py and bundled websites/ into the D.Mine project.
+          Stop D.Mine before replacing application files. Keep data/, instance/, databases and server configs.
+          If a websites/ folder already exists, back it up and merge only missing site folders/files; never overwrite existing user website content.
           Reinstall/update Python dependencies: python -m pip install -r requirements.txt
           Start D.Mine locally. Check /static/css/app.css and /static/js/app.js via the Flask test-client script.
+          Run scripts/check_dmine_websites.py from the D.Mine project root to verify both bundled preview sites.
           The local preview is not a public Netlify URL. Public publish requires its configured Netlify account/token.
           EOF
+          (
+            cd "$ROOT/dmine"
+            python scripts/check_dmine_bundle.py
+            python scripts/check_dmine_runtime.py
+            python scripts/check_dmine_websites.py
+            node --check app.js
+            node --check websites/terramine-network/app.min.js
+            node --check websites/terramine-store/app.min.js
+          )
           cat > "$ROOT/SCREENSHOTS_PENDING.txt" <<'EOF'
           Скриншоты из Paper 1.20.1 пока не приложены.
           Причина: плагин ещё не установлен и не проверен в игровом сервере.

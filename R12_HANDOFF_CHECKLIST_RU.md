@@ -223,3 +223,10 @@ CI НЕ подтверждает Paper startup, Bukkit event ordering, визу�
 [ ] Open both previews in D.Mine on the owner's Windows machine and confirm CSS/JS/image load.
 [ ] Verify local disable returns 404 at /site-live/<slug>/ and does not delete the Netlify site.
 [ ] Verify Netlify public URL only appears after a successful publish operation.
+
+
+## 10. УПАКОВКА D.MINE — ИСПРАВЛЕНИЕ R12
+[~] Установочный ZIP теперь должен включать `dmine/websites/terramine-network` и `dmine/websites/terramine-store` вместе с локальными ассетами и site.json.
+[~] Сборка дополнительно запускает `check_dmine_bundle.py`, `check_dmine_runtime.py` и `check_dmine_websites.py` уже из скопированной папки пакета — не только из исходного репозитория.
+[~] Инструкция запрещает перезаписывать имеющийся пользовательский `websites/`; допускается только резервная копия и безопасное добавление отсутствующих файлов/папок.
+После успешного GitHub Actions run заменить [~] на [x] только для проверок, которые реально прошли.
