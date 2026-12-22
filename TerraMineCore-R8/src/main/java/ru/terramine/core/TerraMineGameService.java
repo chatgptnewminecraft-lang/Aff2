@@ -2417,16 +2417,28 @@ private String toolDisplayName(String mine) {
             String id=findPlayerIdByName(args[1]);
             if(id==null) { sender.sendMessage("§cИгрок не найден: "+args[1]); return true; }
             players.set(id+".leaderboard.hidden",null);
-            save(players,playersFile);
-            sender.sendMessage("§a"+args[1]+" снова отображается в таблицах лидеров.");
+            try {
+                saveAtomic(players,playersFile);
+                sender.sendMessage("§a"+args[1]+" снова отображается в таблицах лидеров.");
+            } catch(IOException ex) {
+                players=YamlConfiguration.loadConfiguration(playersFile);
+                sender.sendMessage("§cНе удалось сохранить изменение таблицы лидеров.");
+                core.getLogger().severe("Leaderboard restore failed for "+id+": "+ex.getMessage());
+            }
             return true;
         }
         if(args.length==2 && args[0].equalsIgnoreCase("reset")) {
             String id=findPlayerIdByName(args[1]);
             if(id==null) { sender.sendMessage("§cИгрок не найден: "+args[1]); return true; }
             players.set(id+".leaderboard.hidden",true);
-            save(players,playersFile);
-            sender.sendMessage("§a"+args[1]+" скрыт из всех таблиц. Баланс и статистика не изменены.");
+            try {
+                saveAtomic(players,playersFile);
+                sender.sendMessage("§a"+args[1]+" скрыт из всех таблиц. Баланс и статистика не изменены.");
+            } catch(IOException ex) {
+                players=YamlConfiguration.loadConfiguration(playersFile);
+                sender.sendMessage("§cНе удалось сохранить изменение таблицы лидеров.");
+                core.getLogger().severe("Leaderboard hide failed for "+id+": "+ex.getMessage());
+            }
             return true;
         }
         if(args.length!=3 || !args[0].equalsIgnoreCase("reset")) {
