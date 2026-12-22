@@ -1990,6 +1990,42 @@ private String toolDisplayName(String mine) {
             || z<=mine.minZ+margin || z>=mine.maxZ-margin;
     }
 
+    private long regenerationTicks(MineDef mine) {
+        long configured=cfg.getLong("mining.regen-ticks."+mine.id,cfg.getLong("warehouse.regen-ticks",6000L));
+        return Math.max(20L,Math.min(1_728_000L,configured));
+    }
+
+    private Material weightedReplacement(MineDef mine,Material original) {
+        ConfigurationSection section=cfg.getConfigurationSection("mining.block-weights."+mine.id);
+        if(section==null || section.getKeys(false).isEmpty()) return original;
+        List<Material> candidates=new ArrayList<>(mine.blocks.keySet());
+        long[] weights=new long[candidates.size()];
+        boolean hasExplicitWeight=false;
+        for(int i=0;i<candidates.size();i++) {
+            Material material=candidates.get(i);
+            boolean explicit=section.contains(material.name());
+            if(explicit) hasExplicitWeight=true;
+            long weight=explicit?section.getLong(material.name(),0L):1L;
+            if(weight<0L || weight>BlockWeightMath.MAX_WEIGHT_PER_BLOCK) weight=0L;
+            weights[i]=weight;
+        }
+        if(!hasExplicitWeight) return original;
+        long total=BlockWeightMath.totalWeight(weights);
+        if(total<=0L) return original;
+        int choice=BlockWeightMath.chooseIndex(weights,ThreadLocalRandom.current().nextLong(total));
+        return choice<0?original:candidates.get(choice);
+    }
+
+    private void scheduleBlockRegeneration(Location location,MineDef mine,BlockData original) {
+        long delay=regenerationTicks(mine);
+        Bukkit.getScheduler().runTaskLater(core,()->{
+            if(location.getWorld()==null || !location.getBlock().getType().isAir()) return;
+            Material replacement=weightedReplacement(mine,original.getMaterial());
+            if(replacement==original.getMaterial()) location.getBlock().setBlockData(original,false);
+            else location.getBlock().setType(replacement,false);
+        },delay);
+    }
+
     private boolean mineBurAdditionalBlock(Player p,MineDef mine,Block block) {
         if(block==null || block.getType().isAir()) return false;
         Location location=block.getLocation();
@@ -2014,10 +2050,7 @@ private String toolDisplayName(String mine) {
         players.set(uid(p)+".stats.mine."+mine.id,ProgressionMath.saturatedAdd(players.getLong(uid(p)+".stats.mine."+mine.id,0L),1L,Long.MAX_VALUE/2));
         awardMinerLuck(p,mine,type);
         save(players,playersFile);
-        long delay=Math.max(20L,cfg.getLong("warehouse.regen-ticks",6000L));
-        Bukkit.getScheduler().runTaskLater(core,()->{
-            if(loc.getWorld()!=null && loc.getBlock().getType().isAir()) loc.getBlock().setBlockData(restore,false);
-        },delay);
+        scheduleBlockRegeneration(loc,mine,restore);
         return true;
     }
 
@@ -2200,10 +2233,7 @@ private String toolDisplayName(String mine) {
         players.set(playerPath+".stats.mine."+mine.id,ProgressionMath.saturatedAdd(players.getLong(playerPath+".stats.mine."+mine.id,0L),1L,Long.MAX_VALUE/2));
         awardMinerLuck(p,mine,type);
         save(players,playersFile);
-        long delay=Math.max(20L,Math.min(1_728_000L,cfg.getLong("mining.regen-ticks."+mine.id,cfg.getLong("warehouse.regen-ticks",6000L))));
-        Bukkit.getScheduler().runTaskLater(core,()->{
-            if (loc.getWorld()!=null && loc.getBlock().getType().isAir()) loc.getBlock().setBlockData(restore,false);
-        },delay);
+        scheduleBlockRegeneration(loc,mine,restore);
         applyBurToFace(p,mine,block);
     }
 
@@ -2703,6 +2733,7 @@ private String toolDisplayName(String mine) {
             cfg.set(target.equals("default")?"warehouse.regen-ticks":"mining.regen-ticks."+target,seconds*20L);
             return saveEconomyConfig(sender,"Таймер "+target+" установлен: "+seconds+" сек.");
         }
+        if(action.equals("blocks")) return handleBlockWeightsCommand(sender,Arrays.copyOfRange(args,1,args.length));
         if(action.equals("ah")) {
             if(args.length==4 && args[1].equalsIgnoreCase("formula")) {
                 try {
@@ -2760,6 +2791,50 @@ private String toolDisplayName(String mine) {
         };
     }
 
+    private boolean handleBlockWeightsCommand(CommandSender sender,String[] args) {
+        if(args.length==0 || args[0].equalsIgnoreCase("list")) {
+            String filter=args.length>1?args[1].toLowerCase(Locale.ROOT):"";
+            for(MineDef mine:mines.values()) {
+                if(!filter.isEmpty() && !filter.equals(mine.id)) continue;
+                ConfigurationSection section=cfg.getConfigurationSection("mining.block-weights."+mine.id);
+                if(section==null || section.getKeys(false).isEmpty()) {
+                    sender.sendMessage("§e"+mine.id+": §7случайная замена выключена — исходный блок восстанавливается.");
+                    continue;
+                }
+                List<Material> materials=new ArrayList<>(mine.blocks.keySet());
+                long[] weights=new long[materials.size()];
+                for(int i=0;i<materials.size();i++) {
+                    Material material=materials.get(i);
+                    weights[i]=section.contains(material.name())?Math.max(0L,Math.min(BlockWeightMath.MAX_WEIGHT_PER_BLOCK,section.getLong(material.name(),0L))):1L;
+                }
+                long total=BlockWeightMath.totalWeight(weights);
+                sender.sendMessage("§6"+mine.id+" §7— весовые вероятности регенерации:");
+                for(int i=0;i<materials.size();i++) if(weights[i]>0L)
+                    sender.sendMessage("§7"+materials.get(i).name()+": §e"+String.format(Locale.US,"%.2f",BlockWeightMath.percentage(weights,i))+"% §8(вес "+weights[i]+")");
+                if(total<=0L) sender.sendMessage("§cВсе веса равны нулю; исходный блок будет восстановлен.");
+            }
+            return true;
+        }
+        if(args.length==2 && args[0].equalsIgnoreCase("reset")) {
+            String mine=args[1].toLowerCase(Locale.ROOT);
+            if(!mines.containsKey(mine)) { sender.sendMessage("§cНеизвестная шахта."); return true; }
+            cfg.set("mining.block-weights."+mine,null);
+            return saveEconomyConfig(sender,"Вероятности шахты "+mine+" сброшены; восстанавливается исходный блок.");
+        }
+        if(args.length!=3) {
+            sender.sendMessage("§e/tmeconomy blocks list [mine] | blocks reset <mine> | blocks <mine> <MATERIAL> <weight>");
+            return true;
+        }
+        String mineId=args[0].toLowerCase(Locale.ROOT); MineDef mine=mines.get(mineId);
+        if(mine==null) { sender.sendMessage("§cНеизвестная шахта."); return true; }
+        Material material=Material.matchMaterial(args[1]);
+        if(material==null || !mine.blocks.containsKey(material)) { sender.sendMessage("§cМатериал не входит в список блоков шахты "+mineId+"."); return true; }
+        long weight=parseLong(args[2],0L,BlockWeightMath.MAX_WEIGHT_PER_BLOCK);
+        if(weight<0L) { sender.sendMessage("§cВес должен быть целым числом от 0 до 1000000."); return true; }
+        cfg.set("mining.block-weights."+mineId+"."+material.name(),weight);
+        return saveEconomyConfig(sender,"Вес "+material.name()+" в шахте "+mineId+" установлен: "+weight+". Остальные ненастроенные блоки имеют вес 1.");
+    }
+
     private int parseInt(String raw,int min,int max) { try { int value=Integer.parseInt(raw); return value>=min && value<=max?value:-1; } catch(Exception ex) { return -1; } }
     private long parseLong(String raw,long min,long max) { try { long value=Long.parseLong(raw); return value>=min && value<=max?value:-1L; } catch(Exception ex) { return -1L; } }
     private boolean saveEconomyConfig(CommandSender sender,String success) {
@@ -2794,6 +2869,7 @@ private String toolDisplayName(String mine) {
         sender.sendMessage("§e/tmeconomy free|disable <category> ...");
         sender.sendMessage("§e/tmeconomy level mine <mine> <level> | level upgrade <id> <level> <player-level>");
         sender.sendMessage("§e/tmeconomy regen <default|mine> <seconds> | regen reset <mine>");
+        sender.sendMessage("§e/tmeconomy blocks list|reset|<mine> <material> <weight>");
         sender.sendMessage("§e/tmeconomy ah formula <multiplier> <premium-%> | ah status | luck <level> <chance-%>");
     }
 
