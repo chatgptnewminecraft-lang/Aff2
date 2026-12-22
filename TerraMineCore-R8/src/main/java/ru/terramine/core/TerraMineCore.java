@@ -1545,7 +1545,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         for(int slot=0;slot<9;slot++){inv.setItem(slot,dark);inv.setItem(45+slot,dark);}
         for(int row=1;row<5;row++){inv.setItem(row*9,dark);inv.setItem(row*9+8,dark);}
         inv.setItem(1,gold);inv.setItem(7,gold);inv.setItem(9,gold);inv.setItem(17,gold);
-        inv.setItem(4,menuItem(Material.CHEST,"§6§lЛИЧНЫЕ ПОТЕРИ",List.of(
+        inv.setItem(4,menuItem(Material.CHEST,"§6Аукцион",List.of(
             "§7Только твои предметы, которые не поместились",
             "§7в склад и инвентарь.",
             "§8Выбери запись слева, затем забери её."
@@ -1560,7 +1560,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             ItemMeta meta=shown.getItemMeta();
             meta.setDisplayName("§f"+niceMaterial(stack.getType()));
             meta.setLore(List.of("§7Количество: §e"+stack.getAmount()+" шт.",
-                "§7Личный лот",
+                "§6Цена: §e"+String.format(Locale.US,"%,d",calculateAhTotalPrice(lost.getLong(base+".base-price",0L),stack))+" TM",
                 "§eНажми для просмотра"));
             shown.setItemMeta(meta);
             inv.setItem(slotForLostIndex(i),shown);
@@ -1581,16 +1581,7 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                     "§7Доступно только владельцу",
                     "§7Запись выбрана"));
                 detail.setItemMeta(meta);
-                inv.setItem(14,detail);
-                inv.setItem(23,menuItem(Material.GOLD_NUGGET,"§6Сумма получения",List.of(
-                    total>0?"§e"+String.format(Locale.US,"%,d",total)+" TM":"§cНедоступно",
-                    "§7Списание произойдёт только после подтверждения."
-                )));
-                inv.setItem(32,menuItem(Material.ENDER_CHEST,"§bКуда попадёт предмет",List.of(
-                    "§7Сначала в склад, если есть место.",
-                    "§7Иначе — в твой инвентарь.",
-                    "§8Нужно место для безопасной выдачи."
-                )));
+                // Selected lot is highlighted by the purchase action below.
                 inv.setItem(41,menuItem(total>0?Material.LIME_STAINED_GLASS_PANE:Material.GRAY_STAINED_GLASS_PANE,
                     total>0?"§aЗабрать за "+String.format(Locale.US,"%,d",total)+" TM":"§cПолучение недоступно",
                     List.of("§eНажми, чтобы получить выбранный предмет.")));
