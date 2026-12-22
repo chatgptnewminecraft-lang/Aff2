@@ -1357,8 +1357,8 @@ public final class TerraMineGameService implements Listener {
         boolean sellable=isAllowedResource(m);
         boolean totalValid=sellable && price>0;
         if(totalValid) {
-            try { total=Math.multiplyExact(count,price); }
-            catch(ArithmeticException ex) { totalValid=false; }
+            total=EconomyPricePolicy.saleTotal(count,price);
+            if(total<0L) totalValid=false;
         }
         inv.setItem(22,menuItem(m,"§f"+pretty(m),List.of("§7Количество: §e"+fmt(count),
             "§7Цена за блок: "+(!sellable?"§cне продаётся":(price>0?"§e"+fmt(price)+" TM":"§cне настроена")),
