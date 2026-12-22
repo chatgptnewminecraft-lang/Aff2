@@ -21,7 +21,7 @@ final class MenuItemModels {
             case IRON_BLOCK -> 0;
             case BLAZE_POWDER -> 20261232;
             case EXPERIENCE_BOTTLE -> 20261233;
-            case EMERALD -> 20261234;
+            case EMERALD -> title.contains("удача")?20261272:20261234;
             case SUGAR -> 20261236;
             case CLOCK -> title.contains("эффективность")?20261237:20261263;
             case PAPER -> 20261240;
