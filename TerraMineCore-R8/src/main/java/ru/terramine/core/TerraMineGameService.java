@@ -2046,7 +2046,7 @@ private String toolDisplayName(String mine) {
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onDeath(PlayerDeathEvent e) {
         Player p=e.getEntity();
-        if (p.isOp() || e.getKeepInventory()) return;
+        if (e.getKeepInventory()) return;
         List<ItemStack> protectedItems=new ArrayList<>();
         Iterator<ItemStack> iterator=e.getDrops().iterator();
         while (iterator.hasNext()) {
