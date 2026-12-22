@@ -513,6 +513,84 @@ public final class TerraMineGameService implements Listener {
         int after=stackSlots(total);
         return (long)usedSlots(p)-before+after<=capacitySlots(p);
     }
+    /**
+     * Idempotent warehouse pickup receipt. The receipt and quantity are committed in
+     * the same atomic YAML write; after a crash the same world-item UUID is not counted twice.
+     * Receipts are intentionally retained so an unloaded chunk cannot re-introduce an old item.
+     */
+    private synchronized boolean hasWarehousePickupReceipt(Player p,UUID entityId) {
+        return players.getBoolean(uid(p)+".warehouse.pickup-receipts."+entityId,false);
+    }
+
+    private synchronized boolean addWarehouseEntityOnce(Player p,Item entity) {
+        if(p==null || entity==null || entity.isDead() || !entity.isValid()) return false;
+        UUID entityId=entity.getUniqueId();
+        String receipt=uid(p)+".warehouse.pickup-receipts."+entityId;
+        if(players.getBoolean(receipt,false)) return true;
+        ItemStack stack=entity.getItemStack();
+        if(stack==null || stack.getType().isAir() || !isAllowedResource(stack.getType())) return false;
+        String quantity=uid(p)+".warehouse.items."+stack.getType().name();
+        long next;
+        try {
+            next=Math.addExact(players.getLong(quantity,0L),stack.getAmount());
+        } catch(ArithmeticException ex) { return false; }
+        players.set(quantity,next);
+        players.set(receipt,true);
+        players.set(uid(p)+".warehouse.pickup-receipts-created."+entityId,System.currentTimeMillis());
+        try {
+            saveAtomic(players,playersFile);
+            return true;
+        } catch(IOException ex) {
+            players=YamlConfiguration.loadConfiguration(playersFile);
+            boolean committed=players.getBoolean(receipt,false);
+            core.getLogger().log(committed?java.util.logging.Level.WARNING:java.util.logging.Level.SEVERE,
+                "Warehouse pickup receipt save reported error for "+entityId+"; durableCommit="+committed+": "+ex.getMessage());
+            return committed;
+        }
+    }
+
+    private ResourceDeliveryPlan.Destination deliverItemEntity(Player player,Item entity,String source) {
+        if(player==null || !player.isOnline() || entity==null || entity.isDead() || !entity.isValid()
+            || hasPendingTransaction(player.getUniqueId())) return ResourceDeliveryPlan.Destination.REJECT;
+        ItemStack stack=entity.getItemStack().clone();
+        if(!isAllowedResource(stack.getType())) return ResourceDeliveryPlan.Destination.REJECT;
+        if(hasWarehousePickupReceipt(player,entity.getUniqueId())) {
+            entity.remove();
+            return ResourceDeliveryPlan.Destination.WAREHOUSE;
+        }
+        boolean warehouseFits=hasWarehouseSpace(player,stack.getType(),stack.getAmount());
+        boolean inventoryFits=fitsInPlayerInventory(player,stack);
+        boolean rareAuctionable=isAuctionableRareResource(stack.getType());
+        long basePrice=rareAuctionable?salePrice(stack.getType()):0L;
+        ResourceDeliveryPlan.Destination destination=ResourceDeliveryPlan.choose(
+            warehouseFits,inventoryFits,rareAuctionable,basePrice);
+        switch(destination) {
+            case WAREHOUSE -> {
+                if(!addWarehouseEntityOnce(player,entity)) return ResourceDeliveryPlan.Destination.REJECT;
+                entity.remove();
+                return ResourceDeliveryPlan.Destination.WAREHOUSE;
+            }
+            case INVENTORY -> {
+                ItemStack[] before=player.getInventory().getStorageContents();
+                for(int i=0;i<before.length;i++) if(before[i]!=null) before[i]=before[i].clone();
+                Map<Integer,ItemStack> overflow=player.getInventory().addItem(stack.clone());
+                if(!overflow.isEmpty()) {
+                    player.getInventory().setStorageContents(before);
+                    return ResourceDeliveryPlan.Destination.REJECT;
+                }
+                player.saveData();
+                entity.remove();
+                return ResourceDeliveryPlan.Destination.INVENTORY;
+            }
+            case PRIVATE_AH -> {
+                return core.addOverflowToAh(player,entity,basePrice)
+                    ? ResourceDeliveryPlan.Destination.PRIVATE_AH
+                    : ResourceDeliveryPlan.Destination.REJECT;
+            }
+            default -> { return ResourceDeliveryPlan.Destination.REJECT; }
+        }
+    }
+
     private synchronized boolean addWarehouse(Player p,Material material,long amount) {
         String path=uid(p)+".warehouse.items."+material.name();
         long next;
@@ -2297,6 +2375,11 @@ private String toolDisplayName(String mine) {
         if(isSpecialTool(stack)) { e.setCancelled(true); return; }
         if(!(isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType()))) return;
         if(hasPendingTransaction(p.getUniqueId())) { e.setCancelled(true); return; }
+        if(hasWarehousePickupReceipt(p,e.getItem().getUniqueId())) {
+            e.setCancelled(true);
+            e.getItem().remove();
+            return;
+        }
 
         boolean warehouseFits=hasWarehouseSpace(p,stack.getType(),stack.getAmount());
         boolean inventoryFits=fitsInPlayerInventory(p,stack);
@@ -2307,16 +2390,15 @@ private String toolDisplayName(String mine) {
         switch(destination) {
             case WAREHOUSE -> {
                 e.setCancelled(true);
-                if(addWarehouse(p,stack.getType(),stack.getAmount())) {
+                if(addWarehouseEntityOnce(p,e.getItem())) {
                     e.getItem().remove();
                     p.sendMessage("§aПредмет автоматически отправлен на склад.");
                 } else {
-                    p.sendMessage("§cНе удалось сохранить предмет на склад. Он оставлен на земле; не подбирай повторно до проверки журнала.");
+                    p.sendMessage("§cНе удалось сохранить предмет на склад. Он оставлен на земле; повторный подбор безопасен.");
                 }
             }
             case INVENTORY -> {
-                // Let Bukkit complete the ordinary pickup; the storage simulation
-                // has already confirmed that the entire stack fits.
+                // Let Bukkit complete the ordinary pickup. It owns the native inventory/entity transition.
             }
             case PRIVATE_AH -> {
                 e.setCancelled(true);
@@ -2753,14 +2835,10 @@ private String toolDisplayName(String mine) {
     }
 
     private void collectMagnetItem(Player p,Item item) {
-        if(item==null || item.isDead() || !item.isValid()
-            || hasPendingTransaction(p.getUniqueId())) return;
-        ItemStack stack=item.getItemStack().clone();
-        if(!isAllowedResource(stack.getType())) return;
-        ResourceDeliveryPlan.Destination destination=deliverMinedStack(p,stack,"magnet");
-        if(resourceDelivered(destination)) {
-            item.remove();
-        }
+        if(item==null || item.isDead() || !item.isValid()) return;
+        ResourceDeliveryPlan.Destination destination=deliverItemEntity(p,item,"magnet");
+        if(!resourceDelivered(destination) && item.isValid())
+            p.sendMessage("§eМагнит не смог сохранить предмет. Предмет оставлен на земле.");
     }
 
     private void tickMagnet() {
