@@ -2457,35 +2457,13 @@ private String toolDisplayName(String mine) {
     }
 
     private void collectMagnetItem(Player p,Item item) {
-        if(item==null || item.isDead() || !item.isValid()) return;
+        if(item==null || item.isDead() || !item.isValid()
+            || hasPendingTransaction(p.getUniqueId())) return;
         ItemStack stack=item.getItemStack().clone();
-        Material type=stack.getType();
-        if(!isAllowedResource(type)) return;
-
-        if(hasWarehouseSpace(p,type,stack.getAmount())) {
-            if(addWarehouse(p,type,stack.getAmount())) item.remove();
-            return;
-        }
-
-        if(fitsInPlayerInventory(p,stack)) {
-            ItemStack[] before=p.getInventory().getStorageContents();
-            for(int i=0;i<before.length;i++) if(before[i]!=null) before[i]=before[i].clone();
-            Map<Integer,ItemStack> overflow=p.getInventory().addItem(stack.clone());
-            if(overflow.isEmpty()) {
-                p.saveData();
-                item.remove();
-                return;
-            }
-            p.getInventory().setStorageContents(before);
-            p.saveData();
-        }
-
-        if(isAuctionableRareResource(type)) {
-            long basePrice=salePrice(type);
-            if(basePrice>0 && core.addOverflowToAh(p,item,basePrice)) {
-                item.remove();
-                p.sendMessage("§eМагнит IV: редкий ресурс отправлен в твой личный /ah.");
-            }
+        if(!isAllowedResource(stack.getType())) return;
+        ResourceDeliveryPlan.Destination destination=deliverMinedStack(p,stack,"magnet");
+        if(resourceDelivered(destination)) {
+            item.remove();
         }
     }
 
