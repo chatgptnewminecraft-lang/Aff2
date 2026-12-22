@@ -2474,7 +2474,7 @@ def website_asset_health(site_dir: Path) -> dict[str, Any]:
     missing: list[str] = []
     checked: set[str] = set()
     queue: list[tuple[Path, str]] = [(site_dir / "index.html", "index.html")]
-    css_url = re.compile(r"url\\(\\s*(['\\"]?)(.*?)\\1\\s*\\)", re.IGNORECASE)
+    css_url = re.compile(r'''url\(\s*(['"]?)(.*?)\1\s*\)''', re.IGNORECASE)
     while queue and len(checked) < 500:
         source_file, rel_source = queue.pop(0)
         if not source_file.is_file():
