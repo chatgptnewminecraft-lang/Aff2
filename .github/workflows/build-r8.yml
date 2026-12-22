@@ -18,6 +18,9 @@ on:
       - "app.html"
       - "app.js"
       - "app.css"
+      - "auth.html"
+      - "static/**"
+      - "scripts/check_dmine_bundle.py"
       - "websites/**"
       - "scripts/check_dmine_websites.py"
       - ".github/workflows/check-dmine.yml"
@@ -68,6 +71,7 @@ jobs:
       - name: Validate D.Mine website preview payload
         run: |
           python -m py_compile app.py
+          python scripts/check_dmine_bundle.py
           python scripts/check_dmine_websites.py
           node --check app.js
           node --check websites/terramine-network/app.min.js
