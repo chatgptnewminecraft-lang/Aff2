@@ -819,21 +819,28 @@ public final class TerraMineGameService implements Listener {
     }
 
     private List<String> approvedToolMines() {
-        // Only mine tools already defined for TerraMine are displayed/purchasable.
-        // "depths" remains hidden until its tool is explicitly approved.
+        // Mines that have a confirmed server-issued tool. Depths is excluded
+        // until the owner approves its dedicated tool.
         return List.of("earth","stone","logging","wool","hoe","fishing");
     }
 
+    private List<String> mineProgressionOrder() {
+        return new ArrayList<>(mines.keySet());
+    }
+
     private boolean mineUnlocked(Player p,String mine) {
-        if (p.isOp()) return true;
-        if (hasPendingTransaction(p.getUniqueId()) || !approvedToolMines().contains(mine)) return false;
-        int index=approvedToolMines().indexOf(mine);
+        if(p.isOp()) return true;
+        if(hasPendingTransaction(p.getUniqueId())) return false;
+        List<String> order=mineProgressionOrder();
+        int index=order.indexOf(mine);
+        if(index<0) return false;
         if(index==0) return players.getBoolean(uid(p)+".tools.earth",false);
+        if(mine.equals("depths")) return false;
+        String previous=order.get(index-1);
+        if(previous.equals("depths") || !players.getBoolean(uid(p)+".tools."+previous,false)) return false;
         int required=cfg.getInt("requirements.mines."+mine,-1);
         if(required<0 || level(p)<required) return false;
-        String previous=approvedToolMines().get(index-1);
-        return players.getBoolean(uid(p)+".tools."+previous,false)
-            && players.getBoolean(uid(p)+".passes."+mine,false);
+        return players.getBoolean(uid(p)+".passes."+mine,false);
     }
 
     private boolean isAllowedResource(Material m) { return resourceMaterials.contains(m) && !fishingMaterials.contains(m); }
