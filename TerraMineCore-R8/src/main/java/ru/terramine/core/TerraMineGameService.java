@@ -13,6 +13,7 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.*;
 import org.bukkit.event.player.*;
+import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
@@ -331,6 +332,7 @@ public final class TerraMineGameService implements Listener {
     }
 
     public void afterAuthentication(Player p) {
+        cleanupLoadedWarehousePickupReceipts(p.getWorld());
         recoverPendingTransactions();
         restoreDeathProtectedItems(p);
         syncVanillaXp(p);
@@ -522,7 +524,7 @@ public final class TerraMineGameService implements Listener {
         return "warehouse.delivery-receipts."+entityId;
     }
 
-    private synchronized boolean hasWarehousePickupReceipt(Player p,UUID entityId) {
+    private synchronized boolean hasWarehousePickupReceipt(UUID entityId) {
         return !players.getString(warehousePickupReceipt(entityId)+".player","").isBlank();
     }
 
@@ -557,12 +559,30 @@ public final class TerraMineGameService implements Listener {
         }
     }
 
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onWarehouseReceiptChunkLoad(ChunkLoadEvent event) {
+        for(Entity entity:event.getChunk().getEntities()) {
+            if(entity instanceof Item item && hasWarehousePickupReceipt(item.getUniqueId())) {
+                item.remove();
+            }
+        }
+    }
+
+    private void cleanupLoadedWarehousePickupReceipts(World world) {
+        if(world==null) return;
+        for(Chunk chunk:world.getLoadedChunks()) {
+            for(Entity entity:chunk.getEntities()) {
+                if(entity instanceof Item item && hasWarehousePickupReceipt(item.getUniqueId())) item.remove();
+            }
+        }
+    }
+
     private ResourceDeliveryPlan.Destination deliverItemEntity(Player player,Item entity,String source) {
         if(player==null || !player.isOnline() || entity==null || entity.isDead() || !entity.isValid()
             || hasPendingTransaction(player.getUniqueId())) return ResourceDeliveryPlan.Destination.REJECT;
         ItemStack stack=entity.getItemStack().clone();
         if(!isAllowedResource(stack.getType())) return ResourceDeliveryPlan.Destination.REJECT;
-        if(hasWarehousePickupReceipt(player,entity.getUniqueId())) {
+        if(hasWarehousePickupReceipt(entity.getUniqueId())) {
             entity.remove();
             return ResourceDeliveryPlan.Destination.WAREHOUSE;
         }
@@ -2377,7 +2397,7 @@ private String toolDisplayName(String mine) {
         if(isSpecialTool(stack)) { e.setCancelled(true); return; }
         if(!(isAllowedResource(stack.getType()) || fishingMaterials.contains(stack.getType()))) return;
         if(hasPendingTransaction(p.getUniqueId())) { e.setCancelled(true); return; }
-        if(hasWarehousePickupReceipt(p,e.getItem().getUniqueId())) {
+        if(hasWarehousePickupReceipt(e.getItem().getUniqueId())) {
             e.setCancelled(true);
             e.getItem().remove();
             return;
