@@ -460,25 +460,6 @@ public final class TerraMineWorldBuilder implements CommandExecutor, Listener {
             e.setCancelled(true); e.getPlayer().sendMessage("§cСтроительство в мире шахт запрещено.");
         }
     }
-    @EventHandler(ignoreCancelled=true)
-    public void onFall(PlayerMoveEvent e) {
-        Player player=e.getPlayer();
-        if(e.getTo()==null || !player.getWorld().getName().equals(WORLD_NAME)) return;
-        // /tmvoid on is the owner's deliberate opt-out from automatic recovery.
-        if(player.hasMetadata("terramine:void_mode")) return;
-        int returnBelowY=Math.max(74,plugin.getConfig().getInt("void.return-below-y",74));
-        if(e.getTo().getY()<returnBelowY) {
-            String spawnWorldName=plugin.getConfig().getString("spawn-protection.world",WORLD_NAME);
-            World spawnWorld=Bukkit.getWorld(spawnWorldName);
-            if(spawnWorld==null) spawnWorld=player.getWorld();
-            Location saved=plugin.getConfig().getLocation("spawn-protection.location");
-            Location fallback=spawnWorld.getSpawnLocation().clone().add(0,1.0,0);
-            Location spawn=(saved!=null && saved.getWorld()!=null && saved.getWorld().equals(spawnWorld))
-                ? saved.clone() : fallback;
-            player.teleport(spawn);
-            player.sendMessage("§eТы возвращён на сохранённый спавн TerraMine.");
-        }
-    }
     private static final class VoidGenerator extends ChunkGenerator {
         @Override public Location getFixedSpawnLocation(World world,Random random) {
             return new Location(world,0,FLOOR+2,-30);
