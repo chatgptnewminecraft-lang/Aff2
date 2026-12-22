@@ -1406,6 +1406,7 @@ public final class TerraMineGameService implements Listener {
 private String toolDisplayName(String mine) {
         return switch(mine) {
             case "earth" -> "Лопата новичка";
+            case "depths" -> "Инструмент не утверждён";
             case "stone" -> "Железная кирка";
             case "logging" -> "Деревянный топор";
             case "wool" -> "Ножницы";
@@ -1438,7 +1439,7 @@ private String toolDisplayName(String mine) {
                 "§7Пропуск и инструмент активны."
             )));
         }
-        List<String> order=approvedToolMines();
+        List<String> order=mineProgressionOrder();
         int index=order.indexOf(currentId);
         if(index>=0 && index+1<order.size()) {
             String nextId=order.get(index+1);
@@ -1480,7 +1481,7 @@ private String toolDisplayName(String mine) {
         MenuHolder holder=new MenuHolder("MINES");
         Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Шахты");
         fillUpgradeFrame(inv);
-        List<String> order=approvedToolMines();
+        List<String> order=mineProgressionOrder();
         String currentId=currentMineId(p);
         int currentIndex=order.indexOf(currentId);
         if(currentIndex<0) currentIndex=0;
@@ -1981,13 +1982,17 @@ private String toolDisplayName(String mine) {
             p.sendMessage("§aЭтот инструмент уже куплен.");
             return;
         }
-        int index=approvedToolMines().indexOf(mine);
-        if(index<0) { p.sendMessage("§cЭтот инструмент не утверждён."); return; }
+        int index=mineProgressionOrder().indexOf(mine);
+        if(index<0 || mine.equals("depths")) { p.sendMessage("§cЭтот инструмент ещё не утверждён."); return; }
         if(index>0) {
             int requiredLevel=cfg.getInt("requirements.mines."+mine,-1);
             if(requiredLevel<0) { p.sendMessage("§eТребуемый уровень для этого инструмента ещё не утверждён."); return; }
             if(level(p)<requiredLevel) { p.sendMessage("§cДля этого инструмента нужен уровень "+requiredLevel+"."); return; }
-            String previous=approvedToolMines().get(index-1);
+            String previous=mineProgressionOrder().get(index-1);
+            if(previous.equals("depths")) {
+                p.sendMessage("§cСначала должен быть утверждён инструмент шахты «Глубины».");
+                return;
+            }
             if (!players.getBoolean(uid(p)+".tools."+previous,false)) {
                 p.sendMessage("§cСначала нужен финальный инструмент предыдущей шахты.");
                 return;
