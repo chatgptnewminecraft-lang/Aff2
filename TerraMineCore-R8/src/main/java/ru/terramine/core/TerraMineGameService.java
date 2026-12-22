@@ -543,6 +543,10 @@ public final class TerraMineGameService implements Listener {
             next=Math.addExact(players.getLong(quantity,0L),stack.getAmount());
         } catch(ArithmeticException ex) { return false; }
         players.set(quantity,next);
+        if(fishingMaterials.contains(stack.getType())) {
+            players.set(uid(p)+".stats.fish-items-collected",
+                ProgressionMath.saturatedAdd(players.getLong(uid(p)+".stats.fish-items-collected",0L),stack.getAmount(),Long.MAX_VALUE/2));
+        }
         players.set(receipt+".player",uid(p));
         players.set(receipt+".material",stack.getType().name());
         players.set(receipt+".amount",stack.getAmount());
