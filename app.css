@@ -45,15 +45,35 @@ html[data-theme="light"]{--text:#1b2632;--muted:#738192;--line:rgba(18,34,50,.12
 .rp-client-status{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:7px}.rp-client-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);min-width:0}.rp-client-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rp-client-state{font-size:10px;text-align:right}.rp-client-state.loaded{color:#39c98b}.rp-client-state.failed{color:#ff777d}.rp-client-state.pending{color:#e5b85c}
 
 
-/* TerraMine static website manager */
-.website-manager-grid { align-items: start; grid-template-columns: minmax(320px, .78fr) minmax(0, 1.22fr); }
-.website-preview-card { min-width: 0; position: sticky; top: 18px; }
-#websitePreview {
-  display: block; width: 100%; min-height: 680px; border: 1px solid var(--border, rgba(255,255,255,.1));
-  border-radius: 14px; background: #0b1017;
+/* TerraMine static website manager — responsive preview shell */
+.website-manager-grid { align-items:start; grid-template-columns:minmax(320px,.78fr) minmax(0,1.22fr); }
+.website-preview-card { min-width:0; position:static; align-self:start; }
+.preview-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:9px; margin:12px 0; }
+.preview-size-controls,.preview-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.preview-size-controls .btn { padding:7px 10px; min-width:54px; }
+.preview-size-controls .btn.active { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,var(--card)); }
+.preview-health { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 10px; padding:9px 11px; border:1px solid var(--line); border-radius:9px; background:var(--panel); color:var(--muted); font-size:11px; }
+.preview-health.ok { color:#6ee0a4; border-color:rgba(110,224,164,.28); }
+.preview-health.bad { color:#ff989d; border-color:rgba(255,119,125,.3); }
+.website-preview-viewport { width:100%; min-height:560px; max-height:78vh; overflow:auto; display:flex; justify-content:center; align-items:flex-start; padding:10px; border:1px solid var(--line); border-radius:14px; background:repeating-linear-gradient(45deg,#0d131b,#0d131b 12px,#101823 12px,#101823 24px); }
+#websitePreview { display:block; flex:0 0 auto; width:100%; height:780px; border:1px solid rgba(255,255,255,.13); border-radius:10px; background:#0b1017; box-shadow:0 18px 50px rgba(0,0,0,.32); transition:width .18s ease; }
+.website-preview-viewport.size-tablet #websitePreview { width:768px; max-width:100%; }
+.website-preview-viewport.size-mobile #websitePreview { width:390px; max-width:100%; }
+.preview-live-row { display:flex; gap:9px; flex-wrap:wrap; align-items:center; justify-content:flex-start; margin-top:11px; padding:10px 0 0; border-top:1px solid var(--line); }
+#websiteLiveLink[hidden],#websitePublicLink[hidden] { display:none; }
+#websiteDescription { margin:12px 0; }
+.website-manager-grid .form-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.website-manager-grid .divider { height:1px; background:var(--line); margin:20px 0; }
+@media (max-width:1100px) {
+  .website-manager-grid { grid-template-columns:1fr; }
+  .website-preview-card { position:static; }
+  .website-preview-viewport { min-height:520px; max-height:70vh; }
+  #websitePreview { height:720px; }
 }
-#websiteDescription { margin: 12px 0; }
-#websitePublicLink[hidden] { display: none; }
-.website-manager-grid .form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.website-manager-grid .divider { height: 1px; background: var(--border, rgba(255,255,255,.1)); margin: 20px 0; }
-@media (max-width: 1100px) { #websitePreview { min-height: 560px; } }
+@media (max-width:640px) {
+  .preview-toolbar { align-items:stretch; }
+  .preview-size-controls,.preview-actions { width:100%; }
+  .preview-actions .btn { flex:1; }
+  .website-preview-viewport { padding:5px; }
+  .website-preview-viewport.size-mobile #websitePreview { width:360px; }
+}
