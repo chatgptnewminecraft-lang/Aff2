@@ -197,6 +197,10 @@ CustomModelData:
         ).encode("utf-8"),
         "assets/terramine/models/item/clover.json": generated_model("terramine:item/clover"),
         "assets/terramine/textures/item/clover.png": clover_png(),
+        "assets/minecraft/models/item/emerald.json": (
+            json.dumps({"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/emerald"},
+                "overrides":[{"predicate":{"custom_model_data":20261272},"model":"terramine:item/clover"}]},indent=2)+"\n"
+        ).encode("utf-8"),
         "assets/minecraft/models/item/iron_nugget.json": (
             json.dumps({
                 "parent": "minecraft:item/generated",
