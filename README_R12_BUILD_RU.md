@@ -40,3 +40,4 @@ D.Mine package contents:
 - The install ZIP includes `dmine/websites/terramine-network` and `dmine/websites/terramine-store` with their preview assets and site manifests.
 - The build validates the copied D.Mine bundle and both bundled site folders from inside the extracted package before checksums and ZIP creation.
 - During installation, preserve existing `websites/` content: back it up and merge only missing site folders/files; do not overwrite user changes.
+- The CI Flask smoke test may create a temporary `dmine/instance/` database/session key and Python bytecode; the packaging step removes these before checksums and fails if any SQLite/session-key/pyc artifacts remain.
