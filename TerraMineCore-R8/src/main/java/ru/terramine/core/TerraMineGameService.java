@@ -2274,29 +2274,90 @@ private String toolDisplayName(String mine) {
             sender.sendMessage("§cНедостаточно прав.");
             return true;
         }
-        if(args.length!=2 || !(args[0].equalsIgnoreCase("reset")||args[0].equalsIgnoreCase("restore"))) {
-            sender.sendMessage("§eИспользование: /leaderboard reset <ник> | /leaderboard restore <ник>");
+        if(args.length==2 && args[0].equalsIgnoreCase("restore")) {
+            String id=findPlayerIdByName(args[1]);
+            if(id==null) { sender.sendMessage("§cИгрок не найден: "+args[1]); return true; }
+            players.set(id+".leaderboard.hidden",null);
+            save(players,playersFile);
+            sender.sendMessage("§a"+args[1]+" снова отображается в таблицах лидеров.");
             return true;
         }
-        String query=args[1];
-        String targetId=null;
+        if(args.length==2 && args[0].equalsIgnoreCase("reset")) {
+            String id=findPlayerIdByName(args[1]);
+            if(id==null) { sender.sendMessage("§cИгрок не найден: "+args[1]); return true; }
+            players.set(id+".leaderboard.hidden",true);
+            save(players,playersFile);
+            sender.sendMessage("§a"+args[1]+" скрыт из всех таблиц. Баланс и статистика не изменены.");
+            return true;
+        }
+        if(args.length!=3 || !args[0].equalsIgnoreCase("reset")) {
+            sender.sendMessage("§eИспользование: /leaderboard reset <ник> <blocks|coins|level|playtime|all>");
+            sender.sendMessage("§7Скрыть профиль: /leaderboard reset <ник>. Вернуть: /leaderboard restore <ник>.");
+            return true;
+        }
+        String id=findPlayerIdByName(args[1]);
+        if(id==null) { sender.sendMessage("§cИгрок не найден: "+args[1]); return true; }
+        String type=args[2].toLowerCase(Locale.ROOT);
+        UUID uuid=UUID.fromString(id);
+        Player online=Bukkit.getPlayer(uuid);
+        boolean changed=false;
+        switch(type) {
+            case "blocks","block","блоки" -> {
+                players.set(id+".stats.blocks-mined",0L);
+                changed=true;
+            }
+            case "coins","money","монеты" -> {
+                core.setTMBalance(uuid,0L);
+                changed=true;
+            }
+            case "level","уровень" -> {
+                players.set(id+".level",1);
+                players.set(id+".xp",0L);
+                if(online!=null) { online.setLevel(1); online.setExp(0.0f); }
+                changed=true;
+            }
+            case "playtime","time","время" -> {
+                players.set(id+".stats.playtime-ms",0L);
+                if(online!=null) sessionStarted.put(uuid,System.currentTimeMillis());
+                changed=true;
+            }
+            case "all","всё","все" -> {
+                players.set(id+".stats.blocks-mined",0L);
+                players.set(id+".stats.playtime-ms",0L);
+                players.set(id+".level",1);
+                players.set(id+".xp",0L);
+                core.setTMBalance(uuid,0L);
+                if(online!=null) {
+                    online.setLevel(1);
+                    online.setExp(0.0f);
+                    sessionStarted.put(uuid,System.currentTimeMillis());
+                }
+                changed=true;
+            }
+            default -> sender.sendMessage("§eТип: blocks, coins, level, playtime или all.");
+        }
+        if(changed) {
+            try {
+                saveAtomic(players,playersFile);
+                sender.sendMessage("§aРейтинг «"+type+"» игрока "+args[1]+" сброшен.");
+                if(online!=null) online.sendMessage("§eАдминистрация сбросила твой показатель таблицы лидеров: "+type+".");
+            } catch(IOException ex) {
+                players=YamlConfiguration.loadConfiguration(playersFile);
+                sender.sendMessage("§cНе удалось сохранить сброс рейтинга. Проверь консоль.");
+                core.getLogger().severe("Leaderboard metric reset failed for "+id+": "+ex.getMessage());
+            }
+        }
+        return true;
+    }
+
+    private String findPlayerIdByName(String name) {
         for(String id:players.getKeys(false)) {
             try {
                 UUID.fromString(id);
-                if(players.getString(id+".name","").equalsIgnoreCase(query)) { targetId=id; break; }
+                if(players.getString(id+".name","").equalsIgnoreCase(name)) return id;
             } catch(IllegalArgumentException ignored) {}
         }
-        if(targetId==null) {
-            sender.sendMessage("§cИгрок не найден в базе TerraMine: "+query);
-            return true;
-        }
-        boolean hide=args[0].equalsIgnoreCase("reset");
-        players.set(targetId+".leaderboard.hidden",hide?true:null);
-        save(players,playersFile);
-        sender.sendMessage(hide
-            ?"§aИгрок "+query+" скрыт из всех трёх топов. Баланс, уровень и прогресс не изменены."
-            :"§aИгрок "+query+" снова отображается в таблице лидеров.");
-        return true;
+        return null;
     }
 
     public boolean handleCommand(Player p,String command,String[] args) {
