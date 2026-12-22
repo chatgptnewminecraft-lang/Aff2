@@ -43,6 +43,9 @@ public final class TerraMineGameService implements Listener {
         "Магнит", "БУР", "Абсолютная мощь", "Поток опыта",
         "Удача шахтёра", "Искатель", "Скорость", "Эффективность"
     };
+    private static final String[] UPGRADE_DISPLAY_ORDER = {
+        "bur","magnet","miner_luck","speed","efficiency","exp_flow","finder","power"
+    };
     private static final int[] UPGRADE_MAX = {4, 3, 4, 7, 5, 7, 5, 7};
     private static final double[] XP_FLOW = {1.0, 1.2, 1.5, 2.0, 2.2, 2.5, 3.1, 3.5};
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM HH:mm").withZone(ZoneId.systemDefault());
@@ -1202,60 +1205,77 @@ public final class TerraMineGameService implements Listener {
         for(int slot:new int[]{1,7,9,17,36,44}) inv.setItem(slot,gold);
     }
 
-    private void openUpgrades(Player p) {
-        MenuHolder holder=new MenuHolder("UPGRADES");
+    private void openUpgrades(Player p) { openUpgrades(p,0); }
+
+    private void openUpgrades(Player p,int requestedPage) {
+        MenuHolder holder=new MenuHolder("UPGRADES",Math.max(0,Math.min(1,requestedPage)));
         Inventory inv=Bukkit.createInventory(holder,54,"§6TerraMine • Прокачки");
         fillUpgradeFrame(inv);
-        inv.setItem(4,menuItem(Material.ENCHANTED_BOOK,"§6§lПРОКАЧКИ",List.of(
-            "§7Улучшения накладываются на активный",
-            "§7инструмент как кастомные зачарования.",
-            "§7Текущий инструмент: §f"+mines.get(currentMineId(p)).name,
-            "§8Стоимость не утверждена — покупка закрыта до настройки цен."
+        String active=currentMineId(p);
+        inv.setItem(4,menuItem(Material.ENCHANTED_BOOK,"§6§lПРОКАЧКИ И ЗАЧАРОВАНИЯ",List.of(
+            "§7Текущий инструмент: §f"+toolDisplayName(active),
+            "§7Эффекты накладываются на персональный инструмент.",
+            "§7Добыча: склад → инвентарь → /ah только для Very Rare+."
         )));
-        int[] slots={10,12,14,16,19,21,23,25};
-        Material[] icons={Material.IRON_NUGGET,Material.PISTON,Material.NETHER_STAR,
-            Material.EXPERIENCE_BOTTLE,Material.EMERALD,Material.SPYGLASS,
-            Material.SUGAR,Material.CLOCK};
+        int[] itemSlots={10,19,28,37};
+        int[] buttonSlots={16,25,34,43};
+        Material[] icons={Material.BARRIER,Material.IRON_NUGGET,Material.EMERALD,Material.SUGAR,
+            Material.CLOCK,Material.EXPERIENCE_BOTTLE,Material.SPYGLASS,Material.NETHER_STAR};
         String[] roman={"0","I","II","III","IV","V","VI","VII"};
-        for(int i=0;i<UPGRADE_KEYS.length;i++) {
-            String key=UPGRADE_KEYS[i];
-            int lv=upgrade(p,key);
-            int next=lv+1;
+        int offset=holder.pageIndex*4;
+        for(int row=0;row<4;row++) {
+            int index=offset+row;
+            if(index>=UPGRADE_DISPLAY_ORDER.length) break;
+            String key=UPGRADE_DISPLAY_ORDER[index];
+            int dataIndex=Arrays.asList(UPGRADE_KEYS).indexOf(key);
+            int max=UPGRADE_MAX[dataIndex];
+            int current=upgrade(p,key),next=current+1;
             long cost=price("prices.upgrades."+key+"."+next);
             int required=cfg.getInt("requirements.upgrades."+key+"."+next,-1);
-            List<String> lore=new ArrayList<>();
-            lore.add("§8━━━━━━━━━━━━━━━━");
-            lore.add("§7Текущий уровень: §d"+lv+"§7/§f"+UPGRADE_MAX[i]);
-            if(lv<UPGRADE_MAX[i]) {
-                lore.add("§7Следующий: §d"+roman[Math.min(7,next)]);
-                lore.add("§7Уровень игрока: "+(required>=0?"§e"+required:"§cне утверждён"));
-                lore.add("§7Стоимость: "+(cost>0?"§6"+fmt(cost)+" TM":"§cне утверждена"));
-            } else lore.add("§aМаксимальный уровень");
-            lore.addAll(upgradeDescription(p,key,lv));
-            boolean configured=!(key.equals("power")||key.equals("miner_luck"))
-                || (key.equals("miner_luck") && cfg.getDouble("upgrades.miner-luck-chance."+next,0.0)>0.0);
+            boolean compatible=!(key.equals("efficiency") && !active.equals("stone"));
+            boolean configured=!key.equals("power")
+                && (!key.equals("miner_luck") || cfg.getDouble("upgrades.miner-luck-chance."+next,0.0)>0.0);
             boolean lockedBur=key.equals("bur") && next==3 && !hasUnlockedNinthMine(p);
-            if(lv>=UPGRADE_MAX[i]) lore.add("§aУлучшение полностью открыто");
-            else if(lockedBur) lore.add("§c5×5 откроется после 9-й шахты");
-            else if(!configured) lore.add("§cЭффект ещё не утверждён");
-            else if(cost<=0 || required<0) lore.add("§8Покупка ожидает утверждения цены/уровня");
-            else lore.add("§eНажми, чтобы улучшить");
-            String title="§6"+UPGRADE_NAMES[i]+" §8["+roman[Math.min(7,lv)]+"]";
-            inv.setItem(slots[i],menuItem(icons[i],title,lore));
-            holder.materialSlots.put(slots[i],Material.matchMaterial(key.toUpperCase(Locale.ROOT))==null?Material.PAPER:Material.matchMaterial(key.toUpperCase(Locale.ROOT)));
+            boolean canBuy=current<max && compatible && configured && !lockedBur
+                && cost>0 && required>=0 && level(p)>=required;
+            List<String> lore=new ArrayList<>();
+            lore.add("§8━━━━━━━━━━━━━━━━━━━━");
+            lore.add("§7Уровень: §d"+current+"§7/§f"+max);
+            if(current<max) {
+                lore.add("§7Следующий: §d"+roman[Math.min(7,next)]);
+                lore.add("§7Требуемый уровень: "+(required>=0?"§e"+required:"§cне утверждён"));
+                lore.add("§7Цена: "+(cost>0?"§6"+fmt(cost)+" TM":"§cне утверждена"));
+            } else lore.add("§aМаксимальный уровень");
+            lore.addAll(upgradeDescription(p,key,current));
+            if(!compatible) lore.add("§cДоступно только на инструменте Камня.");
+            if(lockedBur) lore.add("§c5×5 откроется после открытия 9-й шахты.");
+            if(!configured) lore.add("§cЭффект ещё не настроен.");
+            if(current<max && !canBuy && configured && !lockedBur && compatible) {
+                if(required<0 || cost<=0) lore.add("§8Ожидает утверждения цены и уровня.");
+                else if(level(p)<required) lore.add("§cТвой уровень пока недостаточен.");
+            }
+            inv.setItem(itemSlots[row],menuItem(icons[index],"§6"+UPGRADE_NAMES[dataIndex]+" §8["+roman[Math.min(7,current)]+"]",lore));
+            holder.stringSlots.put(buttonSlots[row],key);
+            inv.setItem(buttonSlots[row],menuItem(
+                current>=max?Material.EMERALD_BLOCK:(canBuy?Material.LIME_DYE:Material.GRAY_DYE),
+                current>=max?"§aМаксимум":(canBuy?"§aУлучшить":"§8Недоступно"),
+                List.of(current>=max?"§aВсе уровни получены":"§7"+UPGRADE_NAMES[dataIndex],
+                    canBuy?"§eНажми для покупки":"§7Условие указано на карточке слева")));
+            int rowStart=9+row*9;
+            for(int col=2;col<=6;col++) {
+                int filler=rowStart+col;
+                if(inv.getItem(filler)==null) inv.setItem(filler,menuItem(Material.PURPLE_STAINED_GLASS_PANE,"§5 ",List.of()));
+            }
         }
-        if(upgrade(p,"bur")>0) inv.setItem(37,menuItem(Material.PISTON,"§6Настройка БУРа",List.of(
-            "§7Выбранная область: §e"+selectedBurSize(p)+"×"+selectedBurSize(p),
-            "§7Настройка режима и размера",
+        if(upgrade(p,"bur")>0) inv.setItem(47,menuItem(Material.PISTON,"§6Настройка БУРа",List.of(
+            "§7Выбранный размер: §e"+selectedBurSize(p)+"×"+selectedBurSize(p),
+            "§7Только разрешённые блоки текущей шахты.",
             "§eОткрыть настройку"
         )));
-        inv.setItem(40,menuItem(Material.DIAMOND_PICKAXE,"§bКастомные зачарования",List.of(
-            "§7Магнит • БУР • Поток опыта",
-            "§7Удача шахтёра • Искатель • Скорость",
-            "§7Эффективность • другие подтверждённые эффекты",
-            "§8Эффекты действуют на персональном инструменте."
-        )));
-        inv.setItem(45,menuItem(Material.ARROW,"§eНазад",List.of()));
+        if(holder.pageIndex>0) inv.setItem(46,menuItem(Material.ARROW,"§eНазад",List.of("§7Предыдущая страница")));
+        inv.setItem(49,menuItem(Material.PAPER,"§7Страница "+(holder.pageIndex+1)+"/2",List.of("§7Всего улучшений: 8")));
+        if(holder.pageIndex<1) inv.setItem(52,menuItem(Material.ARROW,"§eДалее",List.of("§7Следующая страница")));
+        inv.setItem(45,menuItem(Material.ARROW,"§eВ главное меню",List.of()));
         inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of()));
         p.openInventory(inv);
     }
