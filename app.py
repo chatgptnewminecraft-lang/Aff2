@@ -1519,7 +1519,7 @@ def validate_terramine_command(raw: Any) -> str | None:
         return None
 
     mines = {"earth", "stone", "depths", "logging", "wool", "hoe", "fishing"}
-    tool_mines = mines
+    tool_mines = mines - {"depths"}
     upgrades = {"magnet": 4, "bur": 3, "power": 4, "exp_flow": 7,
                 "miner_luck": 5, "finder": 7, "speed": 5, "efficiency": 7}
     material_re = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
@@ -1641,7 +1641,7 @@ def api_terramine_status(server_id):
             plugin_config=(plugin_dir / "config.yml").is_file() if plugin_dir.is_dir() else False,
             game_config=(plugin_dir / "game.yml").is_file() if plugin_dir.is_dir() else False,
             history_config=(plugin_dir / "transactions.yml").is_file() if plugin_dir.is_dir() else False,
-            control_mode="dmine-local-process" if status.get("managed") or status.get("running") else "start-via-dmine",
+            control_mode="dmine-local-process" if status.get("managed") else ("external-process" if status.get("external") else "start-via-dmine"),
         )
     except (ValueError, OSError) as exc:
         return json_error(str(exc))

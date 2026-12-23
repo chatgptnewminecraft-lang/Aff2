@@ -62,6 +62,8 @@ invalid_commands = [
     "set block DIRT 10; stop",
     "set block DIRT -1",
     "set tool unknown_mine 10",
+    "set tool depths 10",
+    "free pass depths",
     "free block DIRT",
     "set warehouse 11 10",
     "ah formula NaN 1",
