@@ -97,6 +97,12 @@ public final class TerraMineGameService implements Listener {
         @Override public Inventory getInventory() { return null; }
     }
 
+    private static final class AdminOption {
+        final Material icon; final String title; final List<String> lore; final String action;
+        AdminOption(Material icon,String title,List<String> lore,String action) { this.icon=icon;this.title=title;this.lore=lore;this.action=action; }
+    }
+    private static final int[] ADMIN_SLOTS={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34};
+
     public TerraMineGameService(TerraMineCore core) {
         this.core=core;
         this.plugin=core;
@@ -1873,6 +1879,26 @@ private String toolDisplayName(String mine) {
                     if(tab>=0) openLeaderboard(p,tab);
                 }
             }
+            case "ADMIN_ECONOMY" -> {
+                if(slot==45 || slot==53) p.closeInventory();
+                else if(slot==49) { p.closeInventory(); p.performCommand("tmeconomy status"); }
+                else if(holder.stringSlots.containsKey(slot)) handleAdminAction(p,holder.stringSlots.get(slot),e.getClick());
+            }
+            case "ADMIN_BLOCK_PRICES","ADMIN_MINE_PRICES","ADMIN_WAREHOUSE_PRICES","ADMIN_UPGRADE_PRICES","ADMIN_REQUIREMENTS","ADMIN_TUNING","ADMIN_WEIGHTS","ADMIN_QUESTS" -> {
+                if(slot==45) openAdminRoot(p);
+                else if(slot==53) p.closeInventory();
+                else if(slot==47 && holder.pageIndex>0) openAdminPage(p,holder.page,holder.pageIndex-1,null);
+                else if(slot==52) openAdminPage(p,holder.page,holder.pageIndex+1,null);
+                else if(holder.stringSlots.containsKey(slot)) handleAdminAction(p,holder.stringSlots.get(slot),e.getClick());
+            }
+            case "ADMIN_WEIGHT_BLOCKS" -> {
+                String mine=holder.stringSlots.get(-1);
+                if(slot==45) openAdminList(p,"ADMIN_WEIGHTS","§8Вероятности блоков",0,adminOptions("ADMIN_WEIGHTS",null),null);
+                else if(slot==53) p.closeInventory();
+                else if(slot==47 && holder.pageIndex>0) openAdminPage(p,holder.page,holder.pageIndex-1,mine);
+                else if(slot==52) openAdminPage(p,holder.page,holder.pageIndex+1,mine);
+                else if(holder.stringSlots.containsKey(slot)) handleAdminAction(p,holder.stringSlots.get(slot),e.getClick());
+            }
             case "QUESTS" -> {
                 if(slot==45) openMainMenu(p);
                 else if(slot==53) p.closeInventory();
@@ -2684,6 +2710,236 @@ private String toolDisplayName(String mine) {
             } catch(IllegalArgumentException ignored) {}
         }
         return null;
+    }
+
+
+    public void openEconomyAdminPanel(Player p) {
+        if(p==null || !p.isOnline() || !p.isOp() || !p.hasPermission("terramine.admin")) {
+            if(p!=null) p.sendMessage("§cПанель доступна только OP с terramine.admin.");
+            return;
+        }
+        openAdminList(p,"ADMIN_ECONOMY","§6Админка • Экономика TM",0,null,null);
+    }
+    public void openBlockWeightsAdminPanel(Player p) {
+        if(p==null || !p.isOnline() || !p.isOp() || !p.hasPermission("terramine.admin")) return;
+        openAdminList(p,"ADMIN_WEIGHTS","§8Вероятности блоков",0,null,null);
+    }
+    private AdminOption adminOption(Material icon,String title,List<String> lore,String action) {
+        return new AdminOption(icon,title,lore,action);
+    }
+    private AdminOption adminPriceOption(Material icon,String title,String path,String set,boolean freeAllowed) {
+        String disable=set.replaceFirst("^set ","disable ");
+        String free=freeAllowed?set.replaceFirst("^set ","free "):"";
+        return adminOption(icon,title,List.of("§7Сейчас: "+priceLabel(path),"§eЛКМ — задать цену","§cПКМ — отключить",
+            freeAllowed?"§aКолёсико — сделать бесплатным":"§8Бесплатная продажа запрещена"),
+            "PRICE|"+set+"|"+disable+"|"+free);
+    }
+    private List<AdminOption> adminOptions(String page,String mine) {
+        List<AdminOption> out=new ArrayList<>();
+        switch(page) {
+            case "ADMIN_ECONOMY" -> {
+                out.add(adminOption(Material.EMERALD,"§aЦены добываемых блоков",List.of("§7Цена продажи каждого разрешённого блока"),"OPEN|BLOCK_PRICES"));
+                out.add(adminOption(Material.IRON_PICKAXE,"§bИнструменты и проходки",List.of("§7Цены инструментов и пропусков шахт"),"OPEN|MINE_PRICES"));
+                out.add(adminOption(Material.CHEST,"§6Расширение склада",List.of("§7Цены уровней 2–10"),"OPEN|WAREHOUSE_PRICES"));
+                out.add(adminOption(Material.ENCHANTED_BOOK,"§dУлучшения",List.of("§7Цена каждого уровня"),"OPEN|UPGRADE_PRICES"));
+                out.add(adminOption(Material.EXPERIENCE_BOTTLE,"§eТребования уровней",List.of("§7Требования для шахт и улучшений"),"OPEN|REQUIREMENTS"));
+                out.add(adminOption(Material.REDSTONE,"§cШансы и таймеры",List.of("§7Удача, личный /ah, регенерация"),"OPEN|TUNING"));
+                out.add(adminOption(Material.COBBLESTONE,"§8Вероятности блоков",List.of("§7Вес регенерации по шахтам"),"OPEN|WEIGHTS"));
+                out.add(adminOption(Material.WRITABLE_BOOK,"§bКвесты",List.of("§7Создать, изменить, отключить"),"OPEN|QUESTS"));
+            }
+            case "ADMIN_BLOCK_PRICES" -> resourceMaterials.stream().filter(this::isAllowedResource).sorted(Comparator.comparing(Enum::name))
+                .forEach(m->out.add(adminPriceOption(m,pretty(m),"prices.blocks."+m.name(),"set block "+m.name(),false)));
+            case "ADMIN_MINE_PRICES" -> {
+                Map<String,Material> icons=Map.of("earth",Material.WOODEN_SHOVEL,"stone",Material.IRON_PICKAXE,
+                    "logging",Material.IRON_AXE,"wool",Material.SHEARS,"hoe",Material.IRON_HOE,"fishing",Material.FISHING_ROD);
+                for(String id:approvedToolMines()) {
+                    String name=mines.get(id).name;
+                    out.add(adminPriceOption(icons.getOrDefault(id,Material.CHEST),name+" • инструмент","prices.tools."+id,"set tool "+id,true));
+                    out.add(adminPriceOption(Material.TRIPWIRE_HOOK,name+" • проходка","prices.passes."+id,"set pass "+id,true));
+                }
+            }
+            case "ADMIN_WAREHOUSE_PRICES" -> {
+                for(int lv=2;lv<=10;lv++) out.add(adminPriceOption(Material.CHEST,"Склад • уровень "+lv,"prices.warehouse."+lv,"set warehouse "+lv,true));
+            }
+            case "ADMIN_UPGRADE_PRICES" -> {
+                for(int i=0;i<UPGRADE_KEYS.length;i++) for(int lv=1;lv<=UPGRADE_MAX[i];lv++) {
+                    String key=UPGRADE_KEYS[i];
+                    out.add(adminPriceOption(Material.ENCHANTED_BOOK,UPGRADE_NAMES[i]+" • уровень "+lv,
+                        "prices.upgrades."+key+"."+lv,"set upgrade "+key+" "+lv,true));
+                }
+            }
+            case "ADMIN_REQUIREMENTS" -> {
+                for(String id:approvedToolMines()) {
+                    int value=cfg.getInt("requirements.mines."+id,-1);
+                    out.add(adminOption(Material.EXPERIENCE_BOTTLE,"Шахта "+mines.get(id).name,
+                        List.of("§7Уровень: "+(value<0?"§cне утверждён":"§e"+value),"§eЛКМ — изменить"),
+                        "INPUT|level mine "+id+"|Введи уровень игрока от 0 до 10000."));
+                }
+                for(int i=0;i<UPGRADE_KEYS.length;i++) for(int lv=1;lv<=UPGRADE_MAX[i];lv++) {
+                    String key=UPGRADE_KEYS[i],path="requirements.upgrades."+key+"."+lv; int value=cfg.getInt(path,-1);
+                    out.add(adminOption(Material.PAPER,UPGRADE_NAMES[i]+" • уровень "+lv,
+                        List.of("§7Уровень игрока: "+(value<0?"§cне утверждён":"§e"+value),"§eЛКМ — изменить"),
+                        "INPUT|level upgrade "+key+" "+lv+"|Введи уровень игрока от 0 до 10000."));
+                }
+            }
+            case "ADMIN_TUNING" -> {
+                out.add(adminOption(Material.ANVIL,"Формула личного /ah",List.of(
+                    "§7Множитель: §e"+String.format(Locale.US,"%.2f",core.getAhBaseMultiplier())+"×",
+                    "§7Надбавка: §e"+String.format(Locale.US,"%.2f",core.getAhBulkPremiumPercent())+"%",
+                    "§eЛКМ — изменить оба значения"),
+                    "INPUT|ah formula|Введи: <множитель> <надбавка-%>. Например: 2.0 1.0"));
+                for(int lv=1;lv<=5;lv++) {
+                    double chance=cfg.getDouble("upgrades.miner-luck-chance."+lv,-1.0);
+                    out.add(adminOption(Material.GOLDEN_APPLE,"Удача шахтёра • уровень "+lv,
+                        List.of("§7Шанс: "+(chance<0?"§cне утверждён":"§e"+String.format(Locale.US,"%.2f",chance*100.0)+"%"),
+                            "§eЛКМ — изменить шанс 0–100%"),
+                        "INPUT|luck "+lv+"|Введи шанс в процентах от 0 до 100."));
+                }
+                out.add(adminOption(Material.CLOCK,"Общий таймер регенерации",
+                    List.of("§7Сейчас: §e"+Math.max(1,cfg.getLong("warehouse.regen-ticks",6000L)/20L)+" сек.","§eЛКМ — изменить"),
+                    "INPUT|regen default|Введи секунды от 1 до 86400."));
+                for(String id:mines.keySet()) {
+                    long ticks=cfg.getLong("mining.regen-ticks."+id,cfg.getLong("warehouse.regen-ticks",6000L));
+                    out.add(adminOption(Material.CLOCK,"Регенерация • "+mines.get(id).name,
+                        List.of("§7Сейчас: §e"+Math.max(1,ticks/20L)+" сек.",
+                            cfg.contains("mining.regen-ticks."+id)?"§aИндивидуальный таймер":"§7Общий таймер",
+                            "§eЛКМ изменить • ПКМ общий"),
+                        "REGEN|"+id));
+                }
+            }
+            case "ADMIN_WEIGHTS" -> {
+                for(MineDef def:mines.values()) if(!def.blocks.isEmpty()) {
+                    ConfigurationSection sec=cfg.getConfigurationSection("mining.block-weights."+def.id);
+                    out.add(adminOption(Material.COBBLESTONE,def.name,
+                        List.of("§7Блоков: §e"+def.blocks.size(),sec==null?"§7Весовая замена выключена":"§aВеса уже настроены",
+                            "§eОткрыть список блоков"),"WEIGHT_MINE|"+def.id));
+                }
+            }
+            case "ADMIN_WEIGHT_BLOCKS" -> {
+                MineDef def=mines.get(mine);
+                if(def!=null) {
+                    ConfigurationSection sec=cfg.getConfigurationSection("mining.block-weights."+mine);
+                    for(Map.Entry<Material,Rarity> entry:def.blocks.entrySet()) {
+                        Material m=entry.getKey();
+                        String current=sec==null||sec.getKeys(false).isEmpty()?"§7исходный блок":
+                            (sec.contains(m.name())?"§eвес "+sec.getLong(m.name(),0L):"§eвес 1 по умолчанию");
+                        out.add(adminOption(m,pretty(m),List.of("§7Редкость: §f"+entry.getValue().name(),
+                            "§7Сейчас: "+current,"§eЛКМ изменить • ПКМ вес 0 • колесо вес 1"),
+                            "WEIGHT|"+mine+" "+m.name()));
+                    }
+                }
+            }
+            case "ADMIN_QUESTS" -> {
+                out.add(adminOption(Material.WRITABLE_BOOK,"Создать задание",
+                    List.of("§7Ежедневное или еженедельное","§eЛКМ — задать параметры"),
+                    "INPUT|quest set|Введи: <id> <daily|weekly> <mine> <material|*> <target> <xp>."));
+                ConfigurationSection sec=cfg.getConfigurationSection("quests");
+                if(sec!=null) {
+                    List<String> ids=new ArrayList<>(sec.getKeys(false)); ids.sort(String.CASE_INSENSITIVE_ORDER);
+                    for(String id:ids) {
+                        String base="quests."+id; boolean enabled=cfg.getBoolean(base+".enabled",false);
+                        out.add(adminOption(enabled?Material.ENCHANTED_BOOK:Material.BOOK,cfg.getString(base+".name",id),
+                            List.of("§7Статус: "+(enabled?"§aактивно":"§cвыключено"),
+                                "§7Шахта: §f"+cfg.getString(base+".mine","?")+" • "+cfg.getString(base+".material","*"),
+                                "§7Цель: §e"+cfg.getLong(base+".target",0L)+" • "+cfg.getLong(base+".xp-reward",0L)+" EXP",
+                                "§eЛКМ изменить • ПКМ отключить"),"QUEST|"+id));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private void openAdminList(Player p,String page,String title,int requested,List<AdminOption> opts,String mineContext) {
+        MenuHolder holder=new MenuHolder(page,Math.max(0,requested));
+        if(mineContext!=null) holder.stringSlots.put(-1,mineContext);
+        Inventory inv=Bukkit.createInventory(holder,54,title); fillFrame(inv);
+        inv.setItem(4,menuItem(Material.GOLD_INGOT,"§6§lРЕДАКТОР TERRAMINE",List.of(
+            "§7ЛКМ — ввести значение в чат.","§7ПКМ — отключить цену/вес 0.",
+            "§7Колёсико — бесплатно или вес 1."
+        )));
+        int pages=Math.max(1,(opts.size()+ADMIN_SLOTS.length-1)/ADMIN_SLOTS.length);
+        holder.pageIndex=Math.min(holder.pageIndex,pages-1);
+        int start=holder.pageIndex*ADMIN_SLOTS.length,end=Math.min(opts.size(),start+ADMIN_SLOTS.length);
+        for(int i=start;i<end;i++) {
+            AdminOption o=opts.get(i); int slot=ADMIN_SLOTS[i-start];
+            inv.setItem(slot,menuItem(o.icon,o.title,o.lore)); holder.stringSlots.put(slot,o.action);
+        }
+        inv.setItem(45,menuItem(Material.ARROW,page.equals("ADMIN_ECONOMY")?"§cЗакрыть":"§eНазад",List.of()));
+        if(holder.pageIndex>0) inv.setItem(47,menuItem(Material.SPECTRAL_ARROW,"§eПредыдущая страница",List.of()));
+        inv.setItem(49,menuItem(Material.PAPER,"§7Страница "+(holder.pageIndex+1)+"/"+pages,List.of("§7Элементов: "+opts.size())));
+        if(holder.pageIndex<pages-1) inv.setItem(52,menuItem(Material.SPECTRAL_ARROW,"§eСледующая страница",List.of()));
+        inv.setItem(53,menuItem(Material.BARRIER,"§cЗакрыть",List.of())); p.openInventory(inv);
+    }
+
+    private void handleAdminAction(Player p,String action,ClickType click) {
+        String[] parts=action.split("\\\\|",4); String kind=parts[0];
+        if(kind.equals("OPEN") && parts.length==2) {
+            String page="ADMIN_"+parts[1];
+            String title=switch(parts[1]) {
+                case "BLOCK_PRICES" -> "§aЦены добываемых блоков";
+                case "MINE_PRICES" -> "§bИнструменты и проходки";
+                case "WAREHOUSE_PRICES" -> "§6Склад";
+                case "UPGRADE_PRICES" -> "§dУлучшения";
+                case "REQUIREMENTS" -> "§eТребования уровней";
+                case "TUNING" -> "§cШансы и таймеры";
+                case "WEIGHTS" -> "§8Вероятности блоков";
+                case "QUESTS" -> "§bКвесты";
+                default -> "§6Админка";
+            };
+            openAdminList(p,page,title,0,adminOptions(page,null),null); return;
+        }
+        if(kind.equals("PRICE") && parts.length>=3) {
+            if(click.isRightClick()) { p.performCommand("tmeconomy "+parts[2]); openAdminRoot(p); }
+            else if(click==ClickType.MIDDLE && parts.length>3 && !parts[3].isBlank()) { p.performCommand("tmeconomy "+parts[3]); openAdminRoot(p); }
+            else core.requestEconomyInput(p,parts[1],"Введи цену целым числом TM. cancel — отмена.");
+            return;
+        }
+        if(kind.equals("INPUT") && parts.length>=2) {
+            core.requestEconomyInput(p,parts[1],parts.length>2?parts[2]:"Введи значение. cancel — отмена."); return;
+        }
+        if(kind.equals("WEIGHT_MINE") && parts.length==2) {
+            openAdminList(p,"ADMIN_WEIGHT_BLOCKS","§8Вес блоков • "+parts[1],0,adminOptions("ADMIN_WEIGHT_BLOCKS",parts[1]),parts[1]); return;
+        }
+        if(kind.equals("WEIGHT") && parts.length==2) {
+            String cmd="blocks "+parts[1];
+            if(click.isRightClick()) { p.performCommand("tmeconomy "+cmd+" 0"); openAdminRoot(p); }
+            else if(click==ClickType.MIDDLE) { p.performCommand("tmeconomy "+cmd+" 1"); openAdminRoot(p); }
+            else core.requestEconomyInput(p,cmd,"Введи вес от 0 до 1000000. cancel — отмена.");
+            return;
+        }
+        if(kind.equals("REGEN") && parts.length==2) {
+            if(click.isRightClick()) { p.performCommand("tmeconomy regen reset "+parts[1]); openAdminRoot(p); }
+            else core.requestEconomyInput(p,"regen "+parts[1],"Введи секунды от 1 до 86400. cancel — отмена.");
+            return;
+        }
+        if(kind.equals("QUEST") && parts.length==2) {
+            if(click.isRightClick()) { p.performCommand("tmeconomy quest disable "+parts[1]); openAdminRoot(p); }
+            else {
+                String base="quests."+parts[1];
+                core.requestEconomyInput(p,"quest set "+parts[1],"Введи: <daily|weekly> <mine> <material|*> <target> <xp>. Сейчас: "+
+                    cfg.getString(base+".period","daily")+" "+cfg.getString(base+".mine","earth")+" "+cfg.getString(base+".material","*")+
+                    " "+cfg.getLong(base+".target",1L)+" "+cfg.getLong(base+".xp-reward",1L));
+            }
+        }
+    }
+
+    private void openAdminPage(Player p,String page,int nextPage,String mine) {
+        if(page.equals("ADMIN_WEIGHT_BLOCKS")) {
+            openAdminList(p,page,"§8Вес блоков • "+mine,nextPage,adminOptions(page,mine),mine); return;
+        }
+        String title=switch(page) {
+            case "ADMIN_BLOCK_PRICES" -> "§aЦены добываемых блоков";
+            case "ADMIN_MINE_PRICES" -> "§bИнструменты и проходки";
+            case "ADMIN_WAREHOUSE_PRICES" -> "§6Склад";
+            case "ADMIN_UPGRADE_PRICES" -> "§dУлучшения";
+            case "ADMIN_REQUIREMENTS" -> "§eТребования уровней";
+            case "ADMIN_TUNING" -> "§cШансы и таймеры";
+            case "ADMIN_WEIGHTS" -> "§8Вероятности блоков";
+            case "ADMIN_QUESTS" -> "§bКвесты";
+            default -> "§6Админка";
+        };
+        openAdminList(p,page,title,nextPage,adminOptions(page,null),null);
     }
 
     private String questPeriodKey(String period) {
