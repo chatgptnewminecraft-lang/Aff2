@@ -1508,8 +1508,6 @@ def api_logs(server_id):
     return jsonify(lines=manager(server_id).get_logs(400))
 
 
-@app.post("/api/servers/<server_id>/command")
-@login_required
 def validate_terramine_command(raw: Any) -> str | None:
     """Return a normalized safe /tmeconomy command; reject every unrelated console command."""
     value = str(raw or "").strip()
@@ -1632,11 +1630,14 @@ def api_terramine_status(server_id):
     try:
         folder = server_dir(row)
         plugin_dir = safe_child(folder, "plugins/TerraMineCore")
-        plugin_jar = safe_child(folder, "plugins/TerraMineCore.jar")
+        plugins_dir = safe_child(folder, "plugins")
+        jar_found = False
+        if plugins_dir.is_dir():
+            jar_found = any(p.is_file() and not p.is_symlink() and p.name.lower().startswith("terraminecore") and p.suffix.lower() == ".jar" for p in plugins_dir.iterdir())
         status = manager(server_id).status()
         return jsonify(
             server_status=status,
-            plugin_installed=plugin_jar.is_file() or plugin_dir.is_dir(),
+            plugin_installed=jar_found or plugin_dir.is_dir(),
             plugin_config=(plugin_dir / "config.yml").is_file() if plugin_dir.is_dir() else False,
             game_config=(plugin_dir / "game.yml").is_file() if plugin_dir.is_dir() else False,
             history_config=(plugin_dir / "transactions.yml").is_file() if plugin_dir.is_dir() else False,
@@ -1660,6 +1661,8 @@ def api_terramine_command(server_id):
 
 
 
+@app.post("/api/servers/<server_id>/command")
+@login_required
 def api_command(server_id):
     if not get_server(server_id):
         return json_error("Сервер не найден.", 404)

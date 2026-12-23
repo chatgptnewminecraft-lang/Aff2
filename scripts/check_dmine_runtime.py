@@ -71,4 +71,12 @@ invalid_commands = [
 for command in invalid_commands:
     if MODULE.validate_terramine_command(command) is not None:
         raise SystemExit(f"Unsafe/invalid TerraMine command was accepted: {command}")
-print("D.Mine Flask templates/static routes and TerraMine command allowlist OK.")
+# Route decorators must remain attached to the intended handlers.
+route_map = {rule.endpoint: rule.rule for rule in APP.url_map.iter_rules()}
+if route_map.get("api_command") != "/api/servers/<server_id>/command":
+    raise SystemExit("The standard console command route is not registered.")
+if route_map.get("api_terramine_command") != "/api/servers/<server_id>/terramine/command":
+    raise SystemExit("The TerraMine allowlisted command route is not registered.")
+if route_map.get("api_terramine_status") != "/api/servers/<server_id>/terramine/status":
+    raise SystemExit("The TerraMine status route is not registered.")
+print("D.Mine Flask routes/static assets and TerraMine command allowlist OK.")
