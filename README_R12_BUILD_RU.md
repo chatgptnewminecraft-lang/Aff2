@@ -27,7 +27,7 @@
 
 ## Проверки сборки
 
-Сборка R12.12 с GUI-редактором экономики: GitHub Actions run #253 (`51290205395`), commit `d08755374fd5b61b15d952970e1c29692e84d998`. Paper 1.20.1 / Java 21 compile passed; 48 unit tests passed, 0 failures/errors/skips; resource pack, D.Mine validation и пакетирование успешны.
+Сборка R12.14 с игровым и веб-редактором экономики: GitHub Actions run #264 (`51293119513`), commit `f747986ee60dd02df7d059073cf73f28759659b7`. Paper 1.20.1 / Java 21 compile passed; 48 unit tests passed, 0 failures/errors/skips; resource pack и install package успешны. D.Mine workflow #36 (`51293119623`) также завершился success.
 
 - Paper 1.20.1 / Java 21: компиляция успешна.
 - Unit tests: 48 passed, 0 failures, 0 errors, 0 skipped.
@@ -72,4 +72,4 @@
 
 D.Mine содержит отдельную страницу TerraMine Economy с формой выбора операций/полей, status-проверкой JAR/конфигов и безопасным серверным command endpoint. Endpoint разрешает только команды /tmeconomy с проверенным синтаксисом и передаёт их процессу Paper, запущенному через D.Mine. Произвольные команды консоли запрещены в этом endpoint; если Paper запущен независимо, управление TerraMine через этот редактор отключается.
 
-Последняя актуальная сборка после R12.14 должна быть указана по следующему успешному CI run; предыдущие успешные проверки: TerraMine #262 (48 tests) и D.Mine #34. Runtime QA на Windows/Paper и клиентский визуальный тест остаются обязательными.
+Последняя подтверждённая сборка R12.14: TerraMine CI #264 (48 tests) и D.Mine CI #36 (Python/JS syntax, Flask routes/runtime, allowlist, bundle). Runtime QA на Windows/Paper и клиентский визуальный тест остаются обязательными.
