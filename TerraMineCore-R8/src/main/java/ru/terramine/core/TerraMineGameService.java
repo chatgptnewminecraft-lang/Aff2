@@ -1881,7 +1881,6 @@ private String toolDisplayName(String mine) {
             }
             case "ADMIN_ECONOMY" -> {
                 if(slot==45 || slot==53) p.closeInventory();
-                else if(slot==49) { p.closeInventory(); p.performCommand("tmeconomy status"); }
                 else if(holder.stringSlots.containsKey(slot)) handleAdminAction(p,holder.stringSlots.get(slot),e.getClick());
             }
             case "ADMIN_BLOCK_PRICES","ADMIN_MINE_PRICES","ADMIN_WAREHOUSE_PRICES","ADMIN_UPGRADE_PRICES","ADMIN_REQUIREMENTS","ADMIN_TUNING","ADMIN_WEIGHTS","ADMIN_QUESTS" -> {
@@ -2713,16 +2712,20 @@ private String toolDisplayName(String mine) {
     }
 
 
+    private void openAdminRoot(Player p) {
+        openAdminList(p,"ADMIN_ECONOMY","§6Админка • Экономика TM",0,adminOptions("ADMIN_ECONOMY",null),null);
+    }
+
     public void openEconomyAdminPanel(Player p) {
         if(p==null || !p.isOnline() || !p.isOp() || !p.hasPermission("terramine.admin")) {
             if(p!=null) p.sendMessage("§cПанель доступна только OP с terramine.admin.");
             return;
         }
-        openAdminList(p,"ADMIN_ECONOMY","§6Админка • Экономика TM",0,null,null);
+        openAdminRoot(p);
     }
     public void openBlockWeightsAdminPanel(Player p) {
         if(p==null || !p.isOnline() || !p.isOp() || !p.hasPermission("terramine.admin")) return;
-        openAdminList(p,"ADMIN_WEIGHTS","§8Вероятности блоков",0,null,null);
+        openAdminList(p,"ADMIN_WEIGHTS","§8Вероятности блоков",0,adminOptions("ADMIN_WEIGHTS",null),null);
     }
     private AdminOption adminOption(Material icon,String title,List<String> lore,String action) {
         return new AdminOption(icon,title,lore,action);
@@ -2873,7 +2876,7 @@ private String toolDisplayName(String mine) {
     }
 
     private void handleAdminAction(Player p,String action,ClickType click) {
-        String[] parts=action.split("\\\\|",4); String kind=parts[0];
+        String[] parts=action.split("\\|",4); String kind=parts[0];
         if(kind.equals("OPEN") && parts.length==2) {
             String page="ADMIN_"+parts[1];
             String title=switch(parts[1]) {
