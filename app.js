@@ -238,6 +238,70 @@
     } catch (error) { toast(error.message, true); }
   }
 
+
+  const terraMineOperationMap = {
+    status: { syntax: 'status', fields: [], build: () => 'status' },
+    'set-block': { syntax: 'set block <MATERIAL> <TM>', fields: [['material','Материал','DIRT'],['price','Цена продажи в TM','']], build: v => ['set','block',v.material,v.price].join(' ') },
+    'set-tool': { syntax: 'set tool <mine> <TM>', fields: [['mine','Шахта','stone'],['price','Цена инструмента в TM','']], build: v => ['set','tool',v.mine,v.price].join(' ') },
+    'set-pass': { syntax: 'set pass <mine> <TM>', fields: [['mine','Шахта','stone'],['price','Цена проходки в TM','']], build: v => ['set','pass',v.mine,v.price].join(' ') },
+    'set-warehouse': { syntax: 'set warehouse <2-10> <TM>', fields: [['level','Уровень склада (2–10)','2'],['price','Цена в TM','']], build: v => ['set','warehouse',v.level,v.price].join(' ') },
+    'set-upgrade': { syntax: 'set upgrade <id> <level> <TM>', fields: [['upgrade','Улучшение','magnet'],['level','Уровень улучшения','1'],['price','Цена в TM','']], build: v => ['set','upgrade',v.upgrade,v.level,v.price].join(' ') },
+    'free-tool': { syntax: 'free tool <mine>', fields: [['mine','Шахта','stone']], build: v => ['free','tool',v.mine].join(' ') },
+    'free-pass': { syntax: 'free pass <mine>', fields: [['mine','Шахта','stone']], build: v => ['free','pass',v.mine].join(' ') },
+    'free-warehouse': { syntax: 'free warehouse <2-10>', fields: [['level','Уровень склада (2–10)','2']], build: v => ['free','warehouse',v.level].join(' ') },
+    'free-upgrade': { syntax: 'free upgrade <id> <level>', fields: [['upgrade','Улучшение','magnet'],['level','Уровень улучшения','1']], build: v => ['free','upgrade',v.upgrade,v.level].join(' ') },
+    'disable-block': { syntax: 'disable block <MATERIAL>', fields: [['material','Материал','DIRT']], build: v => ['disable','block',v.material].join(' ') },
+    'disable-tool': { syntax: 'disable tool <mine>', fields: [['mine','Шахта','stone']], build: v => ['disable','tool',v.mine].join(' ') },
+    'disable-pass': { syntax: 'disable pass <mine>', fields: [['mine','Шахта','stone']], build: v => ['disable','pass',v.mine].join(' ') },
+    'disable-warehouse': { syntax: 'disable warehouse <2-10>', fields: [['level','Уровень склада (2–10)','2']], build: v => ['disable','warehouse',v.level].join(' ') },
+    'disable-upgrade': { syntax: 'disable upgrade <id> <level>', fields: [['upgrade','Улучшение','magnet'],['level','Уровень улучшения','1']], build: v => ['disable','upgrade',v.upgrade,v.level].join(' ') },
+    'level-mine': { syntax: 'level mine <mine> <player-level>', fields: [['mine','Шахта','stone'],['playerLevel','Требуемый уровень игрока','20']], build: v => ['level','mine',v.mine,v.playerLevel].join(' ') },
+    'level-upgrade': { syntax: 'level upgrade <id> <level> <player-level>', fields: [['upgrade','Улучшение','magnet'],['level','Уровень улучшения','1'],['playerLevel','Требуемый уровень игрока','20']], build: v => ['level','upgrade',v.upgrade,v.level,v.playerLevel].join(' ') },
+    'ah-formula': { syntax: 'ah formula <multiplier> <premium-%>', fields: [['multiplier','Множитель (0.01–1000)','2.0'],['premium','Надбавка за предмет (%)','1.0']], build: v => ['ah','formula',v.multiplier,v.premium].join(' ') },
+    luck: { syntax: 'luck <1-5> <chance-%>', fields: [['level','Уровень Удачи (1–5)','1'],['chance','Шанс (%)','2']], build: v => ['luck',v.level,v.chance].join(' ') },
+    regen: { syntax: 'regen <default|mine> <seconds>', fields: [['target','Общий таймер или шахта (default/earth/stone/...)','default'],['seconds','Время в секундах','300']], build: v => ['regen',v.target,v.seconds].join(' ') },
+    'regen-reset': { syntax: 'regen reset <mine>', fields: [['mine','Шахта','earth']], build: v => ['regen','reset',v.mine].join(' ') },
+    'blocks-list': { syntax: 'blocks list [mine]', fields: [['mine','Шахта (необязательно)','']], build: v => v.mine ? ['blocks','list',v.mine].join(' ') : 'blocks list' },
+    'blocks-set': { syntax: 'blocks <mine> <MATERIAL> <weight>', fields: [['mine','Шахта','stone'],['material','Материал','STONE'],['weight','Вес (0–1000000)','1']], build: v => ['blocks',v.mine,v.material,v.weight].join(' ') },
+    'blocks-reset': { syntax: 'blocks reset <mine>', fields: [['mine','Шахта','earth']], build: v => ['blocks','reset',v.mine].join(' ') },
+    'quest-set': { syntax: 'quest set <id> <daily|weekly> <mine> <material|*> <target> <xp>', fields: [['id','ID задания','daily_earth'],['period','Период (daily/weekly)','daily'],['mine','Шахта','earth'],['material','Материал или *','DIRT'],['target','Цель блоков','100'],['xp','Награда EXP','250']], build: v => ['quest','set',v.id,v.period,v.mine,v.material,v.target,v.xp].join(' ') },
+    'quest-disable': { syntax: 'quest disable <id>', fields: [['id','ID задания','daily_earth']], build: v => ['quest','disable',v.id].join(' ') },
+    'quest-list': { syntax: 'quest list', fields: [], build: () => 'quest list' }
+  };
+
+  function renderTerraMineBuilder() {
+    const key = $('tmOperation')?.value || 'status';
+    const operation = terraMineOperationMap[key] || terraMineOperationMap.status;
+    const container = $('tmBuilderFields');
+    if (!container) return;
+    container.replaceChildren();
+    operation.fields.forEach(([fieldKey,label,placeholder]) => {
+      const field = document.createElement('label');
+      field.className = 'field';
+      field.textContent = label;
+      const input = document.createElement('input');
+      input.id = 'tmBuilder_' + fieldKey;
+      input.type = 'text';
+      input.autocomplete = 'off';
+      input.placeholder = placeholder || '';
+      input.maxLength = 64;
+      input.required = !(key === 'blocks-list' && fieldKey === 'mine');
+      field.append(input);
+      container.append(field);
+    });
+    $('tmBuilderPreview').textContent = 'tmeconomy ' + operation.syntax;
+  }
+
+  async function submitTerraMineBuilder() {
+    const key = $('tmOperation')?.value || 'status';
+    const operation = terraMineOperationMap[key] || terraMineOperationMap.status;
+    const values = {};
+    for (const [fieldKey] of operation.fields) values[fieldKey] = $('tmBuilder_' + fieldKey)?.value.trim() || '';
+    const missing = operation.fields.find(([fieldKey,label]) => !values[fieldKey] && !(key === 'blocks-list' && fieldKey === 'mine'));
+    if (missing) return toast('Заполни поле: ' + missing[1], true);
+    await sendTerraMineCommand(operation.build(values));
+  }
+
   async function loadTerraMineStatus() {
     const server = selectedServer();
     if (!server) return;
@@ -988,6 +1052,8 @@
     $('consoleForm')?.addEventListener('submit', (event) => { event.preventDefault(); sendCommand($('consoleCommand').value); });
     $('refreshTerraMine')?.addEventListener('click', loadTerraMineStatus);
     $('tmStatusCommand')?.addEventListener('click', () => sendTerraMineCommand('status'));
+    $('tmOperation')?.addEventListener('change', renderTerraMineBuilder);
+    $('terramineBuilderForm')?.addEventListener('submit', (event) => { event.preventDefault(); submitTerraMineBuilder(); });
     $('terramineCommandForm')?.addEventListener('submit', (event) => { event.preventDefault(); sendTerraMineCommand($('terramineCommandInput').value); });
     $('clearTerraMineCommand')?.addEventListener('click', () => { $('terramineCommandInput').value=''; $('terramineCommandResult').textContent='Команда ещё не отправлялась.'; });
     $('clearConsole')?.addEventListener('click', () => { $('consoleOutput').innerHTML = '<div class="console-welcome">Экран очищен. История процесса не удалена.</div>'; });
@@ -1050,7 +1116,7 @@
   }
 
   async function init() {
-    bindEvents(); clock(); setInterval(clock, 30000);
+    bindEvents(); renderTerraMineBuilder(); clock(); setInterval(clock, 30000);
     await loadOverview();
     state.timer = setInterval(() => {
       if (document.visibilityState === 'visible') {

@@ -213,12 +213,37 @@
             <div class="form-actions"><button class="btn soft" id="tmStatusCommand">Отправить /tmeconomy status</button><button class="btn" data-goto="console">Открыть консоль</button></div>
           </article>
           <article class="panel-card terramine-command-card">
-            <div class="panel-head"><div><h3>Команда TerraMine</h3><p>Введи команду без префикса /tmeconomy</p></div><span class="panel-icon">⌘</span></div>
-            <form id="terramineCommandForm">
-              <label class="field">Команда<input id="terramineCommandInput" maxlength="180" autocomplete="off" placeholder="set block MATERIAL TM"></label>
-              <div class="form-actions"><button class="btn primary" type="submit" id="sendTerraMineCommand">Отправить команду</button><button class="btn" type="button" id="clearTerraMineCommand">Очистить</button></div>
+            <div class="panel-head"><div><h3>Редактор игровых параметров</h3><p>Выбери действие — нужные поля появятся автоматически.</p></div><span class="panel-icon">⌘</span></div>
+            <form id="terramineBuilderForm">
+              <label class="field">Что изменить<select id="tmOperation">
+                <optgroup label="Цены и уровни">
+                  <option value="status">Показать статус экономики</option>
+                  <option value="set-block">Цена продажи блока</option><option value="set-tool">Цена инструмента</option><option value="set-pass">Цена проходки</option><option value="set-warehouse">Цена склада</option><option value="set-upgrade">Цена улучшения</option>
+                  <option value="free-tool">Сделать инструмент бесплатным</option><option value="free-pass">Сделать проходку бесплатной</option><option value="free-warehouse">Сделать уровень склада бесплатным</option><option value="free-upgrade">Сделать улучшение бесплатным</option>
+                  <option value="disable-block">Отключить продажу блока</option><option value="disable-tool">Отключить покупку инструмента</option><option value="disable-pass">Отключить проходку</option><option value="disable-warehouse">Отключить уровень склада</option><option value="disable-upgrade">Отключить цену улучшения</option>
+                  <option value="level-mine">Требуемый уровень шахты</option><option value="level-upgrade">Требуемый уровень улучшения</option>
+                </optgroup>
+                <optgroup label="Шансы и регенерация">
+                  <option value="ah-formula">Формула личного /ah</option><option value="luck">Шанс Удачи шахтёра</option><option value="regen">Таймер регенерации</option><option value="regen-reset">Сброс индивидуального таймера</option>
+                </optgroup>
+                <optgroup label="Вероятности блоков">
+                  <option value="blocks-list">Показать вероятности</option><option value="blocks-set">Изменить вес блока</option><option value="blocks-reset">Сбросить вероятности шахты</option>
+                </optgroup>
+                <optgroup label="Квесты">
+                  <option value="quest-set">Создать или изменить квест</option><option value="quest-disable">Отключить квест</option><option value="quest-list">Показать квесты</option>
+                </optgroup>
+              </select></label>
+              <div id="tmBuilderFields" class="form-grid"></div>
+              <div class="terramine-command-preview"><span>Команда</span><code id="tmBuilderPreview">tmeconomy status</code></div>
+              <div class="form-actions"><button class="btn primary" type="submit" id="sendTerraMineBuilder">Применить параметр</button></div>
             </form>
-            <div id="terramineCommandResult" class="terramine-command-result" role="status">Команда ещё не отправлялась.</div>
+            <div id="terramineCommandResult" class="terramine-command-result" role="status">Пока команды не отправлялись.</div>
+            <details class="terramine-advanced"><summary>Ручной ввод команды (дополнительный режим)</summary>
+              <form id="terramineCommandForm">
+                <label class="field">Команда без /tmeconomy<input id="terramineCommandInput" maxlength="180" autocomplete="off" placeholder="set block MATERIAL TM"></label>
+                <div class="form-actions"><button class="btn" type="submit" id="sendTerraMineCommand">Отправить команду</button><button class="btn" type="button" id="clearTerraMineCommand">Очистить</button></div>
+              </form>
+            </details>
           </article>
         </div>
         <article class="panel-card terramine-help-card">
