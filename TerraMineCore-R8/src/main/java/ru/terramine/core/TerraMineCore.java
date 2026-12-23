@@ -1605,6 +1605,13 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
         inv.setItem(36,gold); inv.setItem(44,gold);
     }
 
+    public void requestEconomyInput(Player player,String commandPrefix,String prompt) {
+        if(player==null || !player.isOnline() || !player.isOp() || !player.hasPermission("terramine.admin")) return;
+        pendingAdminInput.put(player.getUniqueId(),"economy_command|"+commandPrefix);
+        player.closeInventory();
+        player.sendMessage(msg(prompt+" Напиши cancel для отмены."));
+    }
+
     private void askForZoneName(Player player, String action) {
         pendingAdminInput.put(player.getUniqueId(), action);
         player.closeInventory();
@@ -1643,8 +1650,8 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             case 37 -> { player.closeInventory(); player.performCommand("god"); }
             case 39 -> { player.closeInventory(); player.performCommand("fly"); }
             case 41 -> { player.closeInventory(); player.performCommand("tmwater give "+player.getName()+" STONE_BUTTON 8"); }
-            case 42 -> { player.closeInventory(); player.performCommand("tmeconomy status"); }
-            case 44 -> { player.closeInventory(); player.performCommand("tmeconomy blocks list"); }
+            case 42 -> { player.closeInventory(); if(gameService!=null) gameService.openEconomyAdminPanel(player); }
+            case 44 -> { player.closeInventory(); if(gameService!=null) gameService.openBlockWeightsAdminPanel(player); }
             case 43 -> { player.closeInventory(); player.sendMessage(msg("Автовозврат из пустоты отключён.")); }
             case 49 -> player.closeInventory();
             default -> { }
@@ -1962,6 +1969,15 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
                 if (!player.isOnline()) return;
                 if (!player.isOp()) { player.sendMessage(msg("OP-права отсутствуют. Команда не выполнена.")); return; }
                 if(input.equalsIgnoreCase("cancel")) { player.sendMessage(msg("Действие отменено.")); return; }
+                if(pending.startsWith("economy_command|")) {
+                    String prefix=pending.substring("economy_command|".length());
+                    if(!input.matches("[A-Za-z0-9_.*%+-]+( [A-Za-z0-9_.*%+-]+){0,7}")) {
+                        player.sendMessage(msg("Недопустимый формат. Повтори действие в /adminpanel.")); return;
+                    }
+                    player.performCommand("tmeconomy "+prefix+" "+input);
+                    if(gameService!=null && player.isOnline()) gameService.openEconomyAdminPanel(player);
+                    return;
+                }
                 if(pending.equals("give_level_self")) {
                     try {
                         int amount=Integer.parseInt(input);
@@ -2223,9 +2239,6 @@ public final class TerraMineCore extends JavaPlugin implements Listener, Command
             if(args.length==2 && List.of("set","free","disable").contains(args[0].toLowerCase(Locale.ROOT))) return List.of("block","tool","pass","warehouse","upgrade").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
             if(args.length==2 && args[0].equalsIgnoreCase("level")) return List.of("mine","upgrade").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
             if(args.length==2 && args[0].equalsIgnoreCase("ah")) return List.of("formula","status").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
-            if(args.length==2 && args[0].equalsIgnoreCase("quest")) return List.of("set","disable","list").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
-            if(args.length==3 && args[0].equalsIgnoreCase("quest") && args[1].equalsIgnoreCase("set")) return List.of("daily","weekly").stream().filter(x->x.startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
-            if(args.length==4 && args[0].equalsIgnoreCase("quest") && args[1].equalsIgnoreCase("set")) return List.of("earth","stone","depths","logging","wool","hoe","fishing").stream().filter(x->x.startsWith(args[3].toLowerCase(Locale.ROOT))).toList();
             if(args.length==2 && args[0].equalsIgnoreCase("quest")) return List.of("set","disable","list").stream().filter(x->x.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
             if(args.length==3 && args[0].equalsIgnoreCase("quest") && args[1].equalsIgnoreCase("set")) return List.of("daily","weekly").stream().filter(x->x.startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
             if(args.length==4 && args[0].equalsIgnoreCase("quest") && args[1].equalsIgnoreCase("set")) return List.of("earth","stone","depths","logging","wool","hoe","fishing").stream().filter(x->x.startsWith(args[3].toLowerCase(Locale.ROOT))).toList();
