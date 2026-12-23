@@ -1510,6 +1510,156 @@ def api_logs(server_id):
 
 @app.post("/api/servers/<server_id>/command")
 @login_required
+def validate_terramine_command(raw: Any) -> str | None:
+    """Return a normalized safe /tmeconomy command; reject every unrelated console command."""
+    value = str(raw or "").strip()
+    if not value or len(value) > 220 or "\n" in value or "\r" in value or ";" in value:
+        return None
+    value = re.sub(r"^/?tmeconomy(?:\s+|$)", "", value, flags=re.IGNORECASE).strip()
+    parts = value.split()
+    if not parts:
+        return None
+
+    mines = {"earth", "stone", "depths", "logging", "wool", "hoe", "fishing"}
+    tool_mines = mines
+    upgrades = {"magnet": 4, "bur": 3, "power": 4, "exp_flow": 7,
+                "miner_luck": 5, "finder": 7, "speed": 5, "efficiency": 7}
+    material_re = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
+    id_re = re.compile(r"^[a-z0-9_-]{1,32}$")
+
+    def integer(token: str, minimum: int, maximum: int) -> bool:
+        if not re.fullmatch(r"\d{1,16}", token):
+            return False
+        number = int(token)
+        return minimum <= number <= maximum
+
+    def decimal(token: str, minimum: float, maximum: float) -> bool:
+        if not re.fullmatch(r"(?:\d+(?:\.\d{1,6})?|\.\d{1,6})", token):
+            return False
+        number = float(token)
+        return minimum <= number <= maximum
+
+    action = parts[0].lower()
+    valid = False
+
+    if action == "status":
+        valid = len(parts) == 1
+    elif action in {"set", "free", "disable"}:
+        if len(parts) >= 3:
+            category = parts[1].lower()
+            if action == "set":
+                if category == "block" and len(parts) == 4:
+                    valid = bool(material_re.fullmatch(parts[2])) and integer(parts[3], 1, 9_000_000_000_000_000)
+                elif category in {"tool", "pass"} and len(parts) == 4:
+                    valid = parts[2].lower() in tool_mines and integer(parts[3], 1, 9_000_000_000_000_000)
+                elif category == "warehouse" and len(parts) == 4:
+                    valid = integer(parts[2], 2, 10) and integer(parts[3], 1, 9_000_000_000_000_000)
+                elif category == "upgrade" and len(parts) == 5:
+                    key = parts[2].lower()
+                    valid = key in upgrades and integer(parts[3], 1, upgrades.get(key, 0)) and integer(parts[4], 1, 9_000_000_000_000_000)
+            elif action == "free":
+                if category in {"tool", "pass"} and len(parts) == 3:
+                    valid = parts[2].lower() in tool_mines
+                elif category == "warehouse" and len(parts) == 3:
+                    valid = integer(parts[2], 2, 10)
+                elif category == "upgrade" and len(parts) == 4:
+                    key = parts[2].lower()
+                    valid = key in upgrades and integer(parts[3], 1, upgrades.get(key, 0))
+            else:
+                if category == "block" and len(parts) == 3:
+                    valid = bool(material_re.fullmatch(parts[2]))
+                elif category in {"tool", "pass"} and len(parts) == 3:
+                    valid = parts[2].lower() in tool_mines
+                elif category == "warehouse" and len(parts) == 3:
+                    valid = integer(parts[2], 2, 10)
+                elif category == "upgrade" and len(parts) == 4:
+                    key = parts[2].lower()
+                    valid = key in upgrades and integer(parts[3], 1, upgrades.get(key, 0))
+    elif action == "level":
+        if len(parts) == 4 and parts[1].lower() == "mine":
+            valid = parts[2].lower() in mines and integer(parts[3], 0, 10000)
+        elif len(parts) == 5 and parts[1].lower() == "upgrade":
+            key = parts[2].lower()
+            valid = key in upgrades and integer(parts[3], 1, upgrades.get(key, 0)) and integer(parts[4], 0, 10000)
+    elif action == "regen":
+        if len(parts) == 3 and parts[1].lower() == "reset":
+            valid = parts[2].lower() in mines
+        elif len(parts) == 3:
+            target = parts[1].lower()
+            valid = (target == "default" or target in mines) and integer(parts[2], 1, 86400)
+    elif action == "ah":
+        if len(parts) == 2 and parts[1].lower() == "status":
+            valid = True
+        elif len(parts) == 4 and parts[1].lower() == "formula":
+            valid = decimal(parts[2], 0.01, 1000.0) and decimal(parts[3], 0.0, 1000.0)
+    elif action == "luck":
+        valid = len(parts) == 3 and integer(parts[1], 1, 5) and decimal(parts[2], 0.0, 100.0)
+    elif action == "blocks":
+        if len(parts) == 2 and parts[1].lower() == "list":
+            valid = True
+        elif len(parts) == 3 and parts[1].lower() == "list":
+            valid = parts[2].lower() in mines
+        elif len(parts) == 3 and parts[1].lower() == "reset":
+            valid = parts[2].lower() in mines
+        elif len(parts) == 4:
+            mine = parts[1].lower()
+            valid = mine in mines and bool(material_re.fullmatch(parts[2])) and integer(parts[3], 0, 1_000_000)
+    elif action == "quest":
+        if len(parts) == 2 and parts[1].lower() == "list":
+            valid = True
+        elif len(parts) == 3 and parts[1].lower() == "disable":
+            valid = bool(id_re.fullmatch(parts[2].lower()))
+        elif len(parts) == 8 and parts[1].lower() == "set":
+            quest_id = parts[2].lower()
+            period = parts[3].lower()
+            mine = parts[4].lower()
+            material = parts[5].upper()
+            valid = bool(id_re.fullmatch(quest_id)) and period in {"daily", "weekly"} and mine in mines \
+                and (material == "*" or bool(material_re.fullmatch(material))) \
+                and integer(parts[6], 1, 1_000_000) and integer(parts[7], 1, 1_000_000)
+
+    if not valid:
+        return None
+    return "tmeconomy " + " ".join(parts)
+
+
+@app.get("/api/servers/<server_id>/terramine/status")
+@login_required
+def api_terramine_status(server_id):
+    row = get_server(server_id)
+    if not row:
+        return json_error("Сервер не найден.", 404)
+    try:
+        folder = server_dir(row)
+        plugin_dir = safe_child(folder, "plugins/TerraMineCore")
+        plugin_jar = safe_child(folder, "plugins/TerraMineCore.jar")
+        status = manager(server_id).status()
+        return jsonify(
+            server_status=status,
+            plugin_installed=plugin_jar.is_file() or plugin_dir.is_dir(),
+            plugin_config=(plugin_dir / "config.yml").is_file() if plugin_dir.is_dir() else False,
+            game_config=(plugin_dir / "game.yml").is_file() if plugin_dir.is_dir() else False,
+            history_config=(plugin_dir / "transactions.yml").is_file() if plugin_dir.is_dir() else False,
+            control_mode="dmine-local-process" if status.get("managed") or status.get("running") else "start-via-dmine",
+        )
+    except (ValueError, OSError) as exc:
+        return json_error(str(exc))
+
+
+@app.post("/api/servers/<server_id>/terramine/command")
+@login_required
+def api_terramine_command(server_id):
+    if not get_server(server_id):
+        return json_error("Сервер не найден.", 404)
+    data = request.get_json(silent=True) or {}
+    command = validate_terramine_command(data.get("command", ""))
+    if not command:
+        return json_error("Команда не входит в безопасный список TerraMine Economy. Проверь синтаксис в подсказках.")
+    ok, message = manager(server_id).send(command)
+    return jsonify(ok=ok, message=message, command=command) if ok else json_error(message, 409)
+
+
+
 def api_command(server_id):
     if not get_server(server_id):
         return json_error("Сервер не найден.", 404)

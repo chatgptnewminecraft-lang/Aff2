@@ -77,3 +77,18 @@ html[data-theme="light"]{--text:#1b2632;--muted:#738192;--line:rgba(18,34,50,.12
   .website-preview-viewport { padding:5px; }
   .website-preview-viewport.size-mobile #websitePreview { width:360px; }
 }
+
+
+/* TerraMine command editor */
+.terramine-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 16px}
+.terramine-status-grid>div{display:flex;flex-direction:column;gap:4px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:color-mix(in srgb,var(--card) 58%,transparent)}
+.terramine-status-grid span{font-size:9px;color:var(--muted);font-weight:700;letter-spacing:.5px}
+.terramine-status-grid b{font-size:12px;overflow-wrap:anywhere}
+.terramine-command-card form{display:grid;gap:12px}
+.terramine-command-result{margin-top:12px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.terramine-help-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.terramine-help-grid>div{display:flex;flex-direction:column;gap:7px;min-width:0;padding:13px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--card) 60%,transparent)}
+.terramine-help-grid b{font-size:11px;margin-bottom:3px}
+.terramine-help-grid code{font:10px/1.5 Consolas,monospace;color:var(--accent);overflow-wrap:anywhere}
+@media(max-width:900px){.terramine-help-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.terramine-help-grid{grid-template-columns:1fr}.terramine-status-grid{grid-template-columns:1fr 1fr}}

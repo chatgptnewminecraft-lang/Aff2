@@ -30,4 +30,45 @@ for asset in ("css/app.css", "js/app.js"):
         raise SystemExit(f"/static/{asset} is empty")
     print(f"/static/{asset}: HTTP {response.status_code}, {len(response.data)} bytes")
 
-print("D.Mine Flask templates and active static routes OK.")
+# The dedicated TerraMine endpoint accepts only the command family supported by TerraMineCore.
+valid_commands = [
+    "status",
+    "set block DIRT 10",
+    "set tool stone 500",
+    "set pass stone 1000",
+    "set warehouse 2 2000",
+    "set upgrade magnet 1 300",
+    "free upgrade magnet 1",
+    "disable block DIRT",
+    "level mine stone 20",
+    "level upgrade magnet 1 50",
+    "regen default 300",
+    "regen reset earth",
+    "ah formula 2.0 1.0",
+    "luck 1 2.5",
+    "blocks list stone",
+    "blocks stone STONE 10",
+    "quest set daily_earth daily earth DIRT 100 250",
+    "quest disable daily_earth",
+    "quest list",
+]
+for command in valid_commands:
+    normalized = MODULE.validate_terramine_command(command)
+    if not normalized or not normalized.startswith("tmeconomy "):
+        raise SystemExit(f"TerraMine command should be accepted: {command}")
+invalid_commands = [
+    "stop",
+    "op somebody",
+    "set block DIRT 10; stop",
+    "set block DIRT -1",
+    "set tool unknown_mine 10",
+    "free block DIRT",
+    "set warehouse 11 10",
+    "ah formula NaN 1",
+    "quest set x monthly earth DIRT 10 5",
+    "blocks ../../plugins config 1",
+]
+for command in invalid_commands:
+    if MODULE.validate_terramine_command(command) is not None:
+        raise SystemExit(f"Unsafe/invalid TerraMine command was accepted: {command}")
+print("D.Mine Flask templates/static routes and TerraMine command allowlist OK.")

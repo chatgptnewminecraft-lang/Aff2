@@ -67,6 +67,7 @@
     if (name === 'settings') loadSettings();
     if (name === 'websites') loadWebsites();
     if (name === 'players') { updatePlayersCount(); loadLocations(); }
+    if (name === 'terramine') loadTerraMineStatus();
   }
 
   function populateServerSelect() {
@@ -235,6 +236,46 @@
       $('consoleState').textContent = `● ${status.status.state_label || (status.status.running ? 'Работает' : 'Остановлен')}`;
       $('consoleState').style.color = ['starting','stopping'].includes(status.status.state) || status.status.external ? '#e5b85c' : status.status.running ? 'var(--accent)' : 'var(--muted)';
     } catch (error) { toast(error.message, true); }
+  }
+
+  async function loadTerraMineStatus() {
+    const server = selectedServer();
+    if (!server) return;
+    try {
+      const data = await api(`/api/servers/${server.id}/terramine/status`);
+      const status = data.server_status || {};
+      $('tmPluginState').textContent = data.plugin_installed ? 'Найден' : 'Не найден';
+      $('tmConfigState').textContent = data.plugin_config ? 'Есть' : 'Нет';
+      $('tmGameState').textContent = data.game_config ? 'Есть' : 'Нет';
+      $('tmServerState').textContent = status.running ? 'Запущен через D.Mine' : (status.external ? 'Внешний процесс' : 'Остановлен');
+      $('terraminePanelState').textContent = status.running ? '● Сервер запущен' : '● Ожидает запуска';
+      $('terraminePanelState').style.color = status.running ? 'var(--accent)' : 'var(--muted)';
+      $('sendTerraMineCommand').disabled = !status.running;
+      $('tmStatusCommand').disabled = !status.running;
+    } catch (error) {
+      $('terraminePanelState').textContent = '● Нет данных';
+      $('terraminePanelState').style.color = '#e5b85c';
+      toast(error.message, true);
+    }
+  }
+
+  async function sendTerraMineCommand(command) {
+    const server = selectedServer();
+    if (!server) return toast('Сначала выбери сервер.', true);
+    const value = String(command || '').trim();
+    if (!value) return toast('Введи команду TerraMine.', true);
+    try {
+      const result = await api(`/api/servers/${server.id}/terramine/command`, {
+        method: 'POST', body: JSON.stringify({ command: value })
+      });
+      $('terramineCommandResult').textContent = result.message || 'Команда отправлена.';
+      $('terramineCommandInput').value = '';
+      toast(result.message || 'Команда отправлена.');
+      setTimeout(loadConsole, 350);
+    } catch (error) {
+      $('terramineCommandResult').textContent = error.message;
+      toast(error.message, true);
+    }
   }
 
   async function sendCommand(command) {
@@ -918,7 +959,7 @@
     document.querySelectorAll('[data-goto]').forEach((button) => button.addEventListener('click', () => setPage(button.dataset.goto)));
     $('menuToggle')?.addEventListener('click', () => $('sidebar').classList.add('open'));
     $('sidebarClose')?.addEventListener('click', () => $('sidebar').classList.remove('open'));
-    $('activeServerSelect')?.addEventListener('change', (event) => { state.selectedId = event.target.value; loadOverview(); });
+    $('activeServerSelect')?.addEventListener('change', (event) => { state.selectedId = event.target.value; loadOverview(); if(document.querySelector('#view-terramine.active')) loadTerraMineStatus(); });
     $('refreshOverview')?.addEventListener('click', loadOverview);
     $('startServer')?.addEventListener('click', () => serverAction('start'));
     $('stopServer')?.addEventListener('click', () => serverAction('stop'));
@@ -943,6 +984,10 @@
       } catch (error) { toast(error.message, true); }
     });
     $('consoleForm')?.addEventListener('submit', (event) => { event.preventDefault(); sendCommand($('consoleCommand').value); });
+    $('refreshTerraMine')?.addEventListener('click', loadTerraMineStatus);
+    $('tmStatusCommand')?.addEventListener('click', () => sendTerraMineCommand('status'));
+    $('terramineCommandForm')?.addEventListener('submit', (event) => { event.preventDefault(); sendTerraMineCommand($('terramineCommandInput').value); });
+    $('clearTerraMineCommand')?.addEventListener('click', () => { $('terramineCommandInput').value=''; $('terramineCommandResult').textContent='Команда ещё не отправлялась.'; });
     $('clearConsole')?.addEventListener('click', () => { $('consoleOutput').innerHTML = '<div class="console-welcome">Экран очищен. История процесса не удалена.</div>'; });
     $('refreshPlayers')?.addEventListener('click', updatePlayersCount);
     $('saveLocation')?.addEventListener('click', saveLocation);

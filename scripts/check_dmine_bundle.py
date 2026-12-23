@@ -36,10 +36,12 @@ def main() -> None:
     require("url_for('static', filename='js/app.js')" in html, "app.html must reference the static JS file.")
     require(ROOT_CSS.read_bytes() == STATIC_CSS.read_bytes(), "static/css/app.css is stale; sync it from app.css.")
     require(ROOT_JS.read_bytes() == STATIC_JS.read_bytes(), "static/js/app.js is stale; sync it from app.js.")
-    for marker in ("websitePreviewHealth", "websiteLiveLink", "reloadWebsitePreview", "openWebsitePreview"):
+    for marker in ("websitePreviewHealth", "websiteLiveLink", "reloadWebsitePreview", "openWebsitePreview", "view-terramine", "terramineCommandForm"):
         require(marker in html or marker in ROOT_JS.read_text(encoding="utf-8"),
                 f"Website preview control is missing: {marker}")
-    print("D.Mine Flask templates/static paths OK; root and served CSS/JS are synchronized.")
+    require("validate_terramine_command" in app, "D.Mine TerraMine command allowlist is missing.")
+    require("/terramine/command" in app, "D.Mine TerraMine command endpoint is missing.")
+    print("D.Mine Flask templates/static paths OK; TerraMine local command editor is included; root and served CSS/JS are synchronized.")
 
 
 if __name__ == "__main__":

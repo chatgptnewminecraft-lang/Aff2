@@ -21,6 +21,7 @@
       <button class="nav-link" data-page="servers"><span class="nav-ico">▣</span>Мой сервер</button>
       <button class="nav-link" data-page="console"><span class="nav-ico">⌘</span>Консоль</button>
       <button class="nav-link" data-page="players"><span class="nav-ico">♙</span>Игроки</button>
+      <button class="nav-link" data-page="terramine"><span class="nav-ico">⛏</span>TerraMine Economy</button>
       <button class="nav-link" data-page="files"><span class="nav-ico">▤</span>Файлы</button>
       <button class="nav-link" data-page="plugins"><span class="nav-ico">◇</span>Плагины и моды</button>
       <button class="nav-link" data-page="websites"><span class="nav-ico">◎</span>Сайты</button>
@@ -189,6 +190,46 @@
           </article>
         </div>
         <div class="notice warning">Важно: сейчас сайты — статические витрины. Оплата и автоматическая выдача рангов не подключены. После успешной загрузки в Netlify новый проект может быть Private: открой Netlify Dashboard → проект → Make public. Пока не включишь публичный доступ, игроки сайт не увидят. Цены и бонусы витрины — черновик.</div>
+      </section>
+
+      <!-- TERRAMINE ECONOMY -->
+      <section class="view" id="view-terramine">
+        <div class="page-heading">
+          <div><div class="eyebrow">ИГРОВАЯ ЭКОНОМИКА</div><h1>TerraMine Economy</h1>
+            <p class="muted">Управление ценами, уровнями, регенерацией, вероятностями и квестами через ограниченный интерфейс команд.</p>
+          </div>
+          <div class="heading-actions"><span class="console-state" id="terraminePanelState">● Проверка…</span><button class="btn soft" id="refreshTerraMine">↻ Обновить</button></div>
+        </div>
+        <div class="two-col-grid">
+          <article class="panel-card">
+            <div class="panel-head"><div><h3>Подключение TerraMine</h3><p>Состояние файлов и процесса выбранного сервера</p></div><span class="panel-icon">⛏</span></div>
+            <div class="terramine-status-grid">
+              <div><span>Плагин</span><b id="tmPluginState">—</b></div>
+              <div><span>config.yml</span><b id="tmConfigState">—</b></div>
+              <div><span>game.yml</span><b id="tmGameState">—</b></div>
+              <div><span>Консоль</span><b id="tmServerState">—</b></div>
+            </div>
+            <div class="notice warning">Команды принимаются, только когда Paper запущен через D.Mine. Панель не подключается к внешнему процессу и не меняет файлы YAML напрямую. Ответ плагина смотри во вкладке «Консоль».</div>
+            <div class="form-actions"><button class="btn soft" id="tmStatusCommand">Отправить /tmeconomy status</button><button class="btn" data-goto="console">Открыть консоль</button></div>
+          </article>
+          <article class="panel-card terramine-command-card">
+            <div class="panel-head"><div><h3>Команда TerraMine</h3><p>Введи команду без префикса /tmeconomy</p></div><span class="panel-icon">⌘</span></div>
+            <form id="terramineCommandForm">
+              <label class="field">Команда<input id="terramineCommandInput" maxlength="180" autocomplete="off" placeholder="set block DIRT 10"></label>
+              <div class="form-actions"><button class="btn primary" type="submit" id="sendTerraMineCommand">Отправить команду</button><button class="btn" type="button" id="clearTerraMineCommand">Очистить</button></div>
+            </form>
+            <div id="terramineCommandResult" class="terramine-command-result" role="status">Команда ещё не отправлялась.</div>
+          </article>
+        </div>
+        <article class="panel-card terramine-help-card">
+          <div class="panel-head"><div><h3>Справочник команд</h3><p>Значения и цены не задаются автоматически. Примеры с угловыми скобками нужно заменить собственными значениями.</p></div></div>
+          <div class="terramine-help-grid">
+            <div><b>Цены и бесплатный режим</b><code>set block <MATERIAL> <TM></code><code>set tool <mine> <TM></code><code>set pass <mine> <TM></code><code>set warehouse <2-10> <TM></code><code>set upgrade <id> <level> <TM></code><code>free|disable ...</code></div>
+            <div><b>Требования и формулы</b><code>level mine <mine> <player-level></code><code>level upgrade <id> <level> <player-level></code><code>ah formula <multiplier> <premium-%></code><code>luck <1-5> <chance-%></code><code>regen <default|mine> <seconds></code><code>regen reset <mine></code></div>
+            <div><b>Вероятности и квесты</b><code>blocks list [mine]</code><code>blocks <mine> <MATERIAL> <weight></code><code>blocks reset <mine></code><code>quest set <id> <daily|weekly> <mine> <material|*> <target> <xp></code><code>quest disable <id></code><code>quest list</code></div>
+          </div>
+          <div class="notice info">Все команды проверяются на стороне D.Mine и затем повторно валидируются плагином. Для изменения игровых параметров требуется сервер TerraMine с установленным совместимым TerraMineCore.</div>
+        </article>
       </section>
 
       <!-- BACKUPS -->
