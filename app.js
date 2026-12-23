@@ -279,12 +279,41 @@
       const field = document.createElement('label');
       field.className = 'field';
       field.textContent = label;
-      const input = document.createElement('input');
+      let input;
+      if (fieldKey === 'period') {
+        input = document.createElement('select');
+        [['daily','Ежедневно'],['weekly','Еженедельно']].forEach(([value,label]) => {
+          const option=document.createElement('option'); option.value=value; option.textContent=label; input.append(option);
+        });
+      } else if (fieldKey === 'upgrade') {
+        input = document.createElement('select');
+        ['magnet','bur','power','exp_flow','miner_luck','finder','speed','efficiency'].forEach(value => {
+          const option=document.createElement('option'); option.value=value; option.textContent=value; input.append(option);
+        });
+      } else if (fieldKey === 'mine') {
+        input = document.createElement('select');
+        const toolOnly=['set-tool','set-pass','free-tool','free-pass','disable-tool','disable-pass','level-mine'].includes(key);
+        const mines=toolOnly
+          ? [['earth','Земля'],['stone','Камень'],['logging','Лесорубка'],['wool','Шерсть'],['hoe','Грядка'],['fishing','Рыбалка']]
+          : [['earth','Земля'],['stone','Камень'],['depths','Глубины'],['logging','Лесорубка'],['wool','Шерсть'],['hoe','Грядка'],['fishing','Рыбалка']];
+        if(key==='blocks-list') {
+          const all=document.createElement('option'); all.value=''; all.textContent='Все шахты'; input.append(all);
+        }
+        mines.forEach(([value,label]) => {
+          const option=document.createElement('option'); option.value=value; option.textContent=label; input.append(option);
+        });
+      } else {
+        input = document.createElement('input');
+        input.type = ['price','level','playerLevel','weight','target','xp','chance','seconds','multiplier','premium'].includes(fieldKey) ? 'number' : 'text';
+        if(input.type==='number') {
+          input.step = ['chance','multiplier','premium'].includes(fieldKey) ? 'any' : '1';
+          if(['price','level','playerLevel','weight','target','xp','seconds'].includes(fieldKey)) input.min='0';
+        }
+        input.placeholder = placeholder || '';
+        input.maxLength = 64;
+      }
       input.id = 'tmBuilder_' + fieldKey;
-      input.type = 'text';
       input.autocomplete = 'off';
-      input.placeholder = placeholder || '';
-      input.maxLength = 64;
       input.required = !(key === 'blocks-list' && fieldKey === 'mine');
       field.append(input);
       container.append(field);
@@ -317,6 +346,7 @@
       $('terraminePanelState').style.color = managedRunning ? 'var(--accent)' : '#e5b85c';
       const canSend = managedRunning && Boolean(data.plugin_installed);
       $('sendTerraMineCommand').disabled = !canSend;
+      $('sendTerraMineBuilder').disabled = !canSend;
       $('tmStatusCommand').disabled = !canSend;
     } catch (error) {
       $('terraminePanelState').textContent = '● Нет данных';
