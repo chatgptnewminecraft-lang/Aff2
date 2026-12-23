@@ -2734,7 +2734,7 @@ private String toolDisplayName(String mine) {
         String disable=set.replaceFirst("^set ","disable ");
         String free=freeAllowed?set.replaceFirst("^set ","free "):"";
         return adminOption(icon,title,List.of("§7Сейчас: "+priceLabel(path),"§eЛКМ — задать цену","§cПКМ — отключить",
-            freeAllowed?"§aКолёсико — сделать бесплатным":"§8Бесплатная продажа запрещена"),
+            freeAllowed?"§aСредняя кнопка — сделать бесплатным (творческий режим)":"§8Бесплатная продажа запрещена"),
             "PRICE|"+set+"|"+disable+"|"+free);
     }
     private List<AdminOption> adminOptions(String page,String mine) {
@@ -2827,7 +2827,7 @@ private String toolDisplayName(String mine) {
                         String current=sec==null||sec.getKeys(false).isEmpty()?"§7исходный блок":
                             (sec.contains(m.name())?"§eвес "+sec.getLong(m.name(),0L):"§eвес 1 по умолчанию");
                         out.add(adminOption(m,pretty(m),List.of("§7Редкость: §f"+entry.getValue().name(),
-                            "§7Сейчас: "+current,"§eЛКМ изменить • ПКМ вес 0 • колесо вес 1"),
+                            "§7Сейчас: "+current,"§eЛКМ изменить • ПКМ вес 0 • средняя кнопка вес 1"),
                             "WEIGHT|"+mine+" "+m.name()));
                     }
                 }
@@ -2859,7 +2859,7 @@ private String toolDisplayName(String mine) {
         Inventory inv=Bukkit.createInventory(holder,54,title); fillFrame(inv);
         inv.setItem(4,menuItem(Material.GOLD_INGOT,"§6§lРЕДАКТОР TERRAMINE",List.of(
             "§7ЛКМ — ввести значение в чат.","§7ПКМ — отключить цену/вес 0.",
-            "§7Колёсико — бесплатно или вес 1."
+            "§7Средняя кнопка — бесплатно или вес 1 (в творческом режиме)."
         )));
         int pages=Math.max(1,(opts.size()+ADMIN_SLOTS.length-1)/ADMIN_SLOTS.length);
         holder.pageIndex=Math.min(holder.pageIndex,pages-1);
