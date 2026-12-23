@@ -244,15 +244,16 @@
     try {
       const data = await api(`/api/servers/${server.id}/terramine/status`);
       const status = data.server_status || {};
-      $('tmPluginState').textContent = data.plugin_installed ? 'Найден' : 'Не найден';
+      $('tmPluginState').textContent = data.plugin_installed ? 'JAR найден' : 'JAR не найден';
       $('tmConfigState').textContent = data.plugin_config ? 'Есть' : 'Нет';
       $('tmGameState').textContent = data.game_config ? 'Есть' : 'Нет';
       const managedRunning = Boolean(status.managed && status.running);
       $('tmServerState').textContent = managedRunning ? 'Запущен через D.Mine' : (status.external ? 'Внешний Paper — команды недоступны' : 'Остановлен');
       $('terraminePanelState').textContent = managedRunning ? '● Управляется D.Mine' : (status.external ? '● Внешний процесс' : '● Ожидает запуска');
       $('terraminePanelState').style.color = managedRunning ? 'var(--accent)' : '#e5b85c';
-      $('sendTerraMineCommand').disabled = !managedRunning;
-      $('tmStatusCommand').disabled = !managedRunning;
+      const canSend = managedRunning && Boolean(data.plugin_installed);
+      $('sendTerraMineCommand').disabled = !canSend;
+      $('tmStatusCommand').disabled = !canSend;
     } catch (error) {
       $('terraminePanelState').textContent = '● Нет данных';
       $('terraminePanelState').style.color = '#e5b85c';

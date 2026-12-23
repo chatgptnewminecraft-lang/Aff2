@@ -1575,7 +1575,7 @@ def validate_terramine_command(raw: Any) -> str | None:
                     valid = key in upgrades and integer(parts[3], 1, upgrades.get(key, 0))
     elif action == "level":
         if len(parts) == 4 and parts[1].lower() == "mine":
-            valid = parts[2].lower() in mines and integer(parts[3], 0, 10000)
+            valid = parts[2].lower() in tool_mines and integer(parts[3], 0, 10000)
         elif len(parts) == 5 and parts[1].lower() == "upgrade":
             key = parts[2].lower()
             valid = key in upgrades and integer(parts[3], 1, upgrades.get(key, 0)) and integer(parts[4], 0, 10000)
@@ -1637,7 +1637,8 @@ def api_terramine_status(server_id):
         status = manager(server_id).status()
         return jsonify(
             server_status=status,
-            plugin_installed=jar_found or plugin_dir.is_dir(),
+            plugin_installed=jar_found,
+            plugin_data_exists=plugin_dir.is_dir(),
             plugin_config=(plugin_dir / "config.yml").is_file() if plugin_dir.is_dir() else False,
             game_config=(plugin_dir / "game.yml").is_file() if plugin_dir.is_dir() else False,
             history_config=(plugin_dir / "transactions.yml").is_file() if plugin_dir.is_dir() else False,
